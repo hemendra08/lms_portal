@@ -3,12 +3,16 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
+import { toNodeHandler } from 'better-auth/node';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import {
   type ZodTypeProvider,
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import { authenticateSession } from './hooks/auth-context';
+import { tenancyRoutes } from './modules/tenancy/routes/tenants';
+import { auth } from './plugins/auth';
 
 const startTime = Date.now();
 
@@ -37,10 +41,19 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     credentials: true,
   });
   await app.register(cookie, {
-    secret: process.env.BETTER_AUTH_SECRET || 'development_secret_key_at_least_32_characters_long',
+    secret:
+      process.env.BETTER_AUTH_SECRET || 'development_secret_key_at_least_32_characters_long_123456',
   });
 
-  // Root endpoint
+  // Global Session Authentication Hook
+  app.addHook('onRequest', authenticateSession);
+
+  // Mount Better Auth Native Handler
+  app.all('/api/auth/*', async (request, reply) => {
+    return toNodeHandler(auth)(request.raw, reply.raw);
+  });
+
+  // Root metadata endpoint
   app.get('/', async () => {
     return {
       name: 'LearnSphere API',
@@ -87,6 +100,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
       return reply.status(200).send(response);
     },
   );
+
+  // Mount Tenancy & Organization Module
+  await app.register(tenancyRoutes, { prefix: '/api/v1' });
 
   return app;
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { HealthResponseSchema, PaginationQuerySchema } from '../src/index';
+import {
+  CreateOrganizationSchema,
+  HealthResponseSchema,
+  PaginationQuerySchema,
+} from '../src/index';
 
 describe('Shared Contracts & Validation', () => {
   it('validates a correct HealthResponse payload', () => {
@@ -41,5 +45,25 @@ describe('Shared Contracts & Validation', () => {
     expect(parsed.page).toBe(1);
     expect(parsed.pageSize).toBe(20);
     expect(parsed.sortOrder).toBe('desc');
+  });
+
+  it('validates organization slug and rejects reserved words', () => {
+    const valid = CreateOrganizationSchema.safeParse({
+      name: 'Apex Institute',
+      slug: 'apex-institute',
+    });
+    expect(valid.success).toBe(true);
+
+    const reserved = CreateOrganizationSchema.safeParse({
+      name: 'Admin Portal',
+      slug: 'admin',
+    });
+    expect(reserved.success).toBe(false);
+
+    const invalidChars = CreateOrganizationSchema.safeParse({
+      name: 'Test Org',
+      slug: 'test_org!',
+    });
+    expect(invalidChars.success).toBe(false);
   });
 });

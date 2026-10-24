@@ -1,0 +1,37 @@
+import type { TenantMembership } from '@learnsphere/db';
+
+/**
+ * Pure Domain Authorization Policies for Tenancy & Memberships
+ */
+
+export function canManageOrganization(membership: TenantMembership): boolean {
+  return membership.status === 'ACTIVE' && membership.role === 'OWNER';
+}
+
+export function canInviteMembers(membership: TenantMembership): boolean {
+  return (
+    membership.status === 'ACTIVE' && (membership.role === 'OWNER' || membership.role === 'ADMIN')
+  );
+}
+
+export function canViewMembers(membership: TenantMembership): boolean {
+  return (
+    membership.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role)
+  );
+}
+
+export function canRemoveMember(
+  actorMembership: TenantMembership,
+  targetMembership: TenantMembership,
+): boolean {
+  if (actorMembership.status !== 'ACTIVE') return false;
+  if (actorMembership.id === targetMembership.id) return false; // Cannot remove self via member management
+
+  if (actorMembership.role === 'OWNER') return true;
+  if (actorMembership.role === 'ADMIN') {
+    // Admins cannot remove Owners or other Admins
+    return ['INSTRUCTOR', 'STUDENT'].includes(targetMembership.role);
+  }
+
+  return false;
+}

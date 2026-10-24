@@ -15,7 +15,9 @@
     "@fastify/helmet": "^13.0.1",
     "@learnsphere/db": "workspace:*",
     "@learnsphere/shared": "workspace:*",
+    "better-auth": "^1.7.12",
     "dotenv": "^16.4.7",
+    "drizzle-orm": "^0.39.3",
     "fastify": "^5.2.1",
     "fastify-type-provider-zod": "^4.0.2",
     "zod": "^3.24.2"

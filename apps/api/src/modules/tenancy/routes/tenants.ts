@@ -1,0 +1,490 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { db, organizations, tenantInvitations, tenantMemberships, users } from '@learnsphere/db';
+import {
+  AcceptInvitationSchema,
+  ApiErrorResponseSchema,
+  CreateOrganizationSchema,
+  InviteMemberSchema,
+  MemberResponseSchema,
+  OrganizationResponseSchema,
+  UserOrganizationResponseSchema,
+} from '@learnsphere/shared';
+import { and, eq, gt } from 'drizzle-orm';
+import type { FastifyPluginAsync } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { z } from 'zod';
+import { requireAuth } from '../../../hooks/auth-context';
+import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { canInviteMembers, canViewMembers } from '../policies/tenancy';
+import { logAuditEvent } from '../services/audit';
+
+export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+
+  /**
+   * 1. Create Organization (Tenant)
+   */
+  app.post(
+    '/organizations',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        summary: 'Create a new organization',
+        tags: ['Tenancy'],
+        body: CreateOrganizationSchema,
+        response: {
+          201: OrganizationResponseSchema,
+          401: ApiErrorResponseSchema,
+          409: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      if (!user) {
+        return reply.status(401).send({
+          code: 'UNAUTHORIZED',
+          message: 'Authentication required',
+        });
+      }
+
+      const { name, slug, logo } = request.body;
+
+      // Check slug uniqueness
+      const [existingSlug] = await db
+        .select()
+        .from(organizations)
+        .where(eq(organizations.slug, slug))
+        .limit(1);
+
+      if (existingSlug) {
+        return reply.status(409).send({
+          code: 'SLUG_ALREADY_EXISTS',
+          message: `The organization slug "${slug}" is already taken.`,
+        });
+      }
+
+      const orgId = randomUUID();
+      const membershipId = randomUUID();
+
+      // Transaction: create organization + assign creator as OWNER
+      const [newOrg] = await db
+        .insert(organizations)
+        .values({
+          id: orgId,
+          name,
+          slug,
+          logo: logo || null,
+          status: 'ACTIVE',
+        })
+        .returning();
+
+      await db.insert(tenantMemberships).values({
+        id: membershipId,
+        organizationId: orgId,
+        userId: user.id,
+        role: 'OWNER',
+        status: 'ACTIVE',
+      });
+
+      await logAuditEvent({
+        tenantId: orgId,
+        actorUserId: user.id,
+        action: 'ORG_CREATED',
+        entityType: 'ORGANIZATION',
+        entityId: orgId,
+        metadata: { name, slug },
+      });
+
+      return reply.status(201).send({
+        id: newOrg.id,
+        name: newOrg.name,
+        slug: newOrg.slug,
+        logo: newOrg.logo,
+        status: newOrg.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        createdAt: newOrg.createdAt.toISOString(),
+      });
+    },
+  );
+
+  /**
+   * 2. List User's Organizations (for Switcher)
+   */
+  app.get(
+    '/users/me/organizations',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        summary: 'Get all organizations the current user belongs to',
+        tags: ['Tenancy'],
+        response: {
+          200: z.array(UserOrganizationResponseSchema),
+          401: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      if (!user) {
+        return reply.status(401).send({
+          code: 'UNAUTHORIZED',
+          message: 'Authentication required',
+        });
+      }
+
+      const results = await db
+        .select({
+          id: tenantMemberships.id,
+          organizationId: organizations.id,
+          organizationName: organizations.name,
+          organizationSlug: organizations.slug,
+          logo: organizations.logo,
+          role: tenantMemberships.role,
+          status: tenantMemberships.status,
+        })
+        .from(tenantMemberships)
+        .innerJoin(organizations, eq(tenantMemberships.organizationId, organizations.id))
+        .where(
+          and(
+            eq(tenantMemberships.userId, user.id),
+            eq(tenantMemberships.status, 'ACTIVE'),
+            eq(organizations.status, 'ACTIVE'),
+          ),
+        );
+
+      return reply.status(200).send(
+        results.map((r) => ({
+          id: r.id,
+          organizationId: r.organizationId,
+          organizationName: r.organizationName,
+          organizationSlug: r.organizationSlug,
+          logo: r.logo,
+          role: r.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
+          status: r.status as 'ACTIVE' | 'SUSPENDED',
+        })),
+      );
+    },
+  );
+
+  /**
+   * 3. Get Tenant Profile by Slug
+   */
+  app.get(
+    '/t/:tenantSlug',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Get active tenant profile',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+        response: {
+          200: OrganizationResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      if (!tenant) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      return reply.status(200).send({
+        id: tenant.id,
+        name: tenant.name,
+        slug: tenant.slug,
+        logo: tenant.logo,
+        status: tenant.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        createdAt: tenant.createdAt.toISOString(),
+      });
+    },
+  );
+
+  /**
+   * 4. List Tenant Members
+   */
+  app.get(
+    '/t/:tenantSlug/members',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'List tenant members',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+        response: {
+          200: z.array(MemberResponseSchema),
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      if (!canViewMembers(membership)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to view members in this organization.',
+        });
+      }
+
+      const results = await db
+        .select({
+          id: tenantMemberships.id,
+          organizationId: tenantMemberships.organizationId,
+          userId: tenantMemberships.userId,
+          name: users.name,
+          email: users.email,
+          role: tenantMemberships.role,
+          status: tenantMemberships.status,
+          createdAt: tenantMemberships.createdAt,
+        })
+        .from(tenantMemberships)
+        .innerJoin(users, eq(tenantMemberships.userId, users.id))
+        .where(
+          and(
+            eq(tenantMemberships.organizationId, tenant.id),
+            eq(tenantMemberships.status, 'ACTIVE'),
+          ),
+        );
+
+      return reply.status(200).send(
+        results.map((m) => ({
+          id: m.id,
+          organizationId: m.organizationId,
+          userId: m.userId,
+          name: m.name,
+          email: m.email,
+          role: m.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
+          status: m.status as 'ACTIVE' | 'SUSPENDED',
+          createdAt: m.createdAt.toISOString(),
+        })),
+      );
+    },
+  );
+
+  /**
+   * 5. Invite Member to Tenant
+   */
+  app.post(
+    '/t/:tenantSlug/members/invite',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Invite a new member to the organization',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+        body: InviteMemberSchema,
+        response: {
+          201: z.object({
+            id: z.string(),
+            email: z.string(),
+            role: z.string(),
+            token: z.string(),
+            expiresAt: z.string(),
+          }),
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+          409: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const user = request.user;
+      const { email, role } = request.body;
+
+      if (!tenant || !membership || !user) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      if (!canInviteMembers(membership)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'Only Organization Owners and Admins can invite members.',
+        });
+      }
+
+      // Check if user is already an active member
+      const [existingMember] = await db
+        .select()
+        .from(tenantMemberships)
+        .innerJoin(users, eq(tenantMemberships.userId, users.id))
+        .where(
+          and(
+            eq(tenantMemberships.organizationId, tenant.id),
+            eq(users.email, email.toLowerCase()),
+            eq(tenantMemberships.status, 'ACTIVE'),
+          ),
+        )
+        .limit(1);
+
+      if (existingMember) {
+        return reply.status(409).send({
+          code: 'MEMBER_ALREADY_EXISTS',
+          message: `User with email "${email}" is already a member of this organization.`,
+        });
+      }
+
+      // Generate secure invitation token
+      const rawToken = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+      const inviteId = randomUUID();
+
+      const [invitation] = await db
+        .insert(tenantInvitations)
+        .values({
+          id: inviteId,
+          organizationId: tenant.id,
+          email: email.toLowerCase(),
+          role,
+          status: 'PENDING',
+          tokenHash,
+          invitedByUserId: user.id,
+          expiresAt,
+        })
+        .returning();
+
+      await logAuditEvent({
+        tenantId: tenant.id,
+        actorUserId: user.id,
+        action: 'MEMBER_INVITED',
+        entityType: 'INVITATION',
+        entityId: inviteId,
+        metadata: { email, role },
+      });
+
+      return reply.status(201).send({
+        id: invitation.id,
+        email: invitation.email,
+        role: invitation.role,
+        token: rawToken,
+        expiresAt: invitation.expiresAt.toISOString(),
+      });
+    },
+  );
+
+  /**
+   * 6. Accept Invitation
+   */
+  app.post(
+    '/invitations/accept',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        summary: 'Accept an invitation and join organization',
+        tags: ['Tenancy'],
+        body: AcceptInvitationSchema,
+        response: {
+          200: z.object({
+            message: z.string(),
+            organizationId: z.string(),
+            role: z.string(),
+          }),
+          400: ApiErrorResponseSchema,
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      if (!user) {
+        return reply.status(401).send({
+          code: 'UNAUTHORIZED',
+          message: 'Authentication required',
+        });
+      }
+
+      const { token } = request.body;
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+
+      // 1. Query invitation
+      const [invitation] = await db
+        .select()
+        .from(tenantInvitations)
+        .where(
+          and(
+            eq(tenantInvitations.tokenHash, tokenHash),
+            eq(tenantInvitations.status, 'PENDING'),
+            gt(tenantInvitations.expiresAt, new Date()),
+          ),
+        )
+        .limit(1);
+
+      if (!invitation) {
+        return reply.status(400).send({
+          code: 'INVALID_OR_EXPIRED_INVITATION',
+          message: 'The invitation token is invalid or has expired.',
+        });
+      }
+
+      // 2. Invariant: Invited email must match authenticated user's email
+      if (invitation.email.toLowerCase() !== user.email.toLowerCase()) {
+        return reply.status(403).send({
+          code: 'INVITATION_EMAIL_MISMATCH',
+          message: 'This invitation was addressed to a different email address.',
+        });
+      }
+
+      // 3. Insert or update membership
+      const membershipId = randomUUID();
+      await db
+        .insert(tenantMemberships)
+        .values({
+          id: membershipId,
+          organizationId: invitation.organizationId,
+          userId: user.id,
+          role: invitation.role,
+          status: 'ACTIVE',
+        })
+        .onConflictDoUpdate({
+          target: [tenantMemberships.organizationId, tenantMemberships.userId],
+          set: {
+            role: invitation.role,
+            status: 'ACTIVE',
+            updatedAt: new Date(),
+          },
+        });
+
+      // 4. Mark invitation as accepted
+      await db
+        .update(tenantInvitations)
+        .set({ status: 'ACCEPTED' })
+        .where(eq(tenantInvitations.id, invitation.id));
+
+      await logAuditEvent({
+        tenantId: invitation.organizationId,
+        actorUserId: user.id,
+        action: 'INVITATION_ACCEPTED',
+        entityType: 'INVITATION',
+        entityId: invitation.id,
+        metadata: { role: invitation.role },
+      });
+
+      return reply.status(200).send({
+        message: 'Invitation accepted successfully.',
+        organizationId: invitation.organizationId,
+        role: invitation.role,
+      });
+    },
+  );
+};

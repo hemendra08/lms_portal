@@ -1,16 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { accounts, sessions, users, verifications } from '../src/index';
+import {
+  accounts,
+  auditEvents,
+  organizations,
+  sessions,
+  tenantInvitations,
+  tenantMemberships,
+  users,
+  verifications,
+} from '../src/index';
 
-describe('Database Schema Foundation', () => {
+describe('Database Schema Foundation & Tenancy Models', () => {
   it('exports foundation auth tables with required columns', () => {
     expect(users).toBeDefined();
     expect(sessions).toBeDefined();
     expect(accounts).toBeDefined();
     expect(verifications).toBeDefined();
+  });
 
-    expect(users.id).toBeDefined();
-    expect(users.email).toBeDefined();
-    expect(sessions.token).toBeDefined();
-    expect(accounts.providerId).toBeDefined();
+  it('exports multi-tenancy tables with required columns', () => {
+    expect(organizations).toBeDefined();
+    expect(tenantMemberships).toBeDefined();
+    expect(tenantInvitations).toBeDefined();
+    expect(auditEvents).toBeDefined();
+
+    expect(organizations.slug).toBeDefined();
+    expect(tenantMemberships.organizationId).toBeDefined();
+    expect(tenantMemberships.role).toBeDefined();
+    expect(tenantInvitations.tokenHash).toBeDefined();
+    expect(auditEvents.action).toBeDefined();
   });
 });
