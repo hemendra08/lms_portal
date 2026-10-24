@@ -6,13 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { signOut, useSession } from '@/lib/auth-client';
 import { useUserOrganizations } from '@/lib/tenancy-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  LogOut,
-  Mail,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, LogOut, Mail } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
@@ -53,12 +47,7 @@ export default function ProfilePage() {
               <span>Back to Organizations</span>
             </Link>
           </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={handleSignOut}
-            className="gap-2"
-          >
+          <Button variant="destructive" size="sm" onClick={handleSignOut} className="gap-2">
             <LogOut className="h-4 w-4" />
             <span>Sign Out</span>
           </Button>
@@ -109,7 +98,8 @@ export default function ProfilePage() {
             </div>
             <CardTitle className="text-lg">Your Organizations</CardTitle>
             <CardDescription>
-              Organizations and educational institutions where your identity holds active permissions
+              Organizations and educational institutions where your identity holds active
+              permissions
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -125,11 +115,16 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <p className="font-medium text-foreground text-sm">{org.organizationName}</p>
-                      <p className="text-xs text-muted-foreground font-mono">/t/{org.organizationSlug}</p>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        /t/{org.organizationSlug}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant={org.role === 'OWNER' ? 'default' : 'secondary'} className="text-[11px] uppercase">
+                    <Badge
+                      variant={org.role === 'OWNER' ? 'default' : 'secondary'}
+                      className="text-[11px] uppercase"
+                    >
                       {org.role}
                     </Badge>
                     <Button asChild size="sm" variant="ghost" className="h-8 px-2">

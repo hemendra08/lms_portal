@@ -1,22 +1,29 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import { useCourseDetails, useDeleteCourse, useUpdateCourse } from '@/lib/catalog-query';
 import { useTenantMembers, useUserOrganizations } from '@/lib/tenancy-query';
 import type { CourseCategory, CourseStatus } from '@learnsphere/shared';
-import {
-  AlertCircle,
-  ArrowLeft,
-  Globe,
-  Loader2,
-  Trash2,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, Globe, Layers, Loader2, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import * as React from 'react';
@@ -38,10 +45,12 @@ export default function EditCoursePage() {
     return members.filter((m) => ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(m.role));
   }, [members]);
 
-  const { data: course, isLoading, isError, error: fetchError } = useCourseDetails(
-    tenantSlug,
-    courseId,
-  );
+  const {
+    data: course,
+    isLoading,
+    isError,
+    error: fetchError,
+  } = useCourseDetails(tenantSlug, courseId);
   const updateCourseMutation = useUpdateCourse(tenantSlug, course?.id || '');
   const deleteCourseMutation = useDeleteCourse(tenantSlug);
 
@@ -92,7 +101,11 @@ export default function EditCoursePage() {
 
   const handleDelete = async () => {
     if (!course) return;
-    if (!confirm('Are you sure you want to permanently delete this course? This action cannot be undone.')) {
+    if (
+      !confirm(
+        'Are you sure you want to permanently delete this course? This action cannot be undone.',
+      )
+    ) {
       return;
     }
 
@@ -139,6 +152,13 @@ export default function EditCoursePage() {
           <Link href={`/t/${tenantSlug}/courses/${course.slug}`}>
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Details</span>
+          </Link>
+        </Button>
+
+        <Button size="sm" variant="outline" asChild className="gap-1.5">
+          <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+            <Layers className="h-4 w-4 text-primary" />
+            <span>Open Course Builder</span>
           </Link>
         </Button>
       </div>

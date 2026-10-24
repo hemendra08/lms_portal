@@ -4,7 +4,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTenantCourses } from '@/lib/catalog-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
@@ -45,7 +51,13 @@ export default function CoursesPage() {
     };
   }, [searchQuery, selectedCategory, selectedStatus]);
 
-  const { data: courses, isLoading, isError, error, refetch } = useTenantCourses(tenantSlug, filters);
+  const {
+    data: courses,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useTenantCourses(tenantSlug, filters);
 
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
@@ -183,7 +195,9 @@ export default function CoursesPage() {
               <AlertCircle className="h-6 w-6" />
             </div>
             <CardTitle className="text-xl">Unable to Load Courses</CardTitle>
-            <CardDescription>{error instanceof Error ? error.message : 'Unknown error'}</CardDescription>
+            <CardDescription>
+              {error instanceof Error ? error.message : 'Unknown error'}
+            </CardDescription>
           </CardHeader>
           <CardFooter className="justify-center pt-2">
             <Button variant="outline" onClick={() => refetch()} className="gap-2">
@@ -243,13 +257,18 @@ export default function CoursesPage() {
                     >
                       {course.category}
                     </span>
-                    <Badge variant={getStatusBadgeVariant(course.status)} className="text-[10px] uppercase font-semibold">
+                    <Badge
+                      variant={getStatusBadgeVariant(course.status)}
+                      className="text-[10px] uppercase font-semibold"
+                    >
                       {course.status}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground z-10">
                     <GraduationCap className="h-4 w-4 text-primary" />
-                    <span className="font-mono text-[11px] truncate">/t/{tenantSlug}/courses/{course.slug}</span>
+                    <span className="font-mono text-[11px] truncate">
+                      /t/{tenantSlug}/courses/{course.slug}
+                    </span>
                   </div>
                 </div>
 
@@ -272,7 +291,12 @@ export default function CoursesPage() {
 
                   <div className="flex items-center gap-2">
                     {canEdit && (
-                      <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground">
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-muted-foreground hover:text-foreground"
+                      >
                         <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>
                           <Edit className="h-3.5 w-3.5" />
                         </Link>

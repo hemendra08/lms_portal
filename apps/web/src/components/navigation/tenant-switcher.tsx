@@ -21,10 +21,7 @@ interface TenantSwitcherProps {
   currentTenantName?: string | undefined;
 }
 
-export function TenantSwitcher({
-  currentTenantSlug,
-  currentTenantName,
-}: TenantSwitcherProps) {
+export function TenantSwitcher({ currentTenantSlug, currentTenantName }: TenantSwitcherProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: userOrgs, isLoading } = useUserOrganizations();

@@ -57,7 +57,10 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full">
               <Avatar className="h-9 w-9 border border-border">
-                <AvatarImage src={session?.user?.image || undefined} alt={session?.user?.name || 'User'} />
+                <AvatarImage
+                  src={session?.user?.image || undefined}
+                  alt={session?.user?.name || 'User'}
+                />
                 <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
                   {userInitials}
                 </AvatarFallback>

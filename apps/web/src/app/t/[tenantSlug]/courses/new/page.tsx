@@ -1,23 +1,28 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ApiError } from '@/lib/api-client';
 import { useCreateCourse } from '@/lib/catalog-query';
 import { useTenantMembers, useUserOrganizations } from '@/lib/tenancy-query';
 import type { CourseCategory } from '@learnsphere/shared';
-import {
-  AlertCircle,
-  ArrowLeft,
-  BookOpen,
-  Check,
-  Globe,
-  Loader2,
-  Sparkles,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Check, Globe, Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import * as React from 'react';
@@ -83,7 +88,9 @@ export default function NewCoursePage() {
     }
 
     if (!isSlugValid) {
-      setError('Slug must be at least 3 characters and contain only lowercase letters, numbers, and hyphens.');
+      setError(
+        'Slug must be at least 3 characters and contain only lowercase letters, numbers, and hyphens.',
+      );
       return;
     }
 
@@ -125,7 +132,8 @@ export default function NewCoursePage() {
           </div>
           <CardTitle className="text-xl font-bold">Create New Course</CardTitle>
           <CardDescription>
-            Author a new curriculum unit. Courses start in DRAFT status and can be published when ready.
+            Author a new curriculum unit. Courses start in DRAFT status and can be published when
+            ready.
           </CardDescription>
         </CardHeader>
 
@@ -241,7 +249,8 @@ export default function NewCoursePage() {
 
             <div className="space-y-2">
               <Label htmlFor="course-thumbnail">
-                Cover Image / Thumbnail URL <span className="text-muted-foreground text-xs">(Optional)</span>
+                Cover Image / Thumbnail URL{' '}
+                <span className="text-muted-foreground text-xs">(Optional)</span>
               </Label>
               <div className="relative">
                 <Input
@@ -266,7 +275,10 @@ export default function NewCoursePage() {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={createCourseMutation.isPending || !title || !isSlugValid}>
+            <Button
+              type="submit"
+              disabled={createCourseMutation.isPending || !title || !isSlugValid}
+            >
               {createCourseMutation.isPending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -41,8 +41,7 @@ export function useTenantCourses(tenantSlug: string, filters?: CourseFilterQuery
 export function useCourseDetails(tenantSlug: string, courseIdOrSlug: string) {
   return useQuery({
     queryKey: CATALOG_QUERY_KEYS.course(tenantSlug, courseIdOrSlug),
-    queryFn: () =>
-      apiFetch<CourseResponse>(`/api/v1/t/${tenantSlug}/courses/${courseIdOrSlug}`),
+    queryFn: () => apiFetch<CourseResponse>(`/api/v1/t/${tenantSlug}/courses/${courseIdOrSlug}`),
     enabled: Boolean(tenantSlug && courseIdOrSlug),
     retry: 1,
   });
@@ -84,15 +83,9 @@ export function useUpdateCourse(tenantSlug: string, courseId: string) {
       queryClient.invalidateQueries({
         queryKey: ['tenant', tenantSlug, 'courses'],
       });
-      queryClient.setQueryData(
-        CATALOG_QUERY_KEYS.course(tenantSlug, courseId),
-        updated,
-      );
+      queryClient.setQueryData(CATALOG_QUERY_KEYS.course(tenantSlug, courseId), updated);
       if (updated.slug) {
-        queryClient.setQueryData(
-          CATALOG_QUERY_KEYS.course(tenantSlug, updated.slug),
-          updated,
-        );
+        queryClient.setQueryData(CATALOG_QUERY_KEYS.course(tenantSlug, updated.slug), updated);
       }
     },
   });

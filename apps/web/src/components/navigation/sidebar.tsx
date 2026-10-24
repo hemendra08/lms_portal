@@ -51,7 +51,9 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
         </div>
         <div className="flex flex-col">
           <span className="text-sm font-bold tracking-tight text-foreground">LearnSphere</span>
-          <span className="text-[10px] text-muted-foreground uppercase font-medium">LMS Platform</span>
+          <span className="text-[10px] text-muted-foreground uppercase font-medium">
+            LMS Platform
+          </span>
         </div>
       </div>
 

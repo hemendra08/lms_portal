@@ -12,7 +12,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ApiError } from '@/lib/api-client';
 import { useInviteMember } from '@/lib/tenancy-query';
 import { AlertCircle, Check, Copy, Loader2, Mail, UserPlus } from 'lucide-react';
@@ -113,19 +119,15 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
               </div>
               <p className="text-xs text-muted-foreground">
                 An invitation token has been generated for{' '}
-                <span className="font-semibold text-foreground">{createdInvite.email}</span> with role{' '}
-                <span className="font-semibold text-foreground">{createdInvite.role}</span>.
+                <span className="font-semibold text-foreground">{createdInvite.email}</span> with
+                role <span className="font-semibold text-foreground">{createdInvite.role}</span>.
               </p>
             </div>
 
             <div className="space-y-2">
               <Label className="text-xs">Direct Invitation Acceptance Link</Label>
               <div className="flex items-center gap-2">
-                <Input
-                  readOnly
-                  value={inviteUrl}
-                  className="font-mono text-xs bg-muted"
-                />
+                <Input readOnly value={inviteUrl} className="font-mono text-xs bg-muted" />
                 <Button
                   type="button"
                   variant="outline"
@@ -133,7 +135,11 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
                   onClick={handleCopyLink}
                   className="shrink-0 gap-1.5"
                 >
-                  {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                  {copied ? (
+                    <Check className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </Button>
               </div>

@@ -19,10 +19,15 @@ export async function authenticateSession(
 
   // 2. Fall back to session cookie
   if (!token && request.cookies) {
-    token =
+    const rawToken =
       request.cookies['better-auth.session_token'] ||
       request.cookies.session_token ||
       request.cookies.session;
+
+    if (rawToken) {
+      // Better Auth signs session cookies as `${token}.${signature}`
+      token = rawToken.includes('.') ? rawToken.split('.')[0] : rawToken;
+    }
   }
 
   if (!token) {

@@ -2,9 +2,17 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCourseDetails, useUpdateCourse } from '@/lib/catalog-query';
+import { useCourseCurriculum } from '@/lib/curriculum-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
 import {
   AlertCircle,
@@ -31,9 +39,12 @@ export default function CourseDetailsPage() {
   const isOwnerOrAdmin = ['OWNER', 'ADMIN'].includes(userRole);
 
   const { data: course, isLoading, isError, error } = useCourseDetails(tenantSlug, courseId);
+  const { data: curriculum } = useCourseCurriculum(tenantSlug, courseId);
   const updateCourseMutation = useUpdateCourse(tenantSlug, course?.id || '');
 
-  const canEdit = Boolean(course && (isOwnerOrAdmin || course.instructorMembershipId === currentOrg?.id));
+  const canEdit = Boolean(
+    course && (isOwnerOrAdmin || course.instructorMembershipId === currentOrg?.id),
+  );
 
   const handleStatusChange = async (newStatus: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED') => {
     if (!course) return;
@@ -68,7 +79,9 @@ export default function CourseDetailsPage() {
             </div>
             <CardTitle className="text-xl font-bold">Course Unavailable</CardTitle>
             <CardDescription>
-              {error instanceof Error ? error.message : 'The requested course does not exist or you do not have permission to view it.'}
+              {error instanceof Error
+                ? error.message
+                : 'The requested course does not exist or you do not have permission to view it.'}
             </CardDescription>
           </CardHeader>
           <CardFooter className="justify-center pt-2">
@@ -135,6 +148,13 @@ export default function CourseDetailsPage() {
               </Button>
             )}
 
+            <Button asChild size="sm" variant="default" className="gap-1.5">
+              <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+                <Layers className="h-3.5 w-3.5" />
+                <span>Course Builder</span>
+              </Link>
+            </Button>
+
             <Button asChild size="sm" variant="secondary" className="gap-1.5">
               <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>
                 <Edit className="h-3.5 w-3.5" />
@@ -190,7 +210,9 @@ export default function CourseDetailsPage() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Lead Instructor</p>
-                <p className="text-sm font-semibold text-foreground">{course.instructorName || 'Assigned Instructor'}</p>
+                <p className="text-sm font-semibold text-foreground">
+                  {course.instructorName || 'Assigned Instructor'}
+                </p>
               </div>
             </div>
 
@@ -213,13 +235,83 @@ export default function CourseDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Curriculum Milestone Placeholder */}
-      <Card className="border-dashed border-2 border-border p-6 text-center space-y-2">
-        <Layers className="h-8 w-8 text-muted-foreground mx-auto" />
-        <h3 className="font-semibold text-foreground">Curriculum Sections & Lessons</h3>
-        <p className="text-xs text-muted-foreground max-w-md mx-auto">
-          Sections and lessons for this course will be authorable in Milestone 09: Lesson Content & Curriculum Builder.
-        </p>
+      {/* Course Curriculum Section */}
+      <Card className="border border-border">
+        <CardHeader className="flex flex-row items-center justify-between pb-3">
+          <div className="space-y-1">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Layers className="h-5 w-5 text-primary" />
+              <span>Curriculum & Lessons</span>
+            </CardTitle>
+            <CardDescription>
+              {curriculum?.modules.length ?? 0} {curriculum?.modules.length === 1 ? 'section' : 'sections'} organized in this course
+            </CardDescription>
+          </div>
+
+          {canEdit && (
+            <Button asChild size="sm" variant="default" className="gap-1.5">
+              <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+                <Layers className="h-4 w-4" />
+                <span>Open Course Builder</span>
+              </Link>
+            </Button>
+          )}
+        </CardHeader>
+
+        <CardContent>
+          {!curriculum?.modules || curriculum.modules.length === 0 ? (
+            <div className="text-center py-8 border border-dashed rounded-lg space-y-2">
+              <Layers className="h-8 w-8 text-muted-foreground mx-auto" />
+              <p className="text-sm font-medium text-foreground">No sections created yet</p>
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                {canEdit
+                  ? 'Launch the Course Builder to add sections, create markdown lessons, and embed videos.'
+                  : 'The instructor has not added learning material to this course yet.'}
+              </p>
+              {canEdit && (
+                <Button asChild size="sm" className="mt-2">
+                  <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>Build Curriculum</Link>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {curriculum.modules.map((mod, modIdx) => (
+                <div key={mod.id} className="border rounded-lg p-3 bg-muted/20">
+                  <div className="flex items-center justify-between mb-2">
+                    <h4 className="font-semibold text-sm text-foreground">
+                      {modIdx + 1}. {mod.title}
+                    </h4>
+                    <span className="text-xs text-muted-foreground">
+                      {mod.lessons.length} {mod.lessons.length === 1 ? 'lesson' : 'lessons'}
+                    </span>
+                  </div>
+
+                  {mod.lessons.length > 0 ? (
+                    <div className="space-y-1.5 pl-3 border-l-2 border-primary/30">
+                      {mod.lessons.map((lesson) => (
+                        <div
+                          key={lesson.id}
+                          className="flex items-center justify-between py-1 text-xs text-muted-foreground"
+                        >
+                          <span className="text-foreground">{lesson.title}</span>
+                          <Badge
+                            variant={lesson.status === 'PUBLISHED' ? 'success' : 'secondary'}
+                            className="text-[10px] h-4 px-1"
+                          >
+                            {lesson.status}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic pl-3">No lessons in this section</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
       </Card>
     </div>
   );

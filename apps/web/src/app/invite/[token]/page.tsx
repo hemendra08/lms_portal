@@ -2,7 +2,14 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { ApiError } from '@/lib/api-client';
 import { useSession } from '@/lib/auth-client';
 import { useAcceptInvitation } from '@/lib/tenancy-query';
@@ -103,7 +110,8 @@ export default function AcceptInvitationPage() {
               <div>
                 <h4 className="font-medium text-foreground text-sm">Authentication Required</h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  To accept this invitation and bind it to your identity, please sign in or register with the email the invite was sent to.
+                  To accept this invitation and bind it to your identity, please sign in or register
+                  with the email the invite was sent to.
                 </p>
               </div>
               <div className="flex flex-col gap-2 pt-2">
@@ -130,7 +138,8 @@ export default function AcceptInvitationPage() {
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground border-t border-border pt-2">
-                Note: In accordance with our security policies, your logged-in email must match the invited email.
+                Note: In accordance with our security policies, your logged-in email must match the
+                invited email.
               </p>
             </div>
           )}

@@ -100,10 +100,13 @@ export function useAcceptInvitation() {
 
   return useMutation({
     mutationFn: (data: { token: string }) =>
-      apiFetch<{ message: string; organizationId: string; role: string }>('/api/v1/invitations/accept', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      apiFetch<{ message: string; organizationId: string; role: string }>(
+        '/api/v1/invitations/accept',
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.userOrganizations });
     },

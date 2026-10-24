@@ -1,11 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import {
-  type Course,
-  courses,
-  db,
-  tenantMemberships,
-  users,
-} from '@learnsphere/db';
+import { type Course, courses, db, tenantMemberships, users } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
   CourseFilterQuerySchema,
@@ -248,10 +242,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         } else {
           // All published courses + own draft/archived courses
           conditions.push(
-            or(
-              eq(courses.status, 'PUBLISHED'),
-              eq(courses.instructorMembershipId, membership.id),
-            )!,
+            or(eq(courses.status, 'PUBLISHED'), eq(courses.instructorMembershipId, membership.id))!,
           );
         }
       } else {

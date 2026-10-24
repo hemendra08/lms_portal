@@ -47,7 +47,9 @@ export default function OrganizationsPage() {
           </div>
           <div>
             <h1 className="text-base font-bold tracking-tight text-foreground">LearnSphere</h1>
-            <p className="text-[10px] text-muted-foreground uppercase font-medium">Workspaces Hub</p>
+            <p className="text-[10px] text-muted-foreground uppercase font-medium">
+              Workspaces Hub
+            </p>
           </div>
         </div>
 
@@ -58,7 +60,12 @@ export default function OrganizationsPage() {
               <span>Profile</span>
             </Link>
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleSignOut} className="gap-2 text-destructive hover:text-destructive">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleSignOut}
+            className="gap-2 text-destructive hover:text-destructive"
+          >
             <LogOut className="h-4 w-4" />
             <span className="hidden sm:inline">Sign Out</span>
           </Button>
@@ -115,7 +122,9 @@ export default function OrganizationsPage() {
               </div>
               <CardTitle className="text-xl">Failed to Load Organizations</CardTitle>
               <CardDescription>
-                {error instanceof Error ? error.message : 'Unable to connect to the organization directory'}
+                {error instanceof Error
+                  ? error.message
+                  : 'Unable to connect to the organization directory'}
               </CardDescription>
             </CardHeader>
             <CardFooter className="justify-center pt-2">
@@ -136,7 +145,8 @@ export default function OrganizationsPage() {
               </div>
               <CardTitle className="text-xl font-bold">No Organizations Found</CardTitle>
               <CardDescription className="max-w-md mx-auto">
-                You are not currently enrolled in or managing any organizations. Create your first institution or workspace to get started.
+                You are not currently enrolled in or managing any organizations. Create your first
+                institution or workspace to get started.
               </CardDescription>
             </CardHeader>
             <CardFooter className="justify-center pt-2">
@@ -163,7 +173,10 @@ export default function OrganizationsPage() {
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg border border-primary/20">
                       {org.organizationName.substring(0, 1).toUpperCase()}
                     </div>
-                    <Badge variant={org.role === 'OWNER' ? 'default' : 'secondary'} className="text-[11px] font-semibold uppercase">
+                    <Badge
+                      variant={org.role === 'OWNER' ? 'default' : 'secondary'}
+                      className="text-[11px] font-semibold uppercase"
+                    >
                       {org.role}
                     </Badge>
                   </div>

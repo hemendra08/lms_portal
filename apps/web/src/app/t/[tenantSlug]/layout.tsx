@@ -87,7 +87,11 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
             </CardDescription>
           </CardHeader>
           <CardFooter className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Button variant="outline" onClick={() => refetchTenant()} className="w-full sm:w-auto gap-2">
+            <Button
+              variant="outline"
+              onClick={() => refetchTenant()}
+              className="w-full sm:w-auto gap-2"
+            >
               <RefreshCw className="h-4 w-4" />
               <span>Retry</span>
             </Button>
@@ -120,9 +124,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
 
         {/* Dynamic Page Content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-muted/20">
-          <div className="max-w-6xl mx-auto space-y-6">
-            {children}
-          </div>
+          <div className="max-w-6xl mx-auto space-y-6">{children}</div>
         </main>
       </div>
     </div>

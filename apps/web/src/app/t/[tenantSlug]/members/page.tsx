@@ -6,18 +6,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import { useTenantMembers, useUserOrganizations } from '@/lib/tenancy-query';
-import {
-  AlertCircle,
-  Filter,
-  Lock,
-  RefreshCw,
-  Search,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, Filter, Lock, RefreshCw, Search, Users } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 
@@ -90,7 +89,10 @@ export default function MembersPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-center justify-between p-3 border-b border-border/50">
+              <div
+                key={i}
+                className="flex items-center justify-between p-3 border-b border-border/50"
+              >
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-full" />
                   <div className="space-y-1">
@@ -114,7 +116,8 @@ export default function MembersPage() {
             </div>
             <CardTitle className="text-xl">Access Restricted</CardTitle>
             <CardDescription className="max-w-md mx-auto">
-              You do not have permission to inspect the member directory. Only Instructors, Admins, and Owners have roster inspection access.
+              You do not have permission to inspect the member directory. Only Instructors, Admins,
+              and Owners have roster inspection access.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -128,7 +131,9 @@ export default function MembersPage() {
               <AlertCircle className="h-6 w-6" />
             </div>
             <CardTitle className="text-xl">Unable to Load Members</CardTitle>
-            <CardDescription>{error instanceof Error ? error.message : 'Unknown error'}</CardDescription>
+            <CardDescription>
+              {error instanceof Error ? error.message : 'Unknown error'}
+            </CardDescription>
           </CardHeader>
           <div className="flex justify-center pt-2">
             <Button variant="outline" onClick={() => refetch()} className="gap-2">
@@ -175,18 +180,30 @@ export default function MembersPage() {
           {filteredMembers.length === 0 ? (
             <div className="p-12 text-center space-y-2">
               <Users className="h-8 w-8 text-muted-foreground mx-auto" />
-              <p className="text-sm font-semibold text-foreground">No members match your criteria</p>
-              <p className="text-xs text-muted-foreground">Try adjusting your search query or role filter.</p>
+              <p className="text-sm font-semibold text-foreground">
+                No members match your criteria
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Try adjusting your search query or role filter.
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-muted/50 text-xs uppercase text-muted-foreground border-b border-border">
                   <tr>
-                    <th scope="col" className="px-6 py-3 font-semibold">User</th>
-                    <th scope="col" className="px-6 py-3 font-semibold">Workspace Role</th>
-                    <th scope="col" className="px-6 py-3 font-semibold">Status</th>
-                    <th scope="col" className="px-6 py-3 font-semibold">Joined Date</th>
+                    <th scope="col" className="px-6 py-3 font-semibold">
+                      User
+                    </th>
+                    <th scope="col" className="px-6 py-3 font-semibold">
+                      Workspace Role
+                    </th>
+                    <th scope="col" className="px-6 py-3 font-semibold">
+                      Status
+                    </th>
+                    <th scope="col" className="px-6 py-3 font-semibold">
+                      Joined Date
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -222,7 +239,10 @@ export default function MembersPage() {
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <Badge variant={getRoleBadgeVariant(member.role)} className="text-[11px] font-semibold uppercase">
+                          <Badge
+                            variant={getRoleBadgeVariant(member.role)}
+                            className="text-[11px] font-semibold uppercase"
+                          >
                             {member.role}
                           </Badge>
                         </td>

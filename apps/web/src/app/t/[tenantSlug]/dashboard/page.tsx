@@ -2,7 +2,14 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth-client';
 import { useTenantMembers, useTenantProfile, useUserOrganizations } from '@/lib/tenancy-query';
@@ -45,13 +52,18 @@ export default function TenantDashboardPage() {
               {tenant ? tenant.name : 'Loading Workspace...'}
             </h1>
             {tenant?.status && (
-              <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10 font-semibold text-xs">
+              <Badge
+                variant="outline"
+                className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10 font-semibold text-xs"
+              >
                 {tenant.status}
               </Badge>
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Welcome back, <span className="font-semibold text-foreground">{session?.user?.name || 'User'}</span>! You are authenticated as an{' '}
+            Welcome back,{' '}
+            <span className="font-semibold text-foreground">{session?.user?.name || 'User'}</span>!
+            You are authenticated as an{' '}
             <Badge variant="secondary" className="font-semibold text-[11px] uppercase">
               {userRole}
             </Badge>
@@ -72,7 +84,9 @@ export default function TenantDashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <Card className="border-border">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Active Members</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Active Members
+            </CardTitle>
             <Users className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
@@ -87,18 +101,24 @@ export default function TenantDashboardPage() {
 
         <Card className="border-border">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Course Catalog</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Course Catalog
+            </CardTitle>
             <BookOpen className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">0</div>
-            <p className="text-xs text-muted-foreground mt-1">Milestone 2: Catalog feature pending</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Milestone 2: Catalog feature pending
+            </p>
           </CardContent>
         </Card>
 
         <Card className="border-border">
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Tenant Isolation</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Tenant Isolation
+            </CardTitle>
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent>
@@ -106,7 +126,9 @@ export default function TenantDashboardPage() {
               <CheckCircle2 className="h-4 w-4" />
               <span>Day-1 Isolation Verified</span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1 font-mono">ID: {tenant?.id?.substring(0, 13)}...</p>
+            <p className="text-xs text-muted-foreground mt-1 font-mono">
+              ID: {tenant?.id?.substring(0, 13)}...
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -124,7 +146,8 @@ export default function TenantDashboardPage() {
                 </div>
                 <CardTitle className="text-lg mt-1">Member Directory & Invitations</CardTitle>
                 <CardDescription>
-                  View the active member roster, invite new instructors or students, and audit organization roles.
+                  View the active member roster, invite new instructors or students, and audit
+                  organization roles.
                 </CardDescription>
               </CardHeader>
               <CardFooter className="pt-0">
@@ -146,7 +169,8 @@ export default function TenantDashboardPage() {
               </div>
               <CardTitle className="text-lg mt-1">Switch Organization Workspace</CardTitle>
               <CardDescription>
-                Easily transition to another educational institution or department without cross-tenant state bleed.
+                Easily transition to another educational institution or department without
+                cross-tenant state bleed.
               </CardDescription>
             </CardHeader>
             <CardFooter className="pt-0">

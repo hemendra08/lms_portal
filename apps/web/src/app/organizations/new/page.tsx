@@ -1,7 +1,14 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
@@ -60,7 +67,9 @@ export default function NewOrganizationPage() {
       if (isReserved) {
         setClientError(`The slug "${slug}" is reserved for system use. Please choose another.`);
       } else {
-        setClientError('Slug must be at least 3 characters long and contain only lowercase letters, numbers, and hyphens.');
+        setClientError(
+          'Slug must be at least 3 characters long and contain only lowercase letters, numbers, and hyphens.',
+        );
       }
       return;
     }
@@ -173,7 +182,8 @@ export default function NewOrganizationPage() {
 
               <div className="space-y-2">
                 <Label htmlFor="org-logo">
-                  Organization Logo URL <span className="text-muted-foreground text-xs font-normal">(Optional)</span>
+                  Organization Logo URL{' '}
+                  <span className="text-muted-foreground text-xs font-normal">(Optional)</span>
                 </Label>
                 <div className="relative">
                   <Input

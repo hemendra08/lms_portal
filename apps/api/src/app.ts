@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
-import { toNodeHandler } from 'better-auth/node';
+import { fromNodeHeaders } from 'better-auth/node';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import {
   type ZodTypeProvider,
@@ -12,6 +12,7 @@ import {
 } from 'fastify-type-provider-zod';
 import { authenticateSession } from './hooks/auth-context';
 import { courseRoutes } from './modules/catalog/routes/courses';
+import { curriculumRoutes } from './modules/catalog/routes/curriculum';
 import { tenancyRoutes } from './modules/tenancy/routes/tenants';
 import { auth } from './plugins/auth';
 
@@ -50,8 +51,41 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   app.addHook('onRequest', authenticateSession);
 
   // Mount Better Auth Native Handler
-  app.all('/api/auth/*', async (request, reply) => {
-    return toNodeHandler(auth)(request.raw, reply.raw);
+  app.route({
+    method: ['GET', 'POST'],
+    url: '/api/auth/*',
+    async handler(request, reply) {
+      try {
+        const url = new URL(request.url, `http://${request.headers.host || 'localhost:4000'}`);
+        const headers = fromNodeHeaders(request.headers);
+        const req = new Request(url.toString(), {
+          method: request.method,
+          headers,
+          ...(request.body && ['POST', 'PUT', 'PATCH'].includes(request.method)
+            ? { body: JSON.stringify(request.body) }
+            : {}),
+        });
+
+        const response = await auth.handler(req);
+        reply.status(response.status);
+
+        const setCookies = response.headers.getSetCookie?.() || [];
+        response.headers.forEach((value, key) => {
+          if (key.toLowerCase() !== 'set-cookie') {
+            reply.header(key, value);
+          }
+        });
+        if (setCookies.length > 0) {
+          reply.header('set-cookie', setCookies);
+        }
+
+        const responseData = response.body ? await response.text() : null;
+        return reply.send(responseData);
+      } catch (error) {
+        request.log.error(error);
+        return reply.status(500).send({ error: 'Internal Server Error' });
+      }
+    },
   });
 
   // Root metadata endpoint
@@ -107,6 +141,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Course Catalog Module
   await app.register(courseRoutes, { prefix: '/api/v1' });
+
+  // Mount Course Curriculum Builder Module
+  await app.register(curriculumRoutes, { prefix: '/api/v1' });
 
   return app;
 }

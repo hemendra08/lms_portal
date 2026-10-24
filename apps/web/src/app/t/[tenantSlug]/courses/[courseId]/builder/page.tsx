@@ -1,0 +1,1314 @@
+'use client';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCourseDetails, useUpdateCourse } from '@/lib/catalog-query';
+import {
+  useCourseCurriculum,
+  useCreateLesson,
+  useCreateModule,
+  useDeleteLesson,
+  useDeleteModule,
+  useLessonDetails,
+  useReorderLessons,
+  useReorderModules,
+  useUpdateLesson,
+} from '@/lib/curriculum-query';
+import {
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  FileText,
+  GripVertical,
+  Layers,
+  Loader2,
+  Plus,
+  Save,
+  Send,
+  Trash2,
+  Video,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+/**
+ * Sortable Lesson Item within a Module
+ */
+function SortableLessonItem({
+  lesson,
+  isSelected,
+  onSelect,
+  onDelete,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
+}: {
+  lesson: {
+    id: string;
+    title: string;
+    contentType: 'MARKDOWN' | 'VIDEO_EMBED';
+    sortOrder: number;
+    status: 'DRAFT' | 'PUBLISHED';
+  };
+  isSelected: boolean;
+  onSelect: () => void;
+  onDelete: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: lesson.id,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`group flex items-center justify-between p-2.5 rounded-lg border text-sm transition-all ${
+        isSelected
+          ? 'bg-primary/5 border-primary shadow-sm font-medium'
+          : 'bg-background hover:bg-muted/50 border-border'
+      }`}
+    >
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground touch-none p-0.5 rounded"
+          title="Drag to reorder"
+          aria-label="Drag to reorder"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onSelect}
+          className="flex items-center gap-2 text-left truncate flex-1 focus:outline-none"
+        >
+          {lesson.contentType === 'VIDEO_EMBED' ? (
+            <Video className="h-4 w-4 text-blue-500 shrink-0" />
+          ) : (
+            <FileText className="h-4 w-4 text-amber-500 shrink-0" />
+          )}
+          <span className="truncate">{lesson.title}</span>
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        <Badge
+          variant={lesson.status === 'PUBLISHED' ? 'success' : 'secondary'}
+          className="text-[10px] px-1.5 py-0 h-4"
+        >
+          {lesson.status}
+        </Badge>
+
+        <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-20"
+            disabled={!canMoveUp}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveUp();
+            }}
+            title="Move Up"
+            aria-label="Move Up"
+          >
+            <ArrowUp className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-muted-foreground hover:text-foreground disabled:opacity-20"
+            disabled={!canMoveDown}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveDown();
+            }}
+            title="Move Down"
+            aria-label="Move Down"
+          >
+            <ArrowDown className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+            title="Delete Lesson"
+            aria-label="Delete Lesson"
+          >
+            <Trash2 className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sortable Section/Module Card
+ */
+function SortableModuleCard({
+  module,
+  selectedLessonId,
+  onSelectLesson,
+  onAddLesson,
+  onDeleteModule,
+  onDeleteLesson,
+  onMoveModuleUp,
+  onMoveModuleDown,
+  canMoveUp,
+  canMoveDown,
+  onReorderLessons,
+}: {
+  module: {
+    id: string;
+    title: string;
+    description?: string | null | undefined;
+    sortOrder: number;
+    lessons: Array<{
+      id: string;
+      title: string;
+      contentType: 'MARKDOWN' | 'VIDEO_EMBED';
+      sortOrder: number;
+      status: 'DRAFT' | 'PUBLISHED';
+    }>;
+  };
+  selectedLessonId: string | null;
+  onSelectLesson: (id: string) => void;
+  onAddLesson: (moduleId: string) => void;
+  onDeleteModule: (moduleId: string) => void;
+  onDeleteLesson: (lessonId: string) => void;
+  onMoveModuleUp: () => void;
+  onMoveModuleDown: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onReorderLessons: (moduleId: string, newLessonIds: string[]) => void;
+}) {
+  const [isExpanded, setIsExpanded] = useState(true);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: module.id,
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const handleLessonDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = module.lessons.findIndex((l) => l.id === active.id);
+    const newIndex = module.lessons.findIndex((l) => l.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const newLessons = [...module.lessons];
+    const [moved] = newLessons.splice(oldIndex, 1);
+    newLessons.splice(newIndex, 0, moved);
+
+    onReorderLessons(
+      module.id,
+      newLessons.map((l) => l.id),
+    );
+  };
+
+  const handleMoveLesson = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= module.lessons.length) return;
+
+    const newLessons = [...module.lessons];
+    const [moved] = newLessons.splice(index, 1);
+    newLessons.splice(targetIndex, 0, moved);
+
+    onReorderLessons(
+      module.id,
+      newLessons.map((l) => l.id),
+    );
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="border rounded-xl bg-card shadow-sm overflow-hidden"
+    >
+      {/* Module Header */}
+      <div className="flex items-center justify-between p-3.5 bg-muted/30 border-b gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground touch-none p-1 rounded"
+            title="Drag section"
+            aria-label="Drag section"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="text-muted-foreground hover:text-foreground p-0.5 rounded"
+          >
+            {isExpanded ? (
+              <ChevronDown className="h-4 w-4" />
+            ) : (
+              <ChevronRight className="h-4 w-4" />
+            )}
+          </button>
+
+          <div className="truncate font-medium text-sm text-foreground">
+            {module.title}
+            <span className="ml-2 text-xs text-muted-foreground font-normal">
+              ({module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'})
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground disabled:opacity-20"
+            disabled={!canMoveUp}
+            onClick={onMoveModuleUp}
+            title="Move Section Up"
+            aria-label="Move Section Up"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground disabled:opacity-20"
+            disabled={!canMoveDown}
+            onClick={onMoveModuleDown}
+            title="Move Section Down"
+            aria-label="Move Section Down"
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs gap-1 px-2 text-primary hover:bg-primary/10"
+            onClick={() => onAddLesson(module.id)}
+          >
+            <Plus className="h-3 w-3" />
+            <span>Add Lesson</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
+            onClick={() => onDeleteModule(module.id)}
+            title="Delete Section"
+            aria-label="Delete Section"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Module Lessons List */}
+      {isExpanded && (
+        <div className="p-3 space-y-2 bg-card/60">
+          {module.lessons.length === 0 ? (
+            <div className="text-center py-4 px-2 border border-dashed rounded-lg text-xs text-muted-foreground">
+              No lessons in this section yet.{' '}
+              <button
+                type="button"
+                onClick={() => onAddLesson(module.id)}
+                className="text-primary underline font-medium hover:text-primary/80"
+              >
+                Create one now
+              </button>
+            </div>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleLessonDragEnd}
+            >
+              <SortableContext
+                items={module.lessons.map((l) => l.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {module.lessons.map((lesson, idx) => (
+                  <SortableLessonItem
+                    key={lesson.id}
+                    lesson={lesson}
+                    isSelected={selectedLessonId === lesson.id}
+                    onSelect={() => onSelectLesson(lesson.id)}
+                    onDelete={() => onDeleteLesson(lesson.id)}
+                    onMoveUp={() => handleMoveLesson(idx, 'up')}
+                    onMoveDown={() => handleMoveLesson(idx, 'down')}
+                    canMoveUp={idx > 0}
+                    canMoveDown={idx < module.lessons.length - 1}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Simple Markdown Renderer for Preview Tab
+ */
+function MarkdownPreview({ content }: { content: string }) {
+  if (!content.trim()) {
+    return (
+      <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
+        Empty lesson content. Switch to the editor tab to author markdown content.
+      </div>
+    );
+  }
+
+  // Parse lines to provide high-quality markdown rendering
+  const lines = content.split('\n');
+
+  return (
+    <div className="space-y-3 prose prose-slate dark:prose-invert max-w-none text-foreground leading-relaxed text-sm">
+      {lines.map((line, index) => {
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith('# ')) {
+          return (
+            <h1 key={index} className="text-2xl font-bold border-b pb-2 pt-2">
+              {trimmed.substring(2)}
+            </h1>
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return (
+            <h2 key={index} className="text-xl font-semibold border-b pb-1 pt-2">
+              {trimmed.substring(3)}
+            </h2>
+          );
+        }
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h3 key={index} className="text-lg font-medium pt-1">
+              {trimmed.substring(4)}
+            </h3>
+          );
+        }
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          return (
+            <li key={index} className="ml-4 list-disc">
+              {trimmed.substring(2)}
+            </li>
+          );
+        }
+        if (trimmed.startsWith('> ')) {
+          return (
+            <blockquote
+              key={index}
+              className="border-l-4 border-primary/40 pl-3 italic text-muted-foreground my-2"
+            >
+              {trimmed.substring(2)}
+            </blockquote>
+          );
+        }
+        if (trimmed.startsWith('```')) {
+          return (
+            <div key={index} className="bg-muted font-mono text-xs p-2.5 rounded border">
+              <code>{trimmed}</code>
+            </div>
+          );
+        }
+        if (!trimmed) {
+          return <div key={index} className="h-2" />;
+        }
+
+        return (
+          <p key={index} className="leading-6">
+            {line}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Video Embed Component with Provider Detection
+ */
+function VideoEmbedPreview({ url }: { url: string }) {
+  if (!url) {
+    return (
+      <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
+        No video URL entered. Enter a valid YouTube, Vimeo, or MP4 URL.
+      </div>
+    );
+  }
+
+  let embedUrl = url;
+  if (url.includes('youtube.com/watch?v=')) {
+    const videoId = url.split('v=')[1]?.split('&')[0];
+    embedUrl = `https://www.youtube.com/embed/${videoId}`;
+  } else if (url.includes('youtu.be/')) {
+    const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+    embedUrl = `https://www.youtube.com/embed/${videoId}`;
+  } else if (url.includes('vimeo.com/')) {
+    const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
+    embedUrl = `https://player.vimeo.com/video/${videoId}`;
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="relative aspect-video rounded-xl overflow-hidden border bg-black/90 shadow-sm">
+        <iframe
+          src={embedUrl}
+          title="Video lesson player preview"
+          className="absolute top-0 left-0 w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">Source URL: {url}</p>
+    </div>
+  );
+}
+
+export default function CourseBuilderPage() {
+  const params = useParams() as { tenantSlug: string; courseId: string };
+  const { tenantSlug, courseId } = params;
+
+  // Data queries
+  const {
+    data: course,
+    isLoading: isCourseLoading,
+    refetch: refetchCourse,
+  } = useCourseDetails(tenantSlug, courseId);
+  const { data: curriculum, isLoading: isCurriculumLoading } = useCourseCurriculum(
+    tenantSlug,
+    courseId,
+  );
+
+  // Active selected lesson
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
+    tenantSlug,
+    courseId,
+    selectedLessonId,
+  );
+
+  // Lesson editor workspace state
+  const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonContentType, setLessonContentType] = useState<'MARKDOWN' | 'VIDEO_EMBED'>('MARKDOWN');
+  const [lessonBody, setLessonBody] = useState('');
+  const [lessonVideoUrl, setLessonVideoUrl] = useState('');
+  const [lessonStatus, setLessonStatus] = useState<'DRAFT' | 'PUBLISHED'>('DRAFT');
+  const [isDirty, setIsDirty] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
+
+  // Modals state
+  const [isAddModuleOpen, setIsAddModuleOpen] = useState(false);
+  const [newModuleTitle, setNewModuleTitle] = useState('');
+  const [newModuleDesc, setNewModuleDesc] = useState('');
+
+  const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
+  const [targetModuleId, setTargetModuleId] = useState<string | null>(null);
+  const [newLessonTitle, setNewLessonTitle] = useState('');
+  const [newLessonContentType, setNewLessonContentType] = useState<'MARKDOWN' | 'VIDEO_EMBED'>('MARKDOWN');
+
+  // Mutations
+  const createModuleMutation = useCreateModule(tenantSlug, courseId);
+  const deleteModuleMutation = useDeleteModule(tenantSlug, courseId);
+  const reorderModulesMutation = useReorderModules(tenantSlug, courseId);
+
+  const createLessonMutation = useCreateLesson(tenantSlug, courseId);
+  const updateLessonMutation = useUpdateLesson(tenantSlug, courseId);
+  const deleteLessonMutation = useDeleteLesson(tenantSlug, courseId);
+  const reorderLessonsMutation = useReorderLessons(tenantSlug, courseId);
+  const updateCourseMutation = useUpdateCourse(tenantSlug, courseId);
+
+  // dnd sensors
+  const moduleSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  // Initialize active lesson in editor when loaded
+  useEffect(() => {
+    if (activeLesson) {
+      setLessonTitle(activeLesson.title);
+      setLessonContentType(activeLesson.contentType);
+      setLessonBody(activeLesson.body || '');
+      setLessonVideoUrl(activeLesson.videoUrl || '');
+      setLessonStatus(activeLesson.status);
+      setIsDirty(false);
+    }
+  }, [activeLesson]);
+
+  // If no lesson is currently selected, pick the first available one
+  useEffect(() => {
+    if (!selectedLessonId && curriculum?.modules) {
+      for (const mod of curriculum.modules) {
+        if (mod.lessons.length > 0) {
+          setSelectedLessonId(mod.lessons[0].id);
+          break;
+        }
+      }
+    }
+  }, [curriculum, selectedLessonId]);
+
+  // Handle section drag end
+  const handleModuleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id || !curriculum?.modules) return;
+
+    const oldIndex = curriculum.modules.findIndex((m) => m.id === active.id);
+    const newIndex = curriculum.modules.findIndex((m) => m.id === over.id);
+    if (oldIndex === -1 || newIndex === -1) return;
+
+    const newModules = [...curriculum.modules];
+    const [moved] = newModules.splice(oldIndex, 1);
+    newModules.splice(newIndex, 0, moved);
+
+    reorderModulesMutation.mutate({
+      moduleIds: newModules.map((m) => m.id),
+    });
+  };
+
+  const handleMoveModule = (index: number, direction: 'up' | 'down') => {
+    if (!curriculum?.modules) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= curriculum.modules.length) return;
+
+    const newModules = [...curriculum.modules];
+    const [moved] = newModules.splice(index, 1);
+    newModules.splice(targetIndex, 0, moved);
+
+    reorderModulesMutation.mutate({
+      moduleIds: newModules.map((m) => m.id),
+    });
+  };
+
+  // Add Section Submit
+  const handleCreateModule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newModuleTitle.trim()) return;
+
+    await createModuleMutation.mutateAsync({
+      title: newModuleTitle.trim(),
+      description: newModuleDesc.trim() || undefined,
+    });
+
+    setNewModuleTitle('');
+    setNewModuleDesc('');
+    setIsAddModuleOpen(false);
+  };
+
+  // Add Lesson Submit
+  const handleCreateLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetModuleId || !newLessonTitle.trim()) return;
+
+    const created = await createLessonMutation.mutateAsync({
+      moduleId: targetModuleId,
+      data: {
+        title: newLessonTitle.trim(),
+        contentType: newLessonContentType,
+        body: '',
+      },
+    });
+
+    setNewLessonTitle('');
+    setIsAddLessonOpen(false);
+    setSelectedLessonId(created.id);
+  };
+
+  // Save Lesson Changes
+  const handleSaveLesson = async () => {
+    if (!selectedLessonId) return;
+
+    await updateLessonMutation.mutateAsync({
+      lessonId: selectedLessonId,
+      data: {
+        title: lessonTitle.trim(),
+        contentType: lessonContentType,
+        body: lessonBody,
+        videoUrl: lessonVideoUrl.trim() || null,
+        status: lessonStatus,
+      },
+    });
+
+    setIsDirty(false);
+    setSaveSuccessMsg(true);
+    setTimeout(() => setSaveSuccessMsg(false), 2500);
+  };
+
+  // Delete Module
+  const handleDeleteModule = async (moduleId: string) => {
+    if (!confirm('Are you sure you want to delete this section? All lessons inside will be deleted.')) {
+      return;
+    }
+    await deleteModuleMutation.mutateAsync(moduleId);
+    if (activeLesson?.moduleId === moduleId) {
+      setSelectedLessonId(null);
+    }
+  };
+
+  // Delete Lesson
+  const handleDeleteLesson = async (lessonId: string) => {
+    if (!confirm('Are you sure you want to delete this lesson?')) {
+      return;
+    }
+    await deleteLessonMutation.mutateAsync(lessonId);
+    if (selectedLessonId === lessonId) {
+      setSelectedLessonId(null);
+    }
+  };
+
+  // Publish Readiness Calculation
+  const totalModules = curriculum?.modules.length ?? 0;
+  let totalPublishedLessons = 0;
+  if (curriculum?.modules) {
+    for (const mod of curriculum.modules) {
+      for (const l of mod.lessons) {
+        if (l.status === 'PUBLISHED') totalPublishedLessons++;
+      }
+    }
+  }
+
+  const isPublishReady =
+    totalModules >= 1 &&
+    totalPublishedLessons >= 1 &&
+    Boolean(course?.title) &&
+    Boolean(course?.description);
+
+  const handleTogglePublishCourse = async () => {
+    if (!course) return;
+    const nextStatus = course.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    await updateCourseMutation.mutateAsync({ status: nextStatus });
+    refetchCourse();
+  };
+
+  if (isCourseLoading || isCurriculumLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <Skeleton className="lg:col-span-5 h-[500px]" />
+          <Skeleton className="lg:col-span-7 h-[500px]" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <Card className="max-w-md mx-auto text-center py-12">
+        <CardContent>
+          <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+          <CardTitle>Course Not Found</CardTitle>
+          <CardDescription className="mt-2">
+            The course could not be located in this organization.
+          </CardDescription>
+          <Button asChild className="mt-6">
+            <Link href={`/t/${tenantSlug}/courses`}>Back to Catalog</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top Bar Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" asChild className="gap-1 -ml-2 text-muted-foreground">
+              <Link href={`/t/${tenantSlug}/courses/${course.id}`}>
+                <ArrowLeft className="h-4 w-4" />
+                <span>Course Details</span>
+              </Link>
+            </Button>
+            <span className="text-muted-foreground">/</span>
+            <span className="font-semibold text-foreground text-sm">Course Builder</span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground truncate max-w-xl">
+              {course.title}
+            </h1>
+            <Badge
+              variant={
+                course.status === 'PUBLISHED'
+                  ? 'success'
+                  : course.status === 'DRAFT'
+                    ? 'secondary'
+                    : 'destructive'
+              }
+            >
+              {course.status}
+            </Badge>
+          </div>
+        </div>
+
+        {/* Header Actions */}
+        <div className="flex items-center gap-2">
+          {/* Publish Readiness Indicator / Toggle */}
+          <Button
+            size="sm"
+            variant={course.status === 'PUBLISHED' ? 'outline' : 'default'}
+            disabled={(!isPublishReady && course.status !== 'PUBLISHED') || updateCourseMutation.isPending}
+            onClick={handleTogglePublishCourse}
+            className="gap-1.5"
+            title={
+              !isPublishReady && course.status !== 'PUBLISHED'
+                ? 'Requires title, description, >= 1 section, and >= 1 published lesson'
+                : undefined
+            }
+          >
+            {updateCourseMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : course.status === 'PUBLISHED' ? (
+              <Layers className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
+            <span>{course.status === 'PUBLISHED' ? 'Revert to Draft' : 'Publish Course'}</span>
+          </Button>
+
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>Course Settings</Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Builder Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Curriculum Outline */}
+        <div className="lg:col-span-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-primary" />
+              <h2 className="font-semibold text-base text-foreground">Curriculum Outline</h2>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1 h-8 text-xs"
+              onClick={() => setIsAddModuleOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Section</span>
+            </Button>
+          </div>
+
+          {/* Readiness Warning Card if incomplete */}
+          {!isPublishReady && course.status === 'DRAFT' && (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg text-xs space-y-1">
+              <div className="font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                <AlertCircle className="h-3.5 w-3.5" />
+                <span>Publishing Checklist</span>
+              </div>
+              <ul className="text-amber-700 dark:text-amber-400 pl-5 list-disc space-y-0.5">
+                <li className={totalModules >= 1 ? 'line-through opacity-70' : ''}>
+                  At least 1 section ({totalModules}/1)
+                </li>
+                <li className={totalPublishedLessons >= 1 ? 'line-through opacity-70' : ''}>
+                  At least 1 published lesson ({totalPublishedLessons}/1)
+                </li>
+              </ul>
+            </div>
+          )}
+
+          {/* Module List with Drag and Drop */}
+          {curriculum?.modules.length === 0 ? (
+            <Card className="text-center py-10 px-4 border-dashed">
+              <CardContent className="space-y-3">
+                <Layers className="h-8 w-8 text-muted-foreground mx-auto" />
+                <div className="space-y-1">
+                  <p className="font-medium text-sm text-foreground">No sections created yet</p>
+                  <p className="text-xs text-muted-foreground">
+                    Organize your course content into structured sections and chapters.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => setIsAddModuleOpen(true)}
+                  className="gap-1 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create First Section</span>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <DndContext
+              sensors={moduleSensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleModuleDragEnd}
+            >
+              <SortableContext
+                items={curriculum?.modules.map((m) => m.id) ?? []}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-3">
+                  {curriculum?.modules.map((mod, idx) => (
+                    <SortableModuleCard
+                      key={mod.id}
+                      module={mod}
+                      selectedLessonId={selectedLessonId}
+                      onSelectLesson={(id) => setSelectedLessonId(id)}
+                      onAddLesson={(mId) => {
+                        setTargetModuleId(mId);
+                        setIsAddLessonOpen(true);
+                      }}
+                      onDeleteModule={handleDeleteModule}
+                      onDeleteLesson={handleDeleteLesson}
+                      onMoveModuleUp={() => handleMoveModule(idx, 'up')}
+                      onMoveModuleDown={() => handleMoveModule(idx, 'down')}
+                      canMoveUp={idx > 0}
+                      canMoveDown={idx < (curriculum?.modules.length ?? 0) - 1}
+                      onReorderLessons={(mId, newIds) =>
+                        reorderLessonsMutation.mutate({
+                          moduleId: mId,
+                          data: { lessonIds: newIds },
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+          )}
+        </div>
+
+        {/* Right Column: Active Lesson Workspace */}
+        <div className="lg:col-span-7">
+          {!selectedLessonId || !activeLesson ? (
+            <Card className="text-center py-20 px-6 border-dashed">
+              <CardContent className="space-y-3">
+                <FileText className="h-10 w-10 text-muted-foreground/60 mx-auto" />
+                <CardTitle className="text-lg">No Lesson Selected</CardTitle>
+                <CardDescription className="max-w-md mx-auto">
+                  Select a lesson from the curriculum outline on the left, or create a new lesson to
+                  begin authoring content.
+                </CardDescription>
+              </CardContent>
+            </Card>
+          ) : isLessonLoading ? (
+            <Card className="p-6 space-y-4">
+              <Skeleton className="h-8 w-1/3" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-64 w-full" />
+            </Card>
+          ) : (
+            <Card className="shadow-sm border">
+              <CardHeader className="pb-4 border-b">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      {lessonContentType === 'VIDEO_EMBED' ? (
+                        <Video className="h-5 w-5 text-blue-500" />
+                      ) : (
+                        <FileText className="h-5 w-5 text-amber-500" />
+                      )}
+                      <span>Lesson Editor</span>
+                    </CardTitle>
+                    <CardDescription>
+                      Edit title, formatted content, status, and view live rendered output.
+                    </CardDescription>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* Save State Indicator */}
+                    {saveSuccessMsg && (
+                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Saved</span>
+                      </span>
+                    )}
+
+                    {isDirty && !saveSuccessMsg && (
+                      <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                        Unsaved changes
+                      </span>
+                    )}
+
+                    <Button
+                      size="sm"
+                      onClick={handleSaveLesson}
+                      disabled={updateLessonMutation.isPending || !lessonTitle.trim()}
+                      className="gap-1.5"
+                    >
+                      {updateLessonMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
+                      <span>Save Lesson</span>
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Workspace Tabs */}
+                <div className="flex items-center gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant={activeTab === 'edit' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    onClick={() => setActiveTab('edit')}
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Edit Content</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeTab === 'preview' ? 'default' : 'ghost'}
+                    size="sm"
+                    className="h-8 text-xs gap-1.5"
+                    onClick={() => setActiveTab('preview')}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Live Preview</span>
+                  </Button>
+                </div>
+              </CardHeader>
+
+              <CardContent className="pt-5 space-y-4">
+                {activeTab === 'edit' ? (
+                  <>
+                    {/* Title & Status Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                      <div className="sm:col-span-8 space-y-1.5">
+                        <Label htmlFor="lesson-title" className="text-xs">
+                          Lesson Title <span className="text-destructive">*</span>
+                        </Label>
+                        <Input
+                          id="lesson-title"
+                          value={lessonTitle}
+                          onChange={(e) => {
+                            setLessonTitle(e.target.value);
+                            setIsDirty(true);
+                          }}
+                          placeholder="e.g. Introduction to Asynchronous Programming"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4 space-y-1.5">
+                        <Label htmlFor="lesson-status" className="text-xs">
+                          Status
+                        </Label>
+                        <Select
+                          value={lessonStatus}
+                          onValueChange={(val: 'DRAFT' | 'PUBLISHED') => {
+                            setLessonStatus(val);
+                            setIsDirty(true);
+                          }}
+                        >
+                          <SelectTrigger id="lesson-status">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="DRAFT">DRAFT (Hidden)</SelectItem>
+                            <SelectItem value="PUBLISHED">PUBLISHED (Live)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {/* Content Type Selector */}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="content-type" className="text-xs">
+                        Content Format
+                      </Label>
+                      <Select
+                        value={lessonContentType}
+                        onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED') => {
+                          setLessonContentType(val);
+                          setIsDirty(true);
+                        }}
+                      >
+                        <SelectTrigger id="content-type">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="MARKDOWN">Markdown Document</SelectItem>
+                          <SelectItem value="VIDEO_EMBED">Video Embed (YouTube / Vimeo / MP4)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* If Video Embed: Video URL input */}
+                    {lessonContentType === 'VIDEO_EMBED' && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="video-url" className="text-xs">
+                          Video Embed URL
+                        </Label>
+                        <Input
+                          id="video-url"
+                          type="url"
+                          value={lessonVideoUrl}
+                          onChange={(e) => {
+                            setLessonVideoUrl(e.target.value);
+                            setIsDirty(true);
+                          }}
+                          placeholder="https://www.youtube.com/watch?v=... or https://vimeo.com/..."
+                        />
+                      </div>
+                    )}
+
+                    {/* Markdown Body Textarea */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="lesson-body" className="text-xs">
+                          {lessonContentType === 'VIDEO_EMBED'
+                            ? 'Lesson Notes / Transcript'
+                            : 'Markdown Content'}
+                        </Label>
+                        <span className="text-[11px] text-muted-foreground">
+                          Supports Markdown formatting
+                        </span>
+                      </div>
+                      <textarea
+                        id="lesson-body"
+                        rows={14}
+                        value={lessonBody}
+                        onChange={(e) => {
+                          setLessonBody(e.target.value);
+                          setIsDirty(true);
+                        }}
+                        className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm font-mono placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        placeholder="# Lesson Title&#10;&#10;Explain core concepts here...&#10;&#10;## Key Takeaways&#10;- Point 1&#10;- Point 2"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  /* Preview Tab */
+                  <div className="space-y-5">
+                    <div className="border-b pb-3">
+                      <h2 className="text-xl font-bold text-foreground">{lessonTitle}</h2>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant={lessonStatus === 'PUBLISHED' ? 'success' : 'secondary'}>
+                          {lessonStatus}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          Type: {lessonContentType}
+                        </span>
+                      </div>
+                    </div>
+
+                    {lessonContentType === 'VIDEO_EMBED' && (
+                      <VideoEmbedPreview url={lessonVideoUrl} />
+                    )}
+
+                    <MarkdownPreview content={lessonBody} />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Modal: Add Section */}
+      <Dialog open={isAddModuleOpen} onOpenChange={setIsAddModuleOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleCreateModule}>
+            <DialogHeader>
+              <DialogTitle>Add Course Section</DialogTitle>
+              <DialogDescription>
+                Create a new section or chapter to organize your lessons.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="module-title">
+                  Section Title <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="module-title"
+                  value={newModuleTitle}
+                  onChange={(e) => setNewModuleTitle(e.target.value)}
+                  placeholder="e.g. Module 1: Architecture Fundamentals"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="module-desc">Description (Optional)</Label>
+                <Input
+                  id="module-desc"
+                  value={newModuleDesc}
+                  onChange={(e) => setNewModuleDesc(e.target.value)}
+                  placeholder="Brief summary of section objectives"
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAddModuleOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createModuleMutation.isPending || !newModuleTitle.trim()}
+              >
+                {createModuleMutation.isPending && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                <span>Add Section</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Add Lesson */}
+      <Dialog open={isAddLessonOpen} onOpenChange={setIsAddLessonOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleCreateLesson}>
+            <DialogHeader>
+              <DialogTitle>Add Lesson</DialogTitle>
+              <DialogDescription>
+                Create a new lesson inside this course section.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="new-lesson-title">
+                  Lesson Title <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="new-lesson-title"
+                  value={newLessonTitle}
+                  onChange={(e) => setNewLessonTitle(e.target.value)}
+                  placeholder="e.g. Distributed Consensus in Action"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="new-lesson-type">Format</Label>
+                <Select
+                  value={newLessonContentType}
+                  onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED') =>
+                    setNewLessonContentType(val)
+                  }
+                >
+                  <SelectTrigger id="new-lesson-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MARKDOWN">Markdown Document</SelectItem>
+                    <SelectItem value="VIDEO_EMBED">Video Embed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAddLessonOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={createLessonMutation.isPending || !newLessonTitle.trim()}
+              >
+                {createLessonMutation.isPending && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                <span>Create Lesson</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

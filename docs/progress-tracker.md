@@ -9,12 +9,12 @@
 ## Overall Program Completion
 
 ```text
-[===========---------] 58% Complete (7.5 / 13 BUILD NOW Milestones Delivered)
+[==============------] 69% Complete (9 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 7.5 / 13 Milestones Completed (58%)
+- **BUILD NOW (Priority 0):** 9 / 13 Milestones Completed (69%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 0.5 / 6 Completed (Course vertical slice delivered)
+  - *Phase 2: Core Educational LMS:* 2 / 6 Completed (Courses, Sections, Lessons & Curriculum Editor delivered)
 - **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
@@ -90,23 +90,25 @@
 - [x] Wrap invitation acceptance and status transition in `db.transaction()` (`H-02`)
 - [x] Verify test suite passes with atomic transaction boundaries
 
-#### [/] Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
+#### [x] Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
 - [x] Define `courses` Drizzle schema in `packages/db` with composite primary key `(tenant_id, id)` and unique slug `(tenant_id, slug)`
+- [x] Define `course_modules` (sections/chapters) schema with composite foreign key `(tenant_id, course_id)` referencing `courses(tenant_id, id)`
 - [x] Enforce composite foreign keys `(tenant_id, instructor_membership_id)` referencing `tenant_memberships`
-- [x] Generate and execute Drizzle migration `0002_curly_silverclaw.sql`
+- [x] Generate and execute Drizzle migrations (`0002_curly_silverclaw.sql`, `0003_quiet_green_goblin.sql`)
 - [x] Implement Fastify catalog routes: Create Course, List Courses, Course Details, Update Course, Delete Course
+- [x] Implement Section/Module routes: Add Section, Update Section, Delete Section, Reorder Sections
 - [x] Implement domain policy `canEditCourse` (Owner/Admin or assigned Instructor), `canPublishCourse`, and `canViewCourse`
 - [x] Build Course Catalog grid (`/t/[slug]/courses`), Course Creation form (`/new`), Course Edit view (`/edit`), and Course Details view in `apps/web`
-- [x] Execute 4-point cross-tenant isolation and role permission integration tests for course catalog (10/10 passing)
-- [ ] Define `course_sections` schema and implement Section CRUD (Curriculum structure)
+- [x] Execute 4-point cross-tenant isolation and role permission integration tests for course catalog
 
-#### [ ] Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
-- [ ] Define `lessons` and `content_resources` schemas with composite foreign keys
-- [ ] Implement Fastify lesson routes (Create Lesson, Get Lesson, Update Body, Reorder, Attach Resources)
-- [ ] Implement content sanitization on markdown/text bodies
-- [ ] Build Curriculum Builder tree UI with collapsible sections in `apps/web`
-- [ ] Build Lesson Editor with live Markdown preview
-- [ ] Verify reordering preserves contiguous `sort_order` and isolation
+#### [x] Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
+- [x] Define `lessons` schema with composite foreign keys to `course_modules` and `courses`
+- [x] Implement Fastify lesson routes (Create Lesson, Get Lesson Detail, Update Lesson, Delete Lesson, Reorder Lessons)
+- [x] Implement lesson content types: formatted Markdown and external Video Embeds (YouTube, Vimeo, MP4)
+- [x] Build Course Builder view (`/t/[tenantSlug]/courses/[courseId]/builder`) with dnd-kit drag-and-drop reordering
+- [x] Build Lesson Workspace with tabbed Live Markdown Preview and Video Player Embed
+- [x] Implement Publish Readiness Gate validation (title, description, >=1 section, >=1 published lesson)
+- [x] Execute automated tests for curriculum authoring, atomic reordering, unassigned instructor denial (403), and cross-tenant IDOR attack denial (404)
 
 #### [ ] Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
 - [ ] Define `course_enrollments` table with composite unique `(tenant_id, course_id, learner_membership_id)`

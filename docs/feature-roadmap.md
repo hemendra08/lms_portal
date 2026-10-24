@@ -29,8 +29,8 @@
 | **I02** | Identity | Tenant-scoped RBAC (Platform Admin, Tenant Admin, Instructor, Learner) | M1 | `DONE` |
 | **I03** | Identity | Tenant Admin adds/invites instructors and students | M1 | `DONE` |
 | **C01** | Catalog | Course lifecycle (Draft, edit, publish, archive) with tenant ownership | M2 | `DONE` |
-| **C02** | Catalog | Course hierarchy (Course → Course Modules → Lessons) with composite FKs | M2 | `IN_PROGRESS` |
-| **C03** | Catalog | Lesson content (Structured text/markdown and external link embeds) | M2 | `PLANNED` |
+| **C02** | Catalog | Course hierarchy (Course → Course Modules → Lessons) with composite FKs | M2 | `DONE` |
+| **C03** | Catalog | Lesson content (Structured text/markdown and external link embeds) | M2 | `DONE` |
 | **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment) | M3 | `PLANNED` |
 | **E02** | Enrollment | Lesson progress tracking & deterministic course completion % calculation | M3 | `PLANNED` |
 | **Q01** | Assessment | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key protection | M4 | `PLANNED` |

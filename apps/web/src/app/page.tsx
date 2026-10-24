@@ -59,9 +59,7 @@ export default function HomePage() {
             </Link>
           </Button>
           <Button asChild variant="ghost" size="lg">
-            <Link href="/organizations">
-              Workspaces Hub
-            </Link>
+            <Link href="/organizations">Workspaces Hub</Link>
           </Button>
         </div>
       </div>

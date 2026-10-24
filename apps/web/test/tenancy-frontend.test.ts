@@ -1,4 +1,5 @@
 import { ApiError } from '../src/lib/api-client';
+import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
 import { RESERVED_SLUGS } from '@learnsphere/shared';
 import { describe, expect, it } from 'vitest';
@@ -56,25 +57,19 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
         { title: 'Course Catalog', show: true },
         { title: 'Members Roster', show: isInstructorOrHigher },
         { title: 'Organization Settings', show: isOwner },
-      ].filter((item) => item.show).map((item) => item.title);
+      ]
+        .filter((item) => item.show)
+        .map((item) => item.title);
     };
 
     // Student should only see Dashboard and Courses
     expect(getVisibleNav('STUDENT')).toEqual(['Dashboard', 'Course Catalog']);
 
     // Instructor can see Members Roster
-    expect(getVisibleNav('INSTRUCTOR')).toEqual([
-      'Dashboard',
-      'Course Catalog',
-      'Members Roster',
-    ]);
+    expect(getVisibleNav('INSTRUCTOR')).toEqual(['Dashboard', 'Course Catalog', 'Members Roster']);
 
     // Admin can see Members Roster
-    expect(getVisibleNav('ADMIN')).toEqual([
-      'Dashboard',
-      'Course Catalog',
-      'Members Roster',
-    ]);
+    expect(getVisibleNav('ADMIN')).toEqual(['Dashboard', 'Course Catalog', 'Members Roster']);
 
     // Owner can see Settings as well
     expect(getVisibleNav('OWNER')).toEqual([
@@ -90,5 +85,15 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const keyB = ['tenant', 'harvard-edu', 'courses', { status: 'PUBLISHED' }];
 
     expect(keyA).not.toEqual(keyB);
+  });
+
+  it('correctly constructs tenant-isolated curriculum query keys', () => {
+    const currA = CURRICULUM_QUERY_KEYS.curriculum('tenant-a', 'course-1');
+    const currB = CURRICULUM_QUERY_KEYS.curriculum('tenant-b', 'course-1');
+    expect(currA).not.toEqual(currB);
+
+    const lesA = CURRICULUM_QUERY_KEYS.lesson('tenant-a', 'course-1', 'lesson-1');
+    const lesB = CURRICULUM_QUERY_KEYS.lesson('tenant-b', 'course-1', 'lesson-1');
+    expect(lesA).not.toEqual(lesB);
   });
 });

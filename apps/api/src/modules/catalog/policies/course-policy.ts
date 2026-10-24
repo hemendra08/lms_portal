@@ -6,8 +6,7 @@ import type { Course, TenantMembership } from '@learnsphere/db';
 
 export function canCreateCourse(membership: TenantMembership): boolean {
   return (
-    membership.status === 'ACTIVE' &&
-    ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role)
+    membership.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role)
   );
 }
 
@@ -24,10 +23,7 @@ export function canViewCourse(membership: TenantMembership, course: Course): boo
     return true;
   }
 
-  return (
-    membership.role === 'INSTRUCTOR' &&
-    course.instructorMembershipId === membership.id
-  );
+  return membership.role === 'INSTRUCTOR' && course.instructorMembershipId === membership.id;
 }
 
 export function canEditCourse(membership: TenantMembership, course: Course): boolean {
@@ -37,10 +33,7 @@ export function canEditCourse(membership: TenantMembership, course: Course): boo
     return true;
   }
 
-  return (
-    membership.role === 'INSTRUCTOR' &&
-    course.instructorMembershipId === membership.id
-  );
+  return membership.role === 'INSTRUCTOR' && course.instructorMembershipId === membership.id;
 }
 
 export function canPublishCourse(membership: TenantMembership, course: Course): boolean {
@@ -48,5 +41,23 @@ export function canPublishCourse(membership: TenantMembership, course: Course): 
 }
 
 export function canDeleteCourse(membership: TenantMembership, course: Course): boolean {
+  return canEditCourse(membership, course);
+}
+
+export function canManageCurriculum(membership: TenantMembership, course: Course): boolean {
+  return canEditCourse(membership, course);
+}
+
+export function canViewLesson(
+  membership: TenantMembership,
+  course: Course,
+  lessonStatus: string,
+): boolean {
+  if (membership.status !== 'ACTIVE') return false;
+
+  if (course.status === 'PUBLISHED' && lessonStatus === 'PUBLISHED') {
+    return true;
+  }
+
   return canEditCourse(membership, course);
 }
