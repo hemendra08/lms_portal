@@ -11,6 +11,7 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { authenticateSession } from './hooks/auth-context';
+import { courseRoutes } from './modules/catalog/routes/courses';
 import { tenancyRoutes } from './modules/tenancy/routes/tenants';
 import { auth } from './plugins/auth';
 
@@ -103,6 +104,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Tenancy & Organization Module
   await app.register(tenancyRoutes, { prefix: '/api/v1' });
+
+  // Mount Course Catalog Module
+  await app.register(courseRoutes, { prefix: '/api/v1' });
 
   return app;
 }

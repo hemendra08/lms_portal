@@ -67,24 +67,28 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
       const orgId = randomUUID();
       const membershipId = randomUUID();
 
-      // Transaction: create organization + assign creator as OWNER
-      const [newOrg] = await db
-        .insert(organizations)
-        .values({
-          id: orgId,
-          name,
-          slug,
-          logo: logo || null,
-          status: 'ACTIVE',
-        })
-        .returning();
+      // Transaction: create organization + assign creator as OWNER atomically
+      const newOrg = await db.transaction(async (tx) => {
+        const [org] = await tx
+          .insert(organizations)
+          .values({
+            id: orgId,
+            name,
+            slug,
+            logo: logo || null,
+            status: 'ACTIVE',
+          })
+          .returning();
 
-      await db.insert(tenantMemberships).values({
-        id: membershipId,
-        organizationId: orgId,
-        userId: user.id,
-        role: 'OWNER',
-        status: 'ACTIVE',
+        await tx.insert(tenantMemberships).values({
+          id: membershipId,
+          organizationId: orgId,
+          userId: user.id,
+          role: 'OWNER',
+          status: 'ACTIVE',
+        });
+
+        return org;
       });
 
       await logAuditEvent({
@@ -445,31 +449,32 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // 3. Insert or update membership
-      const membershipId = randomUUID();
-      await db
-        .insert(tenantMemberships)
-        .values({
-          id: membershipId,
-          organizationId: invitation.organizationId,
-          userId: user.id,
-          role: invitation.role,
-          status: 'ACTIVE',
-        })
-        .onConflictDoUpdate({
-          target: [tenantMemberships.organizationId, tenantMemberships.userId],
-          set: {
+      // 3. Atomically upsert membership and mark invitation as accepted
+      await db.transaction(async (tx) => {
+        const membershipId = randomUUID();
+        await tx
+          .insert(tenantMemberships)
+          .values({
+            id: membershipId,
+            organizationId: invitation.organizationId,
+            userId: user.id,
             role: invitation.role,
             status: 'ACTIVE',
-            updatedAt: new Date(),
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: [tenantMemberships.organizationId, tenantMemberships.userId],
+            set: {
+              role: invitation.role,
+              status: 'ACTIVE',
+              updatedAt: new Date(),
+            },
+          });
 
-      // 4. Mark invitation as accepted
-      await db
-        .update(tenantInvitations)
-        .set({ status: 'ACCEPTED' })
-        .where(eq(tenantInvitations.id, invitation.id));
+        await tx
+          .update(tenantInvitations)
+          .set({ status: 'ACCEPTED' })
+          .where(eq(tenantInvitations.id, invitation.id));
+      });
 
       await logAuditEvent({
         tenantId: invitation.organizationId,

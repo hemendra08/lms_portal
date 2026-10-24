@@ -11,13 +11,13 @@
 
 | Issue ID | Severity | Area | Title | Scheduled Resolution | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **SEC-001** | **High** | Tenancy API | Non-atomic organization creation & initial owner membership insert | M08 (Immediate) | `SCHEDULED` |
-| **SEC-002** | **High** | Tenancy API | Non-atomic invitation acceptance & membership creation | M08 (Immediate) | `SCHEDULED` |
+| **SEC-001** | **High** | Tenancy API | Non-atomic organization creation & initial owner membership insert | M08 (Immediate) | `RESOLVED` |
+| **SEC-002** | **High** | Tenancy API | Non-atomic invitation acceptance & membership creation | M08 (Immediate) | `RESOLVED` |
 | **SEC-003** | **Medium** | Invitations | Missing duplicate pending invitation check & rate limiting | M08 | `OPEN` |
 | **API-001** | **Medium** | Tenancy API | Unhandled PostgreSQL 23505 error on concurrent organization creation | M08 | `OPEN` |
 | **API-002** | **Medium** | API Docs | Root metadata advertises `/docs` but Scalar/Swagger UI is not mounted | M08 | `OPEN` |
 | **UI-001** | **Medium** | Navigation | Mobile viewports (<768px) hide sidebar without a hamburger drawer | M08 | `OPEN` |
-| **UI-002** | **Medium** | Navigation | Sidebar exposes active links to unimplemented milestone routes (`/courses`, `/settings`) | M08 | `OPEN` |
+| **UI-002** | **Medium** | Navigation | Sidebar exposes active links to unimplemented milestone routes (`/settings`) | M08 | `PARTIALLY RESOLVED` (/courses live) |
 | **UI-003** | **Low** | Accessibility | Roster search input lacks explicit `aria-label` attribute | M08 | `OPEN` |
 | **OBS-001** | **Low** | Observability | Audit service uses `console.error` instead of Pino structured logging | Backlog | `OPEN` |
 | **DB-001** | **Low** | Database | Redundant column `active_organization_id` in `sessions` table | Backlog | `DOCUMENTED` |
@@ -28,21 +28,17 @@
 
 ### SEC-001: Non-Atomic Organization Creation & Ownership Assignment
 - **Severity:** High
-- **Component:** [`apps/api/src/modules/tenancy/routes/tenants.ts#L71-L89`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts#L71-L89)
-- **Impact:** An uncaught failure during the membership insert after creating an organization leaves an orphaned tenant with no owner and no active members.
-- **Root Cause:** Multiple Drizzle database calls executed sequentially outside an explicit `db.transaction()` block.
-- **Workaround:** Currently, local development has low concurrency and rare network partitions; database state can be cleaned manually via SQL if an insert aborts.
-- **Resolution Plan:** Refactor route handler to wrap `tx.insert(organizations)` and `tx.insert(tenantMemberships)` in `db.transaction()`.
+- **Status:** **RESOLVED** (Milestone 08)
+- **Component:** [`apps/api/src/modules/tenancy/routes/tenants.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts)
+- **Resolution:** Refactored organization creation and owner membership creation to execute inside `await db.transaction(async (tx) => ...)`. Atomic rollback guarantees zero orphaned organizations.
 
 ---
 
 ### SEC-002: Non-Atomic Invitation Acceptance
 - **Severity:** High
-- **Component:** [`apps/api/src/modules/tenancy/routes/tenants.ts#L450-L473`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts#L450-L473)
-- **Impact:** If `tenantInvitations` status update fails, membership is granted but the invitation token remains `'PENDING'`, allowing theoretical replay.
-- **Root Cause:** Membership upsert and invitation status update are not wrapped in a database transaction.
-- **Workaround:** Invitations are checked for user email matching and token hash uniqueness, reducing exploitability.
-- **Resolution Plan:** Wrap both queries in `db.transaction()` during Milestone 08 kickoff.
+- **Status:** **RESOLVED** (Milestone 08)
+- **Component:** [`apps/api/src/modules/tenancy/routes/tenants.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts)
+- **Resolution:** Refactored invitation acceptance, membership upsert, and invitation status update to run inside `await db.transaction(...)`. Tokens cannot be reused or left in an inconsistent state.
 
 ---
 

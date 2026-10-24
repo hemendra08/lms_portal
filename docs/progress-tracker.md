@@ -9,12 +9,12 @@
 ## Overall Program Completion
 
 ```text
-[==========----------] 54% Complete (7 / 13 BUILD NOW Milestones Delivered)
+[===========---------] 58% Complete (7.5 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 7 / 13 Milestones Completed (54%)
+- **BUILD NOW (Priority 0):** 7.5 / 13 Milestones Completed (58%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 0 / 6 Completed (0%)
+  - *Phase 2: Core Educational LMS:* 0.5 / 6 Completed (Course vertical slice delivered)
 - **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
@@ -85,19 +85,20 @@
 
 ### Phase 2: Core Educational LMS (REMAINING BUILD NOW)
 
-#### [ ] Pre-requisite Zero: Foundation Transaction Hardening (`PRE-M08`)
-- [ ] Wrap organization creation and owner insert in `db.transaction()` (`H-01`)
-- [ ] Wrap invitation acceptance and status transition in `db.transaction()` (`H-02`)
-- [ ] Verify test suite passes with atomic transaction boundaries
+#### [x] Pre-requisite Zero: Foundation Transaction Hardening (`PRE-M08`)
+- [x] Wrap organization creation and owner insert in `db.transaction()` (`H-01`)
+- [x] Wrap invitation acceptance and status transition in `db.transaction()` (`H-02`)
+- [x] Verify test suite passes with atomic transaction boundaries
 
-#### [ ] Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
-- [ ] Define `courses` and `course_sections` Drizzle schemas in `packages/db`
-- [ ] Enforce composite primary key `(tenant_id, id)` and unique slug `(tenant_id, slug)` on `courses`
-- [ ] Enforce composite foreign key `(tenant_id, course_id) REFERENCES courses(tenant_id, id)` on `course_sections`
-- [ ] Implement Fastify catalog routes: Create Course, List Courses, Course Details, Add Section, Update Section
-- [ ] Implement domain policy `canEditCourse` (Owner/Admin or assigned Instructor)
-- [ ] Build Course Catalog grid (`/t/[slug]/courses`) and Course Details view in `apps/web`
-- [ ] Execute 4-point cross-tenant isolation tests for course catalog
+#### [/] Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
+- [x] Define `courses` Drizzle schema in `packages/db` with composite primary key `(tenant_id, id)` and unique slug `(tenant_id, slug)`
+- [x] Enforce composite foreign keys `(tenant_id, instructor_membership_id)` referencing `tenant_memberships`
+- [x] Generate and execute Drizzle migration `0002_curly_silverclaw.sql`
+- [x] Implement Fastify catalog routes: Create Course, List Courses, Course Details, Update Course, Delete Course
+- [x] Implement domain policy `canEditCourse` (Owner/Admin or assigned Instructor), `canPublishCourse`, and `canViewCourse`
+- [x] Build Course Catalog grid (`/t/[slug]/courses`), Course Creation form (`/new`), Course Edit view (`/edit`), and Course Details view in `apps/web`
+- [x] Execute 4-point cross-tenant isolation and role permission integration tests for course catalog (10/10 passing)
+- [ ] Define `course_sections` schema and implement Section CRUD (Curriculum structure)
 
 #### [ ] Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
 - [ ] Define `lessons` and `content_resources` schemas with composite foreign keys

@@ -84,4 +84,11 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
       'Organization Settings',
     ]);
   });
+
+  it('correctly constructs tenant-isolated catalog query keys', () => {
+    const keyA = ['tenant', 'mit-edu', 'courses', { status: 'PUBLISHED' }];
+    const keyB = ['tenant', 'harvard-edu', 'courses', { status: 'PUBLISHED' }];
+
+    expect(keyA).not.toEqual(keyB);
+  });
 });

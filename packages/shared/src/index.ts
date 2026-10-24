@@ -13,6 +13,7 @@ export const TenantStatusEnum = z.enum(['ACTIVE', 'SUSPENDED', 'ARCHIVED']);
 export type TenantStatus = z.infer<typeof TenantStatusEnum>;
 
 export * from './tenancy';
+export * from './catalog';
 
 /**
  * Standard System Health Check Contract
