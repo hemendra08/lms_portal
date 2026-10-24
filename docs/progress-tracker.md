@@ -1,7 +1,7 @@
 # LearnSphere LMS — Implementation Progress Tracker
 
 > **Audience:** Technical Program Manager, AI Coding Agents, and Contributors  
-> **Source of Truth:** [`docs/milestones.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md) and [`docs/feature-roadmap.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/feature-roadmap.md)  
+> **Source of Truth:** [`docs/implementation-roadmap.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/implementation-roadmap.md) and [`docs/feature-roadmap.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/feature-roadmap.md)  
 > **Maintenance Rule:** AI agents must check off completed items **only after** verifying real test output, passing linter, and executing migrations. Never fake completion.
 
 ---
@@ -9,13 +9,15 @@
 ## Overall Program Completion
 
 ```text
-[========------------] 42% Complete (5 / 12 Milestones Delivered)
+[==========----------] 54% Complete (7 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 5 / 7 Milestones Completed (71%)
-- **BUILD NEXT (Priority 1):** 0 / 4 Milestones Completed (0%)
-- **LATER (Priority 2):** 0 / 1 Milestones Completed (0%)
-- **FUTURE (Priority 3):** 0 / 0 (Excluded from current delivery cycle)
+- **BUILD NOW (Priority 0):** 7 / 13 Milestones Completed (54%)
+  - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
+  - *Phase 2: Core Educational LMS:* 0 / 6 Completed (0%)
+- **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
+- **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
+- **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
 ---
 
@@ -27,7 +29,7 @@
 - [x] Initialize Turborepo monorepo configuration (`turbo.json`)
 - [x] Setup `pnpm-workspace.yaml` with `apps/*` and `packages/*`
 - [x] Configure root and shared `tsconfig.json` (`strict: true`)
-- [x] Configure Biome / ESLint and Prettier presets in `biome.json`
+- [x] Configure Biome presets in `biome.json`
 - [x] Scaffold `packages/shared` for shared Zod validation and types
 - [x] Verify `pnpm install`, `pnpm typecheck`, and `pnpm lint` pass cleanly
 
@@ -41,7 +43,7 @@
 - [x] Execute automated auth tests (`pnpm test`)
 
 #### [x] Milestone 03: Organization (Tenant) Lifecycle & Management (`M03-TENANCY-MGMT`)
-- [x] Define `tenants` and `tenant_settings` schemas with unique slug index
+- [x] Define `organizations` schema with unique slug index
 - [x] Implement organization creation and listing APIs with audit events
 - [x] Enforce slug reservation and sanitization (block `api`, `login`, `admin`)
 - [x] Build Organization Directory and Onboarding view (`/organizations/new`) in `apps/web`
@@ -81,65 +83,90 @@
 
 ---
 
-### Tier 2: BUILD NEXT (Priority 1 — Core Educational & Assessment Slices)
+### Phase 2: Core Educational LMS (REMAINING BUILD NOW)
 
-#### [ ] Milestone 08: Course & Curriculum Management (`M08-COURSE-LESSON-MGMT`)
-- [ ] Define `courses`, `course_sections`, and `lessons` schemas
-- [ ] Enforce composite foreign keys `(tenant_id, ...)` on all catalog tables
-- [ ] Implement Course CRUD APIs and publishing lifecycle (`DRAFT` $\rightarrow$ `PUBLISHED` $\rightarrow$ `ARCHIVED`)
-- [ ] Implement section and lesson authoring endpoints
-- [ ] Build Course Builder and Lesson Editor views in `apps/web`
-- [ ] Verify Instructors can only edit their assigned courses
-- [ ] Verify cross-tenant course mutations return `404 Not Found`
+#### [ ] Pre-requisite Zero: Foundation Transaction Hardening (`PRE-M08`)
+- [ ] Wrap organization creation and owner insert in `db.transaction()` (`H-01`)
+- [ ] Wrap invitation acceptance and status transition in `db.transaction()` (`H-02`)
+- [ ] Verify test suite passes with atomic transaction boundaries
 
-#### [ ] Milestone 09: Enrollment & Access Control (`M09-ENROLLMENT-COHORTS`)
-- [ ] Define `course_enrollments` table with composite unique `(tenant_id, course_id, user_id)`
+#### [ ] Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
+- [ ] Define `courses` and `course_sections` Drizzle schemas in `packages/db`
+- [ ] Enforce composite primary key `(tenant_id, id)` and unique slug `(tenant_id, slug)` on `courses`
+- [ ] Enforce composite foreign key `(tenant_id, course_id) REFERENCES courses(tenant_id, id)` on `course_sections`
+- [ ] Implement Fastify catalog routes: Create Course, List Courses, Course Details, Add Section, Update Section
+- [ ] Implement domain policy `canEditCourse` (Owner/Admin or assigned Instructor)
+- [ ] Build Course Catalog grid (`/t/[slug]/courses`) and Course Details view in `apps/web`
+- [ ] Execute 4-point cross-tenant isolation tests for course catalog
+
+#### [ ] Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
+- [ ] Define `lessons` and `content_resources` schemas with composite foreign keys
+- [ ] Implement Fastify lesson routes (Create Lesson, Get Lesson, Update Body, Reorder, Attach Resources)
+- [ ] Implement content sanitization on markdown/text bodies
+- [ ] Build Curriculum Builder tree UI with collapsible sections in `apps/web`
+- [ ] Build Lesson Editor with live Markdown preview
+- [ ] Verify reordering preserves contiguous `sort_order` and isolation
+
+#### [ ] Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
+- [ ] Define `course_enrollments` table with composite unique `(tenant_id, course_id, learner_membership_id)`
 - [ ] Implement student self-enrollment endpoint for published courses
-- [ ] Implement admin/instructor direct student enrollment endpoint
-- [ ] Build Course Details & Enrollment page and "My Learning" dashboard
-- [ ] Verify duplicate enrollment attempts are rejected cleanly
-- [ ] Verify cross-tenant enrollment returns `404 Not Found`
+- [ ] Implement instructor/admin direct student assignment endpoint
+- [ ] Build Course Overview & Enrollment CTA and "My Learning" portal in `apps/web`
+- [ ] Build Course Enrollment Roster view for instructors
+- [ ] Verify duplicate enrollment returns `409 Conflict` and draft course enrollment is blocked
 
-#### [ ] Milestone 10: Student Learning Experience & Progress Tracking (`M10-STUDENT-LEARNING-PROGRESS`)
-- [ ] Define `lesson_progress` table tracking per-lesson completion
-- [ ] Implement distraction-free Lesson Player view with collapsible syllabus
-- [ ] Implement lesson completion toggle and deterministic progress % calculation
-- [ ] Update enrollment status to `COMPLETED` when all lessons are finished
-- [ ] Verify un-enrolled students receive `403 Forbidden` on private lesson content
+#### [ ] Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
+- [ ] Define `lesson_progress` table with composite unique `(tenant_id, enrollment_id, lesson_id)`
+- [ ] Implement lesson completion toggle and deterministic progress calculation: `(completed / total) * 100`
+- [ ] Automatically update enrollment status to `COMPLETED` upon reaching 100%
+- [ ] Build distraction-free Lesson Player view with collapsible syllabus in `apps/web`
+- [ ] Verify un-enrolled students receive `403 Forbidden` accessing lesson player
 
-#### [ ] Milestone 11: Assessments & Grading Engine (`M11-ASSESSMENTS-GRADING`)
-- [ ] Define `quizzes`, `quiz_questions`, `question_options`, `quiz_attempts`, and `attempt_answers`
-- [ ] Implement quiz builder endpoints for Instructors
-- [ ] Implement quiz attempt lifecycle (Start attempt $\rightarrow$ Submit answers $\rightarrow$ Instant grading)
+#### [ ] Milestone 12: Assessments, Quiz Engine & Server-Side Grading (`M12-ASSESSMENTS-GRADING`)
+- [ ] Define `quizzes`, `quiz_questions`, `question_options`, `quiz_attempts`, `attempt_answers`
+- [ ] Implement instructor Quiz Authoring endpoints
+- [ ] Implement Quiz Runner attempt lifecycle (Start attempt $\rightarrow$ Submit answers $\rightarrow$ Instant server evaluation)
 - [ ] Ensure learner payloads **never** expose `is_correct` answer keys
-- [ ] Build interactive Quiz Runner UI with countdown timer and instant score summary
-- [ ] Verify server-side score calculation and passing threshold evaluation
+- [ ] Build interactive Quiz Builder and Quiz Runner UI with instant score summary in `apps/web`
+- [ ] Verify tamper-proof grading and attempt limit enforcement
+
+#### [ ] Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
+- [ ] Populate Instructor Dashboard with courses authored, active students, and quiz metrics
+- [ ] Populate Learner Dashboard with active enrollments, progress bars, and resume learning buttons
+- [ ] Populate Tenant Admin Dashboard with aggregate tenant metrics
+- [ ] Implement mobile navigation drawer/sheet for `<768px` viewports (`M-03`)
+- [ ] Resolve sidebar placeholder links to upcoming routes (`M-04`)
 
 ---
 
-### Tier 3: LATER (Priority 2 — Extended LMS Capabilities)
+### Tier 2: BUILD NEXT (Priority 1 — Post-MVP Enhancements)
 
-#### [ ] Milestone 12: Extended LMS Capabilities (`M12-EXTENDED-LMS-CAPABILITIES`)
-- [ ] Define and implement Assignment workflows (student file submission, rubric grading)
-- [ ] Implement PDF certificate generation with tenant verification codes
-- [ ] Implement in-app notification feed (enrollments, grading updates)
-- [ ] Implement tenant learning analytics overview and CSV roster export
-- [ ] Implement append-only immutable audit logging for sensitive tenant actions
+- [ ] **M14: Advanced Authoring & Media** (Tiptap rich text `C04`, dnd-kit curriculum drag-and-drop, prerequisite chains)
+- [ ] **M15: Assignments & Rubrics** (Student file submission `Q03`, instructor grading queue, rubric evaluation)
+- [ ] **M16: Analytics & Reporting** (Tenant completion analytics `R01`, CSV roster export, drop-off tracking)
+- [ ] **M17: Notifications & Certificates** (In-app notification feed `N01`, PDF certificates with verification IDs `B01`)
+- [ ] **M18: Forums & Community** (Course discussion threads `F01`, announcements, instructor moderation)
+- [ ] **M19: Mentors & Cohorts** (Corporate cohort manager role `M01`, scoped team learning reports)
+- [ ] **M20: Tenant Custom Branding** (Custom logo upload, primary/accent color picker, custom theme override `T05`)
 
 ---
 
-## Agent Progress Maintenance Instructions
+### Tier 3: LATER (Priority 2 — Commercial SaaS & Enterprise)
 
-When an AI coding agent completes an implementation task:
-1. Run all automated tests: `pnpm test`.
-2. Confirm the 4-point isolation matrix passes with real terminal output.
-3. Check the corresponding checkboxes `[x]` in this document.
-4. Update the **Overall Program Completion** percentage at the top.
-5. Log a signed completion record in the **Verification Log** below.
+- [ ] Custom Domains (`T06`) & Dedicated Tenant Routing
+- [ ] Enterprise SSO (`I04`: SAML 2.0 / OIDC, SCIM auto-provisioning, MFA)
+- [ ] Monetization & Checkout (`P01`: Stripe Connect, coupons, tax receipts)
+- [ ] Cloud Media CDN & HLS Transcoding (`V01`)
+- [ ] Live Classroom Integration (`L01`: Zoom / LiveKit embedded sessions)
+- [ ] Interoperability Standards (`S01`: SCORM 1.2/2004, LTI 1.3 Advantage, xAPI)
+- [ ] Gamification Engine (`G01`: Badges, points, tenant leaderboards)
+- [ ] Asynchronous Background Queues (`J01`: Redis + BullMQ)
 
-### Verification Log
+---
 
-| Date | Milestone ID | Executed By | Test Command & Summary | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| 2026-10-24 | `M01-REPO-FOUNDATION` | AI Full-Stack Lead | `turbo test`: 4/4 packages passed (8/8 tests passed in 5.66s), `tsc --noEmit`: 0 errors, `biome check .`: 0 errors | `VERIFIED` |
-| 2026-10-24 | `M03-M06-TENANCY-CORE` | Senior Backend Lead | `turbo test`: 4/4 packages passed (23/23 tests passed in 6.35s). Cross-tenant IDOR returns 404, multi-tenant switcher verified, audit logging active | `VERIFIED` |
+### Tier 4: FUTURE (Priority 3 — Infrastructure, Scale & AI)
+
+- [ ] Cloud Infrastructure Automation (Terraform, AWS ECS/EKS)
+- [ ] Kubernetes Production Orchestration
+- [ ] Automated CI/CD Pipelines
+- [ ] Autonomous Generative AI Tutors & Assessment Generators

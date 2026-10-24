@@ -8,86 +8,341 @@
 
 ## 1. Roadmap Architecture & Tiered Scope
 
-The implementation plan is structured into four sequential priority tiers, breaking down complex requirements into 12 tightly bounded milestones:
+The implementation plan is structured into four sequential priority tiers, establishing a dependency-aware path from the completed multi-tenant foundation to full educational delivery:
 
 ```mermaid
 flowchart TD
-    subgraph T0["BUILD NOW (Priority 0) — Local Multi-Tenant Prototype"]
+    subgraph Phase1 ["BUILD NOW (P0) — Phase 1: Foundation & Multi-Tenancy (COMPLETED)"]
         M01["M01: Repository Foundation"] --> M02["M02: Database & Auth Foundations"]
-        M02 --> M03["M03: Organization (Tenant) Lifecycle"]
-        M03 --> M04["M04: Multi-Tenant Membership Management"]
+        M02 --> M03["M03: Organization Lifecycle"]
+        M03 --> M04["M04: Membership Management"]
         M04 --> M05["M05: Tenant Context & Switching"]
-        M05 --> M06["M06: Authorization & Isolation Testing"]
-        M06 --> M07["M07: Interactive Dashboard & App Shell"]
+        M05 --> M06["M06: Isolation Security Suite"]
+        M06 --> M07["M07: App Shell & Tenancy Dashboard"]
     end
 
-    subgraph T1["BUILD NEXT (Priority 1) — Core Educational Slices"]
-        M07 --> M08["M08: Course & Curriculum Management"]
-        M08 --> M09["M09: Enrollment & Access Control"]
-        M09 --> M10["M10: Student Learning & Progress"]
-        M10 --> M11["M11: Assessments & Grading Engine"]
+    subgraph Phase2 ["BUILD NOW (P0) — Phase 2: Core Educational LMS (REMAINING)"]
+        M07 -.->|"Pre-req: Fix H-01/H-02"| M08["M08: Course & Section Management"]
+        M08 --> M09["M09: Lessons & Learning Content"]
+        M09 --> M10["M10: Course Enrollment & Access"]
+        M10 --> M11["M11: Student Learning & Progress"]
+        M11 --> M12["M12: Assessments & Quiz Engine"]
+        M12 --> M13["M13: Role Dashboards & Mobile UX"]
     end
 
-    subgraph T2["LATER (Priority 2) — Extended LMS Capabilities"]
-        M11 --> M12["M12: Extended Capabilities\n(Assignments, Certificates, Analytics, Comms)"]
+    subgraph Phase3 ["BUILD NEXT (P1) — Post-MVP Educational Enhancements"]
+        M13 --> M14["M14: Advanced Authoring & Media"]
+        M14 --> M15["M15: Assignments & Rubrics"]
+        M15 --> M16["M16: Analytics & CSV Reports"]
+        M16 --> M17["M17: Notifications & Certificates"]
     end
 
-    subgraph T3["FUTURE (Priority 3) — Enterprise, Cloud & AI"]
-        M12 --> M13["Future Milestones\n(Cloud Infra, Kubernetes, CI/CD, Stripe, SSO, AI)"]
+    subgraph Phase4 ["LATER (P2) & FUTURE (P3) — Commercial SaaS & Infrastructure"]
+        M17 --> M18["LATER: Stripe, SSO, Custom Domains, SCORM"]
+        M18 --> M19["FUTURE: Cloud Infra, Kubernetes, CI/CD, AI"]
     end
 ```
 
 ---
 
-## 2. Milestone Summary Index
+## 2. Milestone Execution Index
 
-| Milestone ID | Title | Tier | Core Deliverables | Target Velocity |
+### 2.1 Completed Foundation Milestones (Phase 1 — Delivered & Verified)
+
+| Milestone ID | Title | Scope | Deliverables & Verification | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **M01** | [Repository Foundation](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m01-repository-foundation) | **BUILD NOW** | Monorepo structure, Turborepo, shared packages (`contracts`, `config`), scripts | 1 Day |
-| **M02** | [Database & Auth Foundations](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m02-database--authentication-foundations) | **BUILD NOW** | PostgreSQL 16 schema, Drizzle ORM, Better Auth integration, session cookies | 2 Days |
-| **M03** | [Organization (Tenant) Lifecycle](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m03-organization-creation--tenant-management) | **BUILD NOW** | Platform Admin tenant onboarding, slug reservation, status management | 2 Days |
-| **M04** | [Multi-Tenant Membership Management](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m04-multi-tenant-membership-management) | **BUILD NOW** | Memberships, role assignment (Admin, Instructor, Learner), invitations | 2 Days |
-| **M05** | [Tenant Context & Switching](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m05-tenant-context-resolution--switching) | **BUILD NOW** | Server-side slug resolution hook, Fastify preHandler, multi-org switcher | 2 Days |
-| **M06** | [Authorization & Isolation Testing](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m06-authorization--isolation-testing-suite) | **BUILD NOW** | 4-point isolation test harness, IDOR defense verification, zero leakage | 1 Day |
-| **M07** | [Interactive Dashboard & App Shell](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m07-interactive-dashboard-foundation--app-shell) | **BUILD NOW** | Next.js 15 App Router shell, role-aware navigation, 5 UI states, tenant switcher | 2 Days |
-| **M08** | [Course & Curriculum Management](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m08-course--lesson-management) | **BUILD NEXT** | Course builder, modules, lessons, publishing workflow, composite FKs | 3 Days |
-| **M09** | [Enrollment & Access Control](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m09-enrollment--access-control) | **BUILD NEXT** | Self-enrollment, admin assignment, capacity limits, enrollment status | 2 Days |
-| **M10** | [Student Learning & Progress](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m10-student-learning-experience--progress-tracking) | **BUILD NEXT** | Distraction-free lesson player, markdown renderer, deterministic progress % | 2 Days |
-| **M11** | [Assessments & Grading Engine](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m11-assessments--grading-engine) | **BUILD NEXT** | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key defense | 3 Days |
-| **M12** | [Extended LMS Capabilities](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md#m12-extended-lms-capabilities) | **LATER** | Assignments, PDF certificates, in-app notification feeds, basic analytics | 4 Days |
+| **M01** | Repository Foundation | BUILD NOW | Turborepo, pnpm workspaces, strict TypeScript, Biome, Vitest | `DONE` |
+| **M02** | Database & Auth Foundations | BUILD NOW | PostgreSQL 16 schema, Better Auth adapter, session cookies | `DONE` |
+| **M03** | Organization Lifecycle | BUILD NOW | Tenant CRUD, slug reservation, status management, audit events | `DONE` |
+| **M04** | Membership Management | BUILD NOW | Composite unique index, tokenized invitations, domain RBAC | `DONE` |
+| **M05** | Tenant Context & Switching | BUILD NOW | `verifyTenantContext` hook, switcher with cache invalidation | `DONE` |
+| **M06** | Isolation Security Suite | BUILD NOW | 4-point isolation matrix tests, cross-tenant IDOR 404 defense | `DONE` |
+| **M07** | App Shell & Tenancy Dashboard | BUILD NOW | Responsive Next.js shell, 5 UI states, member roster table | `DONE` |
 
 ---
 
-## 3. Milestone Execution Protocol
+### 2.2 Remaining BUILD NOW Milestones (Phase 2 — Educational Core)
 
-Every milestone must strictly proceed through the defined engineering lifecycle:
+Every remaining BUILD NOW milestone represents a standalone, testable vertical slice that can be independently built and verified.
 
-1. **Pre-Implementation Verification:**
-   - Review milestone definition in [`docs/milestones.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/milestones.md).
-   - Activate project skill `.agents/skills/feature-planning`.
-   - Ensure all prerequisite milestones are fully marked `DONE` in [`docs/progress-tracker.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/progress-tracker.md).
-
-2. **Vertical Slice Execution Sequence:**
-   - Define contracts in `packages/contracts` (Zod schemas).
-   - Update database tables with composite foreign keys in `apps/api/src/db`.
-   - Run migration and verify safety (`pnpm db:generate`, `pnpm db:migrate`).
-   - Write pure authorization policies in `apps/api/src/modules/<domain>/policies`.
-   - Implement Fastify route handlers with Zod type providers and tenant hooks.
-   - Execute integration tests with the mandatory **4-point isolation matrix**.
-   - Build Next.js 15 UI with all 5 mandatory states (Loading, Empty, Error, Populated, Submitting).
-
-3. **Sign-Off & Tracking:**
-   - Run `pnpm typecheck`, `pnpm lint`, and `pnpm test`.
-   - Paste real terminal execution output in PR description.
-   - Update [`docs/progress-tracker.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/progress-tracker.md) and [`docs/feature-roadmap.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/feature-roadmap.md).
+#### Prerequisite Zero: Foundation Transaction Hardening (`PRE-M08`)
+- **Objective:** Remediate High-severity findings `H-01` and `H-02` from [`docs/foundation-audit.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/foundation-audit.md).
+- **Deliverables:**
+  - Wrap organization creation and owner insert in `db.transaction()` in [`tenants.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts).
+  - Wrap invitation acceptance and status transition in `db.transaction()`.
+- **Target Velocity:** Immediate (prior to initial course migrations).
 
 ---
 
-## 4. Scope Governance & Forbidden Tasks
+#### Milestone 08: Course & Section Management (`M08-COURSE-MANAGEMENT`)
+- **Capability IDs:** `C01` (Course Lifecycle), `C02` (Course Hierarchy).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M07-APP-SHELL-DASHBOARD`, `PRE-M08`.
+- **Database Schema:**
+  - `courses`: `id` (text/UUID), `tenant_id` (FK -> `organizations.id`), `title` (varchar), `slug` (varchar), `description` (text), `thumbnail_url` (text), `status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`), `instructor_membership_id` (FK -> `tenant_memberships.id`), `created_at`, `updated_at`.
+  - Composite constraints: `PRIMARY KEY (tenant_id, id)`, `UNIQUE (tenant_id, slug)`.
+  - `course_sections`: `id` (text/UUID), `tenant_id` (text), `course_id` (text), `title` (varchar), `sort_order` (int), `created_at`, `updated_at`.
+  - Composite FK: `FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE CASCADE`.
+- **API Contracts:**
+  - `POST /api/v1/t/:tenantSlug/courses`: Create draft course (`CreateCourseSchema`).
+  - `GET /api/v1/t/:tenantSlug/courses`: List courses (filtered by status and caller role).
+  - `GET /api/v1/t/:tenantSlug/courses/:courseId`: Get course details by ID or slug.
+  - `PATCH /api/v1/t/:tenantSlug/courses/:courseId`: Update course metadata or status (`DRAFT` $\rightarrow$ `PUBLISHED` $\rightarrow$ `ARCHIVED`).
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/sections`: Add section/module.
+  - `PATCH /api/v1/t/:tenantSlug/courses/:courseId/sections/:sectionId`: Update section title/order.
+  - `DELETE /api/v1/t/:tenantSlug/courses/:courseId/sections/:sectionId`: Delete section.
+- **Permissions & Domain Policies:**
+  - `canCreateCourse(membership)`: Only `OWNER`, `ADMIN`, and `INSTRUCTOR`.
+  - `canEditCourse(membership, course)`: `OWNER`/`ADMIN` can edit any course; `INSTRUCTOR` can edit only assigned courses (`course.instructor_membership_id === membership.id`).
+  - `canPublishCourse(membership)`: `OWNER`, `ADMIN`, or owning `INSTRUCTOR`.
+  - Learners can view only `PUBLISHED` courses.
+- **Frontend Screens (`apps/web`):**
+  - Course Catalog Grid: `/t/[tenantSlug]/courses` (with status filters, role-aware "Create Course" CTA, empty & loading states).
+  - Course Creation Modal / Form: Name, slug, description, instructor assignment.
+  - Course Detail & Section Structure: `/t/[tenantSlug]/courses/[courseId]`.
+- **Testing Requirements:**
+  - Authorized instructor can create course and add sections.
+  - Instructor B receives `403 Forbidden` attempting to edit Instructor A's draft course.
+  - Cross-Tenant Attack: Tenant B actor requesting Tenant A course ID receives `404 Not Found`.
+  - Unpublished draft courses are strictly hidden from student catalog listings.
+- **Acceptance Criteria:**
+  - [ ] Course CRUD and section hierarchy functional with Drizzle composite foreign keys.
+  - [ ] Role ownership policy strictly enforced on mutations.
+  - [ ] 4-point isolation matrix passes cleanly.
 
-The following areas are strictly **out of scope** for the current local MVP development:
-- ❌ **No Cloud Infrastructure:** No AWS, GCP, Azure Terraform, or Pulumi scripts.
-- ❌ **No Container Orchestration:** No Kubernetes manifests, Helm charts, or Docker Compose for production.
-- ❌ **No CI/CD Pipelines:** No GitHub Actions, GitLab CI, or deployment runners until local MVP is verified.
-- ❌ **No External Event Brokers:** No RabbitMQ, Kafka, or microservice service-meshes.
-- ❌ **No High-Concurrency Load Testing:** No k6 or Locust load testing scripts during initial feature slices.
+---
+
+#### Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
+- **Capability IDs:** `C02` (Ordered Structure), `C03` (Lesson Content).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M08-COURSE-MANAGEMENT`.
+- **Database Schema:**
+  - `lessons`: `id` (text/UUID), `tenant_id` (text), `section_id` (text), `title` (varchar), `content_type` (`MARKDOWN`, `VIDEO_EMBED`), `body` (text), `video_url` (text), `sort_order` (int), `status` (`DRAFT`, `PUBLISHED`), `created_at`, `updated_at`.
+  - Composite FK: `FOREIGN KEY (tenant_id, section_id) REFERENCES course_sections(tenant_id, id) ON DELETE CASCADE`.
+  - `content_resources`: `id` (text/UUID), `tenant_id` (text), `lesson_id` (text), `title` (varchar), `resource_type` (`URL_LINK`, `FILE_METADATA`), `url` (text), `created_at`.
+  - Composite FK: `FOREIGN KEY (tenant_id, lesson_id) REFERENCES lessons(tenant_id, id) ON DELETE CASCADE`.
+- **API Contracts:**
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/sections/:sectionId/lessons`: Create lesson.
+  - `GET /api/v1/t/:tenantSlug/courses/:courseId/lessons/:lessonId`: Get lesson content.
+  - `PATCH /api/v1/t/:tenantSlug/courses/:courseId/lessons/:lessonId`: Update content/body.
+  - `DELETE /api/v1/t/:tenantSlug/courses/:courseId/lessons/:lessonId`: Remove lesson.
+  - `POST /api/v1/t/:tenantSlug/lessons/:lessonId/resources`: Attach reference link.
+- **Permissions & Domain Policies:**
+  - Inherits course ownership: `canManageLesson(membership, course)`.
+  - Content sanitization: Markdown body stripped of dangerous script tags before persistence.
+- **Frontend Screens (`apps/web`):**
+  - Curriculum Tree Editor: `/t/[tenantSlug]/courses/[courseId]/builder` with section accordions and draggable lesson list.
+  - Lesson Editor Screen: Title, content type toggle (Markdown vs Video link), live preview tab.
+- **Testing Requirements:**
+  - Reordering lessons preserves contiguous `sort_order`.
+  - Cross-Tenant Attack: Tenant B cannot append a lesson into Tenant A's section (404).
+- **Acceptance Criteria:**
+  - [ ] Instructors can author multi-format lessons with live markdown preview.
+  - [ ] Content resources can be attached and downloaded.
+  - [ ] Database engine rejects orphan lessons via composite foreign keys.
+
+---
+
+#### Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
+- **Capability IDs:** `E01` (Course Enrollment & Roster Management).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M08-COURSE-MANAGEMENT`.
+- **Database Schema:**
+  - `course_enrollments`: `id` (text/UUID), `tenant_id` (text), `course_id` (text), `learner_membership_id` (text), `status` (`ACTIVE`, `COMPLETED`, `DROPPED`), `enrolled_at`, `completed_at`.
+  - Composite FK: `FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE CASCADE`.
+  - Composite Unique: `UNIQUE (tenant_id, course_id, learner_membership_id)`.
+- **API Contracts:**
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/enroll`: Student self-enrollment.
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/assign`: Admin/Instructor direct student enrollment.
+  - `GET /api/v1/t/:tenantSlug/courses/:courseId/roster`: List enrolled learners in course.
+  - `GET /api/v1/t/:tenantSlug/my-learning`: List caller's active enrollments.
+- **Permissions & Domain Policies:**
+  - `canEnroll(membership, course)`: Student must have `status === 'ACTIVE'` in tenant; course must be `PUBLISHED`.
+  - `canViewRoster(membership, course)`: `OWNER`, `ADMIN`, or assigned `INSTRUCTOR`.
+- **Frontend Screens (`apps/web`):**
+  - Course Overview & Enroll CTA: `/t/[tenantSlug]/courses/[courseId]`.
+  - "My Learning" Portal: `/t/[tenantSlug]/my-learning` (list of enrolled courses with progress cards).
+  - Course Enrollment Roster: `/t/[tenantSlug]/courses/[courseId]/roster`.
+- **Testing Requirements:**
+  - Duplicate enrollment attempt returns `409 Conflict`.
+  - Enrollment into `DRAFT` course rejected (`400 Bad Request`).
+  - Cross-tenant enrollment attempt returns `404 Not Found`.
+- **Acceptance Criteria:**
+  - [ ] Students can self-enroll in published courses.
+  - [ ] Enrolled courses immediately populate in "My Learning".
+  - [ ] Roster management verified with automated unit and integration tests.
+
+---
+
+#### Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
+- **Capability IDs:** `E02` (Lesson Progress & Completion Calculation).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M09-LESSONS-CONTENT`, `M10-ENROLLMENT-ACCESS`.
+- **Database Schema:**
+  - `lesson_progress`: `id` (text/UUID), `tenant_id` (text), `enrollment_id` (text), `lesson_id` (text), `completed` (boolean), `completed_at`.
+  - Composite FK: `FOREIGN KEY (tenant_id, enrollment_id) REFERENCES course_enrollments(tenant_id, id) ON DELETE CASCADE`.
+  - Composite FK: `FOREIGN KEY (tenant_id, lesson_id) REFERENCES lessons(tenant_id, id) ON DELETE CASCADE`.
+  - Composite Unique: `UNIQUE (tenant_id, enrollment_id, lesson_id)`.
+- **API Contracts:**
+  - `GET /api/v1/t/:tenantSlug/courses/:courseId/player`: Fetch syllabus and lesson sequence.
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/lessons/:lessonId/complete`: Toggle lesson completion.
+  - `GET /api/v1/t/:tenantSlug/courses/:courseId/progress`: Fetch calculated completion %.
+- **Permissions & Domain Policies:**
+  - Strict enrollment gate: `canAccessLesson(membership, lessonId)` requires active enrollment in parent course.
+- **Frontend Screens (`apps/web`):**
+  - Distraction-Free Lesson Player: `/t/[tenantSlug]/learn/[courseId]/lessons/[lessonId]` with collapsible module tree, video embeds, markdown body, and "Mark as Complete & Next" navigation buttons.
+- **Testing Requirements:**
+  - Un-enrolled learners receive `403 Forbidden` accessing lesson player.
+  - Progress calculation is deterministic: `Math.round((completedLessons / totalLessons) * 100)`.
+  - Reaching 100% updates `course_enrollments.status` to `'COMPLETED'` and records `completed_at`.
+- **Acceptance Criteria:**
+  - [ ] Enrolled learners can seamlessly navigate lessons and toggle completion.
+  - [ ] Progress bars and completion stats update in real-time.
+  - [ ] Cross-tenant progress updates return 404.
+
+---
+
+#### Milestone 12: Assessments, Quiz Engine & Server-Side Grading (`M12-ASSESSMENTS-GRADING`)
+- **Capability IDs:** `Q01` (MCQ Quiz Authoring, Attempts & Evaluation).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M08-COURSE-MANAGEMENT`, `M10-ENROLLMENT-ACCESS`.
+- **Database Schema:**
+  - `quizzes`: `id`, `tenant_id`, `course_id`, `title`, `description`, `passing_score` (default 70%), `attempts_allowed` (default 3), `status` (`DRAFT`, `PUBLISHED`).
+  - `quiz_questions`: `id`, `tenant_id`, `quiz_id`, `prompt`, `question_type` (`MCQ_SINGLE`), `points`, `sort_order`.
+  - `question_options`: `id`, `tenant_id`, `question_id`, `option_text`, `is_correct` (boolean).
+  - `quiz_attempts`: `id`, `tenant_id`, `quiz_id`, `enrollment_id`, `status` (`IN_PROGRESS`, `SUBMITTED`, `EVALUATED`), `score_pct`, `passed` (boolean), `started_at`, `submitted_at`.
+  - `attempt_answers`: `id`, `tenant_id`, `attempt_id`, `question_id`, `selected_option_id`.
+- **API Contracts:**
+  - `POST /api/v1/t/:tenantSlug/courses/:courseId/quizzes`: Author quiz.
+  - `POST /api/v1/t/:tenantSlug/quizzes/:quizId/questions`: Add question and options.
+  - `POST /api/v1/t/:tenantSlug/quizzes/:quizId/start`: Start attempt (payload **omits** `is_correct`).
+  - `POST /api/v1/t/:tenantSlug/quiz-attempts/:attemptId/submit`: Submit answers and compute score.
+  - `GET /api/v1/t/:tenantSlug/quiz-attempts/:attemptId/results`: View graded score and review.
+- **Permissions & Security Invariants:**
+  - **Zero Answer Leaks:** Student question payloads **never** expose `is_correct` boolean.
+  - Grading occurs exclusively server-side in a deterministic evaluation routine.
+  - Attempt limit enforcement: Submissions past `attempts_allowed` return `400 Bad Request`.
+- **Frontend Screens (`apps/web`):**
+  - Quiz Builder: `/t/[tenantSlug]/courses/[courseId]/quizzes/[quizId]/edit`.
+  - Quiz Runner: `/t/[tenantSlug]/quizzes/[quizId]/take` with question progression and radio selection.
+  - Quiz Results Modal: Score percentage, pass/fail badge, and score breakdown.
+- **Testing Requirements:**
+  - Answer keys are verified completely absent from network responses for student sessions.
+  - Server-side grading produces accurate percentage scores and sets `passed` boolean accurately.
+  - Cross-tenant quiz attempt submission rejected with `404 Not Found`.
+- **Acceptance Criteria:**
+  - [ ] Instructors can author multi-question MCQ quizzes.
+  - [ ] Students can take quizzes with tamper-proof server-side evaluation.
+  - [ ] Attempt history accurately tracks highest and latest score.
+
+---
+
+#### Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
+- **Capability IDs:** `D01` (Role Dashboards), `U01` (UX Completeness), `M-03` (Mobile Drawer), `M-04` (Route Polish).
+- **Scope:** **BUILD NOW (Priority 0)**
+- **Dependencies:** `M08`, `M09`, `M10`, `M11`, `M12`.
+- **Deliverables:**
+  - **Instructor Dashboard:** Populated metrics (courses authored, active student roster, recent quiz attempts).
+  - **Learner Dashboard:** "My Learning" overview (in-progress courses, progress bars, quick-resume CTA).
+  - **Tenant Admin Dashboard:** Aggregate tenant metrics (total published courses, total enrollments, active students).
+  - **Mobile Navigation Drawer:** Radix UI Sheet component enabling navigation on viewports `<768px` (resolving finding `M-03`).
+  - **Sidebar Polish:** Clean state transitions replacing unimplemented route 404s (resolving finding `M-04`).
+
+---
+
+### 2.3 Post-MVP Milestone Index (BUILD NEXT — Priority 1)
+
+These features are fully documented and planned for subsequent delivery after BUILD NOW Phase 2 is complete:
+
+| Milestone ID | Title | Scope | Core Capabilities |
+| :--- | :--- | :--- | :--- |
+| **M14** | Advanced Authoring & Media | BUILD NEXT | Tiptap rich text (`C04`), dnd-kit curriculum drag-and-drop, prerequisite chains |
+| **M15** | Assignments & Rubrics | BUILD NEXT | Student file submission (`Q03`), instructor grading queue, rubric evaluation |
+| **M16** | Analytics & Reporting | BUILD NEXT | Tenant completion analytics (`R01`), CSV roster export, drop-off tracking |
+| **M17** | Notifications & Certificates | BUILD NEXT | In-app notification feed (`N01`), PDF certificates with verification IDs (`B01`) |
+| **M18** | Forums & Community | BUILD NEXT | Course discussion threads (`F01`), announcements, instructor moderation |
+| **M19** | Mentors & Cohorts | BUILD NEXT | Corporate cohort manager role (`M01`), scoped team learning reports |
+| **M20** | Tenant Custom Branding | BUILD NEXT | Custom logo upload, primary/accent color picker, custom theme override (`T05`) |
+
+---
+
+### 2.4 Commercial SaaS & Enterprise Roadmap (LATER & FUTURE)
+
+- **LATER (Priority 2):**
+  - `T06`: Tenant custom domains (`learn.client.com`) & dedicated database routing.
+  - `I04`: Enterprise SSO (SAML 2.0 / OIDC, SCIM provisioning, MFA).
+  - `P01`: Course monetization & checkout (Stripe Connect, coupons, tax receipts).
+  - `V01`: Cloud object storage & CDN (AWS S3/Cloudflare R2, HLS video transcoding).
+  - `L01`: Live classroom integration (Zoom / LiveKit embedded sessions).
+  - `S01`: Standards compliance (SCORM 1.2/2004, LTI 1.3 Advantage, xAPI).
+  - `J01`: Asynchronous background processing (Redis + BullMQ).
+- **FUTURE (Priority 3):**
+  - Cloud infrastructure automation (Terraform, AWS ECS/EKS).
+  - Kubernetes production cluster configurations.
+  - CI/CD deployment pipelines.
+  - Autonomous AI tutors and generative quiz generators.
+
+---
+
+## 3. Database Migration Order & Constraint Blueprint
+
+All planned database changes strictly enforce the **Day-1 Multi-Tenancy Invariant**:
+
+```mermaid
+flowchart TD
+    M0000["0000: Base Tenancy & Auth\n(users, sessions, accounts, organizations, memberships, invites, audit)"]
+    M0001["0001: Better Auth Account Fields\n(access_token, refresh_token, scope)"]
+    M0002["0002: Catalog Module (M08, M09)\n(courses, course_sections, lessons, content_resources)"]
+    M0003["0003: Enrollment Module (M10, M11)\n(course_enrollments, lesson_progress)"]
+    M0004["0004: Assessment Module (M12)\n(quizzes, quiz_questions, question_options, quiz_attempts, attempt_answers)"]
+
+    M0000 --> M0001 --> M0002 --> M0003 --> M0004
+```
+
+### Composite Foreign Key Enforcement Standard:
+```sql
+-- Engine-Level Tenant Isolation Standard
+ALTER TABLE course_sections 
+  ADD CONSTRAINT fk_sections_course 
+  FOREIGN KEY (tenant_id, course_id) 
+  REFERENCES courses(tenant_id, id) ON DELETE CASCADE;
+
+ALTER TABLE lessons 
+  ADD CONSTRAINT fk_lessons_section 
+  FOREIGN KEY (tenant_id, section_id) 
+  REFERENCES course_sections(tenant_id, id) ON DELETE CASCADE;
+
+ALTER TABLE course_enrollments 
+  ADD CONSTRAINT fk_enrollments_course 
+  FOREIGN KEY (tenant_id, course_id) 
+  REFERENCES courses(tenant_id, id) ON DELETE CASCADE;
+
+ALTER TABLE lesson_progress 
+  ADD CONSTRAINT fk_progress_enrollment 
+  FOREIGN KEY (tenant_id, enrollment_id) 
+  REFERENCES course_enrollments(tenant_id, id) ON DELETE CASCADE;
+
+ALTER TABLE quizzes 
+  ADD CONSTRAINT fk_quizzes_course 
+  FOREIGN KEY (tenant_id, course_id) 
+  REFERENCES courses(tenant_id, id) ON DELETE CASCADE;
+```
+
+---
+
+## 4. Reusable Architectural Assets
+
+The remaining milestones will directly leverage the approved, verified foundation components:
+
+1. **Backend Infrastructure (`apps/api`):**
+   - [`apps/api/src/hooks/tenant-context.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/hooks/tenant-context.ts): `verifyTenantContext` preHandler resolving `:tenantSlug` and returning 404 for cross-tenant access.
+   - [`apps/api/src/hooks/auth-context.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/hooks/auth-context.ts): `requireAuth` preHandler checking active session.
+   - [`apps/api/src/modules/tenancy/services/audit.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/services/audit.ts): `logAuditEvent` for recording mutations.
+   - [`apps/api/src/app.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/app.ts): Zod type provider, cookie authentication, CORS.
+
+2. **Frontend UI Shell (`apps/web`):**
+   - [`apps/web/src/app/t/[tenantSlug]/layout.tsx`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/app/t/[tenantSlug]/layout.tsx): Modular tenant shell catching 404 IDOR attacks.
+   - [`apps/web/src/components/navigation/sidebar.tsx`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/components/navigation/sidebar.tsx): Role-aware navigation filtering.
+   - [`apps/web/src/components/navigation/tenant-switcher.tsx`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/components/navigation/tenant-switcher.tsx): Organization switching with `queryClient.clear()`.
+   - UI Components: `<Button>`, `<Input>`, `<Card>`, `<Badge>`, `<Dialog>`, `<Select>`, `<Skeleton>`, `<Avatar>`.
+   - Data Transport: `apiFetch` in [`apps/web/src/lib/api-client.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/lib/api-client.ts) transmitting session cookies.
