@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   type Course,
+  contentResources,
   courseModules,
   courses,
   db,
@@ -135,10 +136,12 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         lessons: (lessonsByModule.get(mod.id) ?? []).map((l) => ({
           id: l.id,
           title: l.title,
-          contentType: l.contentType as 'MARKDOWN' | 'VIDEO_EMBED',
+          contentType: l.contentType as 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT',
           sortOrder: l.sortOrder,
           status: l.status as 'DRAFT' | 'PUBLISHED',
           videoUrl: l.videoUrl,
+          documentUrl: l.documentUrl,
+          estimatedDurationMinutes: l.estimatedDurationMinutes,
           updatedAt: l.updatedAt.toISOString(),
         })),
       }));
@@ -604,6 +607,8 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
           contentType: body.contentType,
           body: body.body ?? '',
           videoUrl: body.videoUrl ? body.videoUrl : null,
+          documentUrl: body.documentUrl ? body.documentUrl : null,
+          estimatedDurationMinutes: body.estimatedDurationMinutes ?? null,
           sortOrder: nextOrder,
           status: 'DRAFT',
         })
@@ -623,11 +628,14 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         courseId: newLesson.courseId,
         moduleId: newLesson.moduleId,
         title: newLesson.title,
-        contentType: newLesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED',
+        contentType: newLesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT',
         body: newLesson.body,
         videoUrl: newLesson.videoUrl,
+        documentUrl: newLesson.documentUrl,
+        estimatedDurationMinutes: newLesson.estimatedDurationMinutes,
         sortOrder: newLesson.sortOrder,
         status: newLesson.status as 'DRAFT' | 'PUBLISHED',
+        resources: [],
         createdAt: newLesson.createdAt.toISOString(),
         updatedAt: newLesson.updatedAt.toISOString(),
       });
@@ -707,16 +715,40 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const lessonResources = await db
+        .select()
+        .from(contentResources)
+        .where(
+          and(
+            eq(contentResources.tenantId, tenant.id),
+            eq(contentResources.courseId, course.id),
+            eq(contentResources.lessonId, lesson.id),
+          ),
+        );
+
       return reply.status(200).send({
         id: lesson.id,
         courseId: lesson.courseId,
         moduleId: lesson.moduleId,
         title: lesson.title,
-        contentType: lesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED',
+        contentType: lesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT',
         body: lesson.body,
         videoUrl: lesson.videoUrl,
+        documentUrl: lesson.documentUrl,
+        estimatedDurationMinutes: lesson.estimatedDurationMinutes,
         sortOrder: lesson.sortOrder,
         status: lesson.status as 'DRAFT' | 'PUBLISHED',
+        resources: lessonResources.map((r) => ({
+          id: r.id,
+          courseId: r.courseId,
+          lessonId: r.lessonId,
+          title: r.title,
+          resourceType: r.resourceType as 'URL_LINK' | 'FILE_ATTACHMENT',
+          url: r.url,
+          fileSizeBytes: r.fileSizeBytes,
+          mimeType: r.mimeType,
+          createdAt: r.createdAt.toISOString(),
+        })),
         createdAt: lesson.createdAt.toISOString(),
         updatedAt: lesson.updatedAt.toISOString(),
       });
@@ -806,6 +838,9 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
       if (body.contentType !== undefined) updateData.contentType = body.contentType;
       if (body.body !== undefined) updateData.body = body.body;
       if (body.videoUrl !== undefined) updateData.videoUrl = body.videoUrl ? body.videoUrl : null;
+      if (body.documentUrl !== undefined) updateData.documentUrl = body.documentUrl ? body.documentUrl : null;
+      if (body.estimatedDurationMinutes !== undefined)
+        updateData.estimatedDurationMinutes = body.estimatedDurationMinutes ?? null;
       if (body.status !== undefined) updateData.status = body.status;
 
       const [updatedLesson] = await db
@@ -820,16 +855,40 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         )
         .returning();
 
+      const lessonResources = await db
+        .select()
+        .from(contentResources)
+        .where(
+          and(
+            eq(contentResources.tenantId, tenant.id),
+            eq(contentResources.courseId, course.id),
+            eq(contentResources.lessonId, lessonId),
+          ),
+        );
+
       return reply.status(200).send({
         id: updatedLesson.id,
         courseId: updatedLesson.courseId,
         moduleId: updatedLesson.moduleId,
         title: updatedLesson.title,
-        contentType: updatedLesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED',
+        contentType: updatedLesson.contentType as 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT',
         body: updatedLesson.body,
         videoUrl: updatedLesson.videoUrl,
+        documentUrl: updatedLesson.documentUrl,
+        estimatedDurationMinutes: updatedLesson.estimatedDurationMinutes,
         sortOrder: updatedLesson.sortOrder,
         status: updatedLesson.status as 'DRAFT' | 'PUBLISHED',
+        resources: lessonResources.map((r) => ({
+          id: r.id,
+          courseId: r.courseId,
+          lessonId: r.lessonId,
+          title: r.title,
+          resourceType: r.resourceType as 'URL_LINK' | 'FILE_ATTACHMENT',
+          url: r.url,
+          fileSizeBytes: r.fileSizeBytes,
+          mimeType: r.mimeType,
+          createdAt: r.createdAt.toISOString(),
+        })),
         createdAt: updatedLesson.createdAt.toISOString(),
         updatedAt: updatedLesson.updatedAt.toISOString(),
       });

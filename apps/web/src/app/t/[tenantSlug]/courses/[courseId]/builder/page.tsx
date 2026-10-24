@@ -50,6 +50,11 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  useCreateResource,
+  useDeleteResource,
+  useUploadResource,
+} from '@/lib/resources-query';
+import {
   AlertCircle,
   ArrowDown,
   ArrowLeft,
@@ -57,15 +62,21 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Clock,
+  Download,
+  ExternalLink,
   Eye,
+  File,
   FileText,
   GripVertical,
   Layers,
   Loader2,
+  Paperclip,
   Plus,
   Save,
   Send,
   Trash2,
+  Upload,
   Video,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -88,7 +99,7 @@ function SortableLessonItem({
   lesson: {
     id: string;
     title: string;
-    contentType: 'MARKDOWN' | 'VIDEO_EMBED';
+    contentType: 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT';
     sortOrder: number;
     status: 'DRAFT' | 'PUBLISHED';
   };
@@ -139,6 +150,8 @@ function SortableLessonItem({
         >
           {lesson.contentType === 'VIDEO_EMBED' ? (
             <Video className="h-4 w-4 text-blue-500 shrink-0" />
+          ) : lesson.contentType === 'PDF_DOCUMENT' ? (
+            <File className="h-4 w-4 text-rose-500 shrink-0" />
           ) : (
             <FileText className="h-4 w-4 text-amber-500 shrink-0" />
           )}
@@ -229,7 +242,7 @@ function SortableModuleCard({
     lessons: Array<{
       id: string;
       title: string;
-      contentType: 'MARKDOWN' | 'VIDEO_EMBED';
+      contentType: 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT';
       sortOrder: number;
       status: 'DRAFT' | 'PUBLISHED';
     }>;
@@ -547,6 +560,40 @@ function VideoEmbedPreview({ url }: { url: string }) {
   );
 }
 
+/**
+ * PDF Document Viewer Component
+ */
+function PDFDocumentPreview({ url }: { url: string }) {
+  if (!url) {
+    return (
+      <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
+        No document URL entered. Enter a URL to an educational PDF or slide deck.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
+        <iframe
+          src={url}
+          title="PDF Document Reader"
+          className="w-full h-full border-0"
+        />
+      </div>
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span className="truncate">Source: {url}</span>
+        <Button variant="outline" size="sm" asChild className="gap-1 h-7 text-xs">
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="h-3 w-3" />
+            <span>Open in New Tab</span>
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function CourseBuilderPage() {
   const params = useParams() as { tenantSlug: string; courseId: string };
   const { tenantSlug, courseId } = params;
@@ -573,12 +620,22 @@ export default function CourseBuilderPage() {
   // Lesson editor workspace state
   const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
   const [lessonTitle, setLessonTitle] = useState('');
-  const [lessonContentType, setLessonContentType] = useState<'MARKDOWN' | 'VIDEO_EMBED'>('MARKDOWN');
+  const [lessonContentType, setLessonContentType] = useState<
+    'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT'
+  >('MARKDOWN');
   const [lessonBody, setLessonBody] = useState('');
   const [lessonVideoUrl, setLessonVideoUrl] = useState('');
+  const [lessonDocumentUrl, setLessonDocumentUrl] = useState('');
+  const [lessonDuration, setLessonDuration] = useState<number | ''>('');
   const [lessonStatus, setLessonStatus] = useState<'DRAFT' | 'PUBLISHED'>('DRAFT');
   const [isDirty, setIsDirty] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
+
+  // Resource modals state
+  const [isAddResourceOpen, setIsAddResourceOpen] = useState(false);
+  const [resourceTitle, setResourceTitle] = useState('');
+  const [resourceUrl, setResourceUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
   // Modals state
   const [isAddModuleOpen, setIsAddModuleOpen] = useState(false);
@@ -588,7 +645,9 @@ export default function CourseBuilderPage() {
   const [isAddLessonOpen, setIsAddLessonOpen] = useState(false);
   const [targetModuleId, setTargetModuleId] = useState<string | null>(null);
   const [newLessonTitle, setNewLessonTitle] = useState('');
-  const [newLessonContentType, setNewLessonContentType] = useState<'MARKDOWN' | 'VIDEO_EMBED'>('MARKDOWN');
+  const [newLessonContentType, setNewLessonContentType] = useState<
+    'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT'
+  >('MARKDOWN');
 
   // Mutations
   const createModuleMutation = useCreateModule(tenantSlug, courseId);
@@ -600,6 +659,22 @@ export default function CourseBuilderPage() {
   const deleteLessonMutation = useDeleteLesson(tenantSlug, courseId);
   const reorderLessonsMutation = useReorderLessons(tenantSlug, courseId);
   const updateCourseMutation = useUpdateCourse(tenantSlug, courseId);
+
+  const createResourceMutation = useCreateResource(
+    tenantSlug,
+    courseId,
+    selectedLessonId || '',
+  );
+  const deleteResourceMutation = useDeleteResource(
+    tenantSlug,
+    courseId,
+    selectedLessonId || '',
+  );
+  const uploadResourceMutation = useUploadResource(
+    tenantSlug,
+    courseId,
+    selectedLessonId || '',
+  );
 
   // dnd sensors
   const moduleSensors = useSensors(
@@ -614,6 +689,13 @@ export default function CourseBuilderPage() {
       setLessonContentType(activeLesson.contentType);
       setLessonBody(activeLesson.body || '');
       setLessonVideoUrl(activeLesson.videoUrl || '');
+      setLessonDocumentUrl(activeLesson.documentUrl || '');
+      setLessonDuration(
+        activeLesson.estimatedDurationMinutes !== null &&
+          activeLesson.estimatedDurationMinutes !== undefined
+          ? activeLesson.estimatedDurationMinutes
+          : '',
+      );
       setLessonStatus(activeLesson.status);
       setIsDirty(false);
     }
@@ -708,6 +790,9 @@ export default function CourseBuilderPage() {
         contentType: lessonContentType,
         body: lessonBody,
         videoUrl: lessonVideoUrl.trim() || null,
+        documentUrl: lessonDocumentUrl.trim() || null,
+        estimatedDurationMinutes:
+          lessonDuration !== '' ? Number(lessonDuration) : null,
         status: lessonStatus,
       },
     });
@@ -715,6 +800,36 @@ export default function CourseBuilderPage() {
     setIsDirty(false);
     setSaveSuccessMsg(true);
     setTimeout(() => setSaveSuccessMsg(false), 2500);
+  };
+
+  // Add Resource Link Submit
+  const handleAddResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resourceTitle.trim() || !resourceUrl.trim() || !selectedLessonId) return;
+
+    await createResourceMutation.mutateAsync({
+      title: resourceTitle.trim(),
+      resourceType: 'URL_LINK',
+      url: resourceUrl.trim(),
+    });
+
+    setResourceTitle('');
+    setResourceUrl('');
+    setIsAddResourceOpen(false);
+  };
+
+  // Upload File Attachment
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedLessonId) return;
+
+    setIsUploading(true);
+    try {
+      await uploadResourceMutation.mutateAsync({ file, title: file.name });
+    } finally {
+      setIsUploading(false);
+      e.target.value = '';
+    }
   };
 
   // Delete Module
@@ -1053,9 +1168,9 @@ export default function CourseBuilderPage() {
               <CardContent className="pt-5 space-y-4">
                 {activeTab === 'edit' ? (
                   <>
-                    {/* Title & Status Row */}
+                    {/* Title, Duration & Status Row */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                      <div className="sm:col-span-8 space-y-1.5">
+                      <div className="sm:col-span-6 space-y-1.5">
                         <Label htmlFor="lesson-title" className="text-xs">
                           Lesson Title <span className="text-destructive">*</span>
                         </Label>
@@ -1070,7 +1185,25 @@ export default function CourseBuilderPage() {
                         />
                       </div>
 
-                      <div className="sm:col-span-4 space-y-1.5">
+                      <div className="sm:col-span-3 space-y-1.5">
+                        <Label htmlFor="lesson-duration" className="text-xs flex items-center gap-1">
+                          <Clock className="h-3 w-3 text-muted-foreground" />
+                          <span>Est. Minutes</span>
+                        </Label>
+                        <Input
+                          id="lesson-duration"
+                          type="number"
+                          min={0}
+                          value={lessonDuration}
+                          onChange={(e) => {
+                            setLessonDuration(e.target.value ? Number(e.target.value) : '');
+                            setIsDirty(true);
+                          }}
+                          placeholder="e.g. 20"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-3 space-y-1.5">
                         <Label htmlFor="lesson-status" className="text-xs">
                           Status
                         </Label>
@@ -1099,7 +1232,7 @@ export default function CourseBuilderPage() {
                       </Label>
                       <Select
                         value={lessonContentType}
-                        onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED') => {
+                        onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT') => {
                           setLessonContentType(val);
                           setIsDirty(true);
                         }}
@@ -1110,6 +1243,7 @@ export default function CourseBuilderPage() {
                         <SelectContent>
                           <SelectItem value="MARKDOWN">Markdown Document</SelectItem>
                           <SelectItem value="VIDEO_EMBED">Video Embed (YouTube / Vimeo / MP4)</SelectItem>
+                          <SelectItem value="PDF_DOCUMENT">Educational PDF Document / Slide Deck</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1133,13 +1267,34 @@ export default function CourseBuilderPage() {
                       </div>
                     )}
 
+                    {/* If PDF Document: Document URL input */}
+                    {lessonContentType === 'PDF_DOCUMENT' && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="document-url" className="text-xs">
+                          Document / PDF URL
+                        </Label>
+                        <Input
+                          id="document-url"
+                          type="url"
+                          value={lessonDocumentUrl}
+                          onChange={(e) => {
+                            setLessonDocumentUrl(e.target.value);
+                            setIsDirty(true);
+                          }}
+                          placeholder="https://.../lecture-notes.pdf or slides link"
+                        />
+                      </div>
+                    )}
+
                     {/* Markdown Body Textarea */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="lesson-body" className="text-xs">
                           {lessonContentType === 'VIDEO_EMBED'
                             ? 'Lesson Notes / Transcript'
-                            : 'Markdown Content'}
+                            : lessonContentType === 'PDF_DOCUMENT'
+                              ? 'Lecture Notes / Reading Guide'
+                              : 'Markdown Content'}
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
                           Supports Markdown formatting
@@ -1147,7 +1302,7 @@ export default function CourseBuilderPage() {
                       </div>
                       <textarea
                         id="lesson-body"
-                        rows={14}
+                        rows={12}
                         value={lessonBody}
                         onChange={(e) => {
                           setLessonBody(e.target.value);
@@ -1156,6 +1311,104 @@ export default function CourseBuilderPage() {
                         className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm font-mono placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         placeholder="# Lesson Title&#10;&#10;Explain core concepts here...&#10;&#10;## Key Takeaways&#10;- Point 1&#10;- Point 2"
                       />
+                    </div>
+
+                    {/* Resources & Attachments Section */}
+                    <div className="pt-4 border-t space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                            <Paperclip className="h-4 w-4 text-primary" />
+                            <span>Educational Resources & Attachments</span>
+                          </h4>
+                          <p className="text-xs text-muted-foreground">
+                            Attach reference documents, slide decks, or downloadable files.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="gap-1 h-7 text-xs"
+                            onClick={() => setIsAddResourceOpen(true)}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>Add Link</span>
+                          </Button>
+                          <label className="cursor-pointer">
+                            <input
+                              type="file"
+                              className="hidden"
+                              onChange={handleFileUpload}
+                              disabled={isUploading}
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="gap-1 h-7 text-xs"
+                              disabled={isUploading}
+                              asChild
+                            >
+                              <span>
+                                {isUploading ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Upload className="h-3 w-3" />
+                                )}
+                                <span>Upload File</span>
+                              </span>
+                            </Button>
+                          </label>
+                        </div>
+                      </div>
+
+                      {activeLesson.resources && activeLesson.resources.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {activeLesson.resources.map((res) => (
+                            <div
+                              key={res.id}
+                              className="flex items-center justify-between p-2.5 rounded-lg border bg-muted/20 text-xs"
+                            >
+                              <div className="flex items-center gap-2 truncate flex-1 min-w-0">
+                                {res.resourceType === 'FILE_ATTACHMENT' ? (
+                                  <Paperclip className="h-3.5 w-3.5 text-blue-500 shrink-0" />
+                                ) : (
+                                  <ExternalLink className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                )}
+                                <span className="truncate font-medium">{res.title}</span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0 ml-2">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                                  asChild
+                                >
+                                  <a href={res.url} target="_blank" rel="noopener noreferrer" download>
+                                    <Download className="h-3 w-3" />
+                                  </a>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6 text-destructive/70 hover:text-destructive"
+                                  onClick={() => deleteResourceMutation.mutate(res.id)}
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground italic">
+                          No resources attached to this lesson yet.
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -1168,8 +1421,14 @@ export default function CourseBuilderPage() {
                           {lessonStatus}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
-                          Type: {lessonContentType}
+                          Format: {lessonContentType}
                         </span>
+                        {lessonDuration !== '' && (
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            <span>{lessonDuration} min</span>
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1177,7 +1436,41 @@ export default function CourseBuilderPage() {
                       <VideoEmbedPreview url={lessonVideoUrl} />
                     )}
 
+                    {lessonContentType === 'PDF_DOCUMENT' && (
+                      <PDFDocumentPreview url={lessonDocumentUrl} />
+                    )}
+
                     <MarkdownPreview content={lessonBody} />
+
+                    {activeLesson.resources && activeLesson.resources.length > 0 && (
+                      <div className="pt-4 border-t space-y-2">
+                        <h4 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                          <Paperclip className="h-4 w-4 text-primary" />
+                          <span>Attached Resources</span>
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {activeLesson.resources.map((res) => (
+                            <a
+                              key={res.id}
+                              href={res.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center justify-between p-2 rounded-lg border hover:bg-muted/30 text-xs transition-colors"
+                            >
+                              <div className="flex items-center gap-2 truncate">
+                                {res.resourceType === 'FILE_ATTACHMENT' ? (
+                                  <Paperclip className="h-3.5 w-3.5 text-blue-500" />
+                                ) : (
+                                  <ExternalLink className="h-3.5 w-3.5 text-emerald-500" />
+                                )}
+                                <span className="truncate">{res.title}</span>
+                              </div>
+                              <Download className="h-3.5 w-3.5 text-muted-foreground ml-2 shrink-0" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -1273,7 +1566,7 @@ export default function CourseBuilderPage() {
                 <Label htmlFor="new-lesson-type">Format</Label>
                 <Select
                   value={newLessonContentType}
-                  onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED') =>
+                  onValueChange={(val: 'MARKDOWN' | 'VIDEO_EMBED' | 'PDF_DOCUMENT') =>
                     setNewLessonContentType(val)
                   }
                 >
@@ -1283,6 +1576,7 @@ export default function CourseBuilderPage() {
                   <SelectContent>
                     <SelectItem value="MARKDOWN">Markdown Document</SelectItem>
                     <SelectItem value="VIDEO_EMBED">Video Embed</SelectItem>
+                    <SelectItem value="PDF_DOCUMENT">PDF Document</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1304,6 +1598,72 @@ export default function CourseBuilderPage() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 )}
                 <span>Create Lesson</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Add Educational Resource Link */}
+      <Dialog open={isAddResourceOpen} onOpenChange={setIsAddResourceOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleAddResource}>
+            <DialogHeader>
+              <DialogTitle>Add Educational Resource</DialogTitle>
+              <DialogDescription>
+                Attach an external reference link or documentation URL to this lesson.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="resource-title">
+                  Resource Title <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="resource-title"
+                  value={resourceTitle}
+                  onChange={(e) => setResourceTitle(e.target.value)}
+                  placeholder="e.g. Official Documentation & Specifications"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="resource-url">
+                  Resource URL <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="resource-url"
+                  type="url"
+                  value={resourceUrl}
+                  onChange={(e) => setResourceUrl(e.target.value)}
+                  placeholder="https://..."
+                  required
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAddResourceOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  createResourceMutation.isPending ||
+                  !resourceTitle.trim() ||
+                  !resourceUrl.trim()
+                }
+              >
+                {createResourceMutation.isPending && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                <span>Add Resource</span>
               </Button>
             </DialogFooter>
           </form>

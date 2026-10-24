@@ -1,5 +1,6 @@
 import { ApiError } from '../src/lib/api-client';
 import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
+import { RESOURCE_QUERY_KEYS } from '../src/lib/resources-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
 import { RESERVED_SLUGS } from '@learnsphere/shared';
 import { describe, expect, it } from 'vitest';
@@ -95,5 +96,11 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const lesA = CURRICULUM_QUERY_KEYS.lesson('tenant-a', 'course-1', 'lesson-1');
     const lesB = CURRICULUM_QUERY_KEYS.lesson('tenant-b', 'course-1', 'lesson-1');
     expect(lesA).not.toEqual(lesB);
+  });
+
+  it('correctly constructs tenant-isolated resource query keys', () => {
+    const resA = RESOURCE_QUERY_KEYS.resources('tenant-a', 'course-1', 'lesson-1');
+    const resB = RESOURCE_QUERY_KEYS.resources('tenant-b', 'course-1', 'lesson-1');
+    expect(resA).not.toEqual(resB);
   });
 });

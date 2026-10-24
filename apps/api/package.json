@@ -13,6 +13,7 @@
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.0.1",
+    "@fastify/multipart": "^10.1.6",
     "@learnsphere/db": "workspace:*",
     "@learnsphere/shared": "workspace:*",
     "better-auth": "^1.7.12",

@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { ResourceResponseSchema } from './resources';
 
-export const LessonContentTypeEnum = z.enum(['MARKDOWN', 'VIDEO_EMBED']);
+export const LessonContentTypeEnum = z.enum(['MARKDOWN', 'VIDEO_EMBED', 'PDF_DOCUMENT']);
 export type LessonContentType = z.infer<typeof LessonContentTypeEnum>;
 
 export const LessonStatusEnum = z.enum(['DRAFT', 'PUBLISHED']);
@@ -57,7 +58,9 @@ export const CreateLessonSchema = z.object({
     .max(255, 'Lesson title cannot exceed 255 characters'),
   contentType: LessonContentTypeEnum.default('MARKDOWN'),
   body: z.string().optional().default(''),
-  videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  documentUrl: z.string().optional().or(z.literal('')).nullable(),
+  estimatedDurationMinutes: z.number().int().nonnegative().optional().nullable(),
 });
 export type CreateLessonInput = z.infer<typeof CreateLessonSchema>;
 
@@ -71,6 +74,8 @@ export const UpdateLessonSchema = z.object({
   contentType: LessonContentTypeEnum.optional(),
   body: z.string().optional(),
   videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  documentUrl: z.string().optional().or(z.literal('')).nullable(),
+  estimatedDurationMinutes: z.number().int().nonnegative().optional().nullable(),
   status: LessonStatusEnum.optional(),
 });
 export type UpdateLessonInput = z.infer<typeof UpdateLessonSchema>;
@@ -87,6 +92,8 @@ export const LessonSummarySchema = z.object({
   sortOrder: z.number(),
   status: LessonStatusEnum,
   videoUrl: z.string().nullable().optional(),
+  documentUrl: z.string().nullable().optional(),
+  estimatedDurationMinutes: z.number().nullable().optional(),
   updatedAt: z.string(),
 });
 export type LessonSummary = z.infer<typeof LessonSummarySchema>;
@@ -99,8 +106,11 @@ export const LessonDetailResponseSchema = z.object({
   contentType: LessonContentTypeEnum,
   body: z.string(),
   videoUrl: z.string().nullable().optional(),
+  documentUrl: z.string().nullable().optional(),
+  estimatedDurationMinutes: z.number().nullable().optional(),
   sortOrder: z.number(),
   status: LessonStatusEnum,
+  resources: z.array(ResourceResponseSchema).optional().default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

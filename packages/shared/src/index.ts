@@ -15,6 +15,7 @@ export type TenantStatus = z.infer<typeof TenantStatusEnum>;
 export * from './tenancy';
 export * from './catalog';
 export * from './curriculum';
+export * from './resources';
 
 /**
  * Standard System Health Check Contract

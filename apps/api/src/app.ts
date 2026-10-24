@@ -1,6 +1,7 @@
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -13,6 +14,7 @@ import {
 import { authenticateSession } from './hooks/auth-context';
 import { courseRoutes } from './modules/catalog/routes/courses';
 import { curriculumRoutes } from './modules/catalog/routes/curriculum';
+import { resourceRoutes } from './modules/catalog/routes/resources';
 import { tenancyRoutes } from './modules/tenancy/routes/tenants';
 import { auth } from './plugins/auth';
 
@@ -45,6 +47,11 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   await app.register(cookie, {
     secret:
       process.env.BETTER_AUTH_SECRET || 'development_secret_key_at_least_32_characters_long_123456',
+  });
+  await app.register(multipart, {
+    limits: {
+      fileSize: 25 * 1024 * 1024, // 25 MB max
+    },
   });
 
   // Global Session Authentication Hook
@@ -144,6 +151,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Course Curriculum Builder Module
   await app.register(curriculumRoutes, { prefix: '/api/v1' });
+
+  // Mount Course Resources & Local Media Module
+  await app.register(resourceRoutes, { prefix: '/api/v1' });
 
   return app;
 }

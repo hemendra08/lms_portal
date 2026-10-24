@@ -30,7 +30,7 @@
 | **I03** | Identity | Tenant Admin adds/invites instructors and students | M1 | `DONE` |
 | **C01** | Catalog | Course lifecycle (Draft, edit, publish, archive) with tenant ownership | M2 | `DONE` |
 | **C02** | Catalog | Course hierarchy (Course → Course Modules → Lessons) with composite FKs | M2 | `DONE` |
-| **C03** | Catalog | Lesson content (Structured text/markdown and external link embeds) | M2 | `DONE` |
+| **C03** | Catalog | Lesson content (Structured Markdown, video embeds, PDF documents, local file attachments) | M2 | `DONE` |
 | **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment) | M3 | `PLANNED` |
 | **E02** | Enrollment | Lesson progress tracking & deterministic course completion % calculation | M3 | `PLANNED` |
 | **Q01** | Assessment | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key protection | M4 | `PLANNED` |
@@ -54,7 +54,7 @@
 | **N01** | Comms | In-app notification feeds (Enrollment alerts, deadline reminders) | M5 | `PLANNED` |
 | **F01** | Community | Course discussion forums, announcements, and instructor moderation | M5 | `PLANNED` |
 | **M01** | Governance | Cohort/Team manager role for scoped corporate team reporting | M5 | `PLANNED` |
-| **V02** | Media | Local filesystem storage adapter for course assets and assignment submissions | M5 | `PLANNED` |
+| **V02** | Media | Local filesystem storage adapter for course assets and downloadable lesson resources | M2 | `DONE` |
 
 ---
 

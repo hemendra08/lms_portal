@@ -22,6 +22,7 @@ import {
   Edit,
   Layers,
   Loader2,
+  PlayCircle,
   Send,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -105,64 +106,75 @@ export default function CourseDetailsPage() {
           </Link>
         </Button>
 
-        {canEdit && (
-          <div className="flex items-center gap-2">
-            {course.status === 'DRAFT' && (
-              <Button
-                size="sm"
-                variant="default"
-                onClick={() => handleStatusChange('PUBLISHED')}
-                disabled={updateCourseMutation.isPending}
-                className="gap-1.5"
-              >
-                {updateCourseMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                <span>Publish Course</span>
-              </Button>
-            )}
-
-            {course.status === 'PUBLISHED' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleStatusChange('DRAFT')}
-                disabled={updateCourseMutation.isPending}
-              >
-                Revert to Draft
-              </Button>
-            )}
-
-            {course.status !== 'ARCHIVED' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => handleStatusChange('ARCHIVED')}
-                disabled={updateCourseMutation.isPending}
-                className="gap-1.5 text-muted-foreground hover:text-destructive"
-              >
-                <Archive className="h-3.5 w-3.5" />
-                <span>Archive</span>
-              </Button>
-            )}
-
-            <Button asChild size="sm" variant="default" className="gap-1.5">
-              <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
-                <Layers className="h-3.5 w-3.5" />
-                <span>Course Builder</span>
+        <div className="flex items-center gap-2">
+          {curriculum?.modules && curriculum.modules.some((m) => m.lessons.length > 0) && (
+            <Button asChild size="sm" variant="default" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+              <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
+                <PlayCircle className="h-4 w-4" />
+                <span>Start Learning</span>
               </Link>
             </Button>
+          )}
 
-            <Button asChild size="sm" variant="secondary" className="gap-1.5">
-              <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>
-                <Edit className="h-3.5 w-3.5" />
-                <span>Edit</span>
-              </Link>
-            </Button>
-          </div>
-        )}
+          {canEdit && (
+            <>
+              {course.status === 'DRAFT' && (
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={() => handleStatusChange('PUBLISHED')}
+                  disabled={updateCourseMutation.isPending}
+                  className="gap-1.5"
+                >
+                  {updateCourseMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span>Publish Course</span>
+                </Button>
+              )}
+
+              {course.status === 'PUBLISHED' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleStatusChange('DRAFT')}
+                  disabled={updateCourseMutation.isPending}
+                >
+                  Revert to Draft
+                </Button>
+              )}
+
+              {course.status !== 'ARCHIVED' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleStatusChange('ARCHIVED')}
+                  disabled={updateCourseMutation.isPending}
+                  className="gap-1.5 text-muted-foreground hover:text-destructive"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  <span>Archive</span>
+                </Button>
+              )}
+
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <span>Course Builder</span>
+                </Link>
+              </Button>
+
+              <Button asChild size="sm" variant="secondary" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>
+                  <Edit className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </Link>
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Course Overview Card */}
@@ -290,18 +302,19 @@ export default function CourseDetailsPage() {
                   {mod.lessons.length > 0 ? (
                     <div className="space-y-1.5 pl-3 border-l-2 border-primary/30">
                       {mod.lessons.map((lesson) => (
-                        <div
+                        <Link
                           key={lesson.id}
-                          className="flex items-center justify-between py-1 text-xs text-muted-foreground"
+                          href={`/t/${tenantSlug}/courses/${course.id}/learn?lesson=${lesson.id}`}
+                          className="flex items-center justify-between py-1 text-xs text-muted-foreground hover:text-foreground transition-colors group"
                         >
-                          <span className="text-foreground">{lesson.title}</span>
+                          <span className="group-hover:underline text-foreground">{lesson.title}</span>
                           <Badge
                             variant={lesson.status === 'PUBLISHED' ? 'success' : 'secondary'}
                             className="text-[10px] h-4 px-1"
                           >
                             {lesson.status}
                           </Badge>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   ) : (

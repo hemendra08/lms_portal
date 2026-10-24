@@ -26,9 +26,11 @@ export const lessons = pgTable(
     courseId: text('course_id').notNull(),
     moduleId: text('module_id').notNull(),
     title: varchar('title', { length: 255 }).notNull(),
-    contentType: varchar('content_type', { length: 32 }).default('MARKDOWN').notNull(), // 'MARKDOWN', 'VIDEO_EMBED'
+    contentType: varchar('content_type', { length: 32 }).default('MARKDOWN').notNull(), // 'MARKDOWN', 'VIDEO_EMBED', 'PDF_DOCUMENT'
     body: text('body').default('').notNull(),
     videoUrl: text('video_url'),
+    documentUrl: text('document_url'),
+    estimatedDurationMinutes: integer('estimated_duration_minutes'),
     sortOrder: integer('sort_order').default(0).notNull(),
     status: varchar('status', { length: 32 }).default('DRAFT').notNull(), // 'DRAFT', 'PUBLISHED'
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -102,13 +102,16 @@
 - [x] Execute 4-point cross-tenant isolation and role permission integration tests for course catalog
 
 #### [x] Milestone 09: Lessons, Learning Content & Curriculum Editor (`M09-LESSONS-CONTENT`)
-- [x] Define `lessons` schema with composite foreign keys to `course_modules` and `courses`
+- [x] Define `lessons` schema with composite foreign keys to `course_modules` and `courses` (`document_url`, `estimated_duration_minutes`)
+- [x] Define `content_resources` schema with composite foreign keys `(tenant_id, course_id)` and `(tenant_id, lesson_id)`
 - [x] Implement Fastify lesson routes (Create Lesson, Get Lesson Detail, Update Lesson, Delete Lesson, Reorder Lessons)
-- [x] Implement lesson content types: formatted Markdown and external Video Embeds (YouTube, Vimeo, MP4)
+- [x] Implement Fastify content resource routes (List, Create Link, Upload File, Stream Download, Delete) with local storage isolation
+- [x] Implement lesson content types: formatted Markdown, external Video Embeds (YouTube, Vimeo, MP4), and PDF documents
 - [x] Build Course Builder view (`/t/[tenantSlug]/courses/[courseId]/builder`) with dnd-kit drag-and-drop reordering
-- [x] Build Lesson Workspace with tabbed Live Markdown Preview and Video Player Embed
+- [x] Build Lesson Workspace with tabbed Live Markdown Preview, Video Player Embed, PDF Viewer, and Resource Manager
+- [x] Build Student Learning Player (`/t/[tenantSlug]/courses/[courseId]/learn`) with syllabus sidebar, document reader, and resource download
 - [x] Implement Publish Readiness Gate validation (title, description, >=1 section, >=1 published lesson)
-- [x] Execute automated tests for curriculum authoring, atomic reordering, unassigned instructor denial (403), and cross-tenant IDOR attack denial (404)
+- [x] Execute automated tests for curriculum authoring, atomic reordering, local file upload/download, unassigned instructor denial (403), and cross-tenant IDOR attack denial (404)
 
 #### [ ] Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
 - [ ] Define `course_enrollments` table with composite unique `(tenant_id, course_id, learner_membership_id)`
