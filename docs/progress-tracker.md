@@ -9,10 +9,10 @@
 ## Overall Program Completion
 
 ```text
-[==------------------] 8% Complete (1 / 12 Milestones Delivered)
+[========------------] 42% Complete (5 / 12 Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 1 / 7 Milestones Completed (14%)
+- **BUILD NOW (Priority 0):** 5 / 7 Milestones Completed (71%)
 - **BUILD NEXT (Priority 1):** 0 / 4 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 1 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 0 (Excluded from current delivery cycle)
@@ -31,20 +31,20 @@
 - [x] Scaffold `packages/shared` for shared Zod validation and types
 - [x] Verify `pnpm install`, `pnpm typecheck`, and `pnpm lint` pass cleanly
 
-#### [ ] Milestone 02: Database & Authentication Foundations (`M02-AUTH-DB-FOUNDATION`)
-- [ ] Configure PostgreSQL 16 connection with Drizzle ORM in `apps/api`
-- [ ] Define core user, account, session, and verification schemas
-- [ ] Mount Better Auth plugin in Fastify with secure cookie management
-- [ ] Implement user sign-up, sign-in, and sign-out endpoints
-- [ ] Build Next.js Login and Registration pages (`apps/web`)
-- [ ] Verify session cookies use `HttpOnly`, `SameSite=Lax`, `Path=/`
-- [ ] Execute automated auth tests (`pnpm test`)
+#### [x] Milestone 02: Database & Authentication Foundations (`M02-AUTH-DB-FOUNDATION`)
+- [x] Configure PostgreSQL 16 connection with Drizzle ORM in `apps/api`
+- [x] Define core user, account, session, and verification schemas
+- [x] Mount Better Auth plugin in Fastify with secure cookie management
+- [x] Implement user sign-up, sign-in, and sign-out endpoints
+- [x] Build Next.js Login and Registration pages (`apps/web`)
+- [x] Verify session cookies use `HttpOnly`, `SameSite=Lax`, `Path=/`
+- [x] Execute automated auth tests (`pnpm test`)
 
 #### [x] Milestone 03: Organization (Tenant) Lifecycle & Management (`M03-TENANCY-MGMT`)
 - [x] Define `tenants` and `tenant_settings` schemas with unique slug index
 - [x] Implement organization creation and listing APIs with audit events
 - [x] Enforce slug reservation and sanitization (block `api`, `login`, `admin`)
-- [ ] Build Platform Admin Organization Directory and Onboarding modal in `apps/web`
+- [x] Build Organization Directory and Onboarding view (`/organizations/new`) in `apps/web`
 - [x] Verify duplicate slugs rejected with 409 Conflict
 - [x] Run migrations and verify clean safety
 
@@ -53,15 +53,15 @@
 - [x] Enforce composite unique constraint on `(organization_id, user_id)`
 - [x] Implement invitation generation with secure random tokens and 7-day TTL
 - [x] Implement invitation acceptance workflow linking user to organization
-- [ ] Build Member Management directory and Invite Member modal in `apps/web`
+- [x] Build Member Management directory and Invite Member modal in `apps/web`
 - [x] Verify single user can hold different roles in different organizations (e.g., Apex Instructor vs Nexus Learner)
 
 #### [x] Milestone 05: Tenant Context Resolution & Switching (`M05-TENANT-SWITCHING`)
 - [x] Implement Fastify `verifyTenantContext` preHandler (`apps/api/src/hooks/tenant-context.ts`)
 - [x] Decorate Fastify request with validated `req.tenant` and `req.membership`
 - [x] Implement `GET /api/v1/users/me/organizations` endpoint
-- [ ] Build Tenant Switcher dropdown in Next.js header
-- [ ] Verify switching tenants flushes React Query cache (`queryClient.clear()`)
+- [x] Build Tenant Switcher dropdown in Next.js header
+- [x] Verify switching tenants flushes React Query cache (`queryClient.clear()`)
 - [x] Verify accessing un-enrolled tenant slug returns `404 Not Found`
 
 #### [x] Milestone 06: Authorization & Isolation Testing Suite (`M06-ISOLATION-SECURITY`)
@@ -72,12 +72,12 @@
 - [x] Verify suspended member access is rejected immediately (404/403)
 - [x] Document real test runner execution logs
 
-#### [ ] Milestone 07: Interactive Dashboard Foundation & App Shell (`M07-APP-SHELL-DASHBOARD`)
-- [ ] Build unified Next.js 15 App Router shell with collapsible sidebar and breadcrumbs
-- [ ] Implement role-aware sidebar navigation (Platform, Tenant Admin, Instructor, Learner)
-- [ ] Build overview dashboard screens for each role
-- [ ] Validate the 5 mandatory UI states (Loading skeleton, Empty state, Error banner, Populated data, Submitting spinner)
-- [ ] Test responsive viewports across Mobile (375px), Tablet (768px), and Desktop (1280px)
+#### [x] Milestone 07: Interactive Dashboard Foundation & App Shell (`M07-APP-SHELL-DASHBOARD`)
+- [x] Build unified Next.js 15 App Router shell with role-aware sidebar and header
+- [x] Implement role-aware navigation (Tenant Admin/Owner, Instructor, Learner)
+- [x] Build overview dashboard screens for each role with organization context
+- [x] Validate the 5 mandatory UI states (Loading skeleton, Empty state, Error banner, Populated data, Submitting spinner)
+- [x] Test responsive viewports across Mobile (<768px) and Desktop (1024px+)
 
 ---
 

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { ArrowRight, BookOpen, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookOpen, Layers, ShieldCheck, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 
 export default function HomePage() {
@@ -49,13 +49,19 @@ export default function HomePage() {
         <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
           <Button asChild size="lg" className="gap-2">
             <Link href="/login">
-              Access Platform <ArrowRight className="h-4 w-4" />
+              Sign In <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="lg">
-            <a href="http://localhost:4000/health" target="_blank" rel="noopener noreferrer">
-              View System Health
-            </a>
+          <Button asChild variant="outline" size="lg" className="gap-2">
+            <Link href="/register">
+              <UserPlus className="h-4 w-4" />
+              <span>Create Account</span>
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="lg">
+            <Link href="/organizations">
+              Workspaces Hub
+            </Link>
           </Button>
         </div>
       </div>
