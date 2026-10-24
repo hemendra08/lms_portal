@@ -21,23 +21,23 @@
 
 | ID | Area | Capability Description | Milestone | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **T01** | Tenancy | Platform Admin creates, lists, updates, and suspends tenants | M1 | `PLANNED` |
-| **T02** | Tenancy | Server-side tenant context resolution (`/t/:tenantSlug`); cross-tenant 404 denial | M1 | `PLANNED` |
-| **T03** | Tenancy | Tenant slug, name, status, and default branding records | M1 | `PLANNED` |
-| **T04** | Identity | Multi-tenant memberships (one global user, independent roles per tenant) | M1 | `PLANNED` |
-| **I01** | Identity | Local authentication via Better Auth (sign-in, sessions, secure cookie management) | M1 | `PLANNED` |
-| **I02** | Identity | Tenant-scoped RBAC (Platform Admin, Tenant Admin, Instructor, Learner) | M1 | `PLANNED` |
-| **I03** | Identity | Tenant Admin adds/invites instructors and students | M1 | `PLANNED` |
+| **T01** | Tenancy | Platform Admin creates, lists, updates, and suspends tenants | M1 | `DONE` |
+| **T02** | Tenancy | Server-side tenant context resolution (`/t/:tenantSlug`); cross-tenant 404 denial | M1 | `DONE` |
+| **T03** | Tenancy | Tenant slug, name, status, and default branding records | M1 | `DONE` |
+| **T04** | Identity | Multi-tenant memberships (one global user, independent roles per tenant) | M1 | `DONE` |
+| **I01** | Identity | Local authentication via Better Auth (sign-in, sessions, secure cookie management) | M1 | `DONE` |
+| **I02** | Identity | Tenant-scoped RBAC (Platform Admin, Tenant Admin, Instructor, Learner) | M1 | `DONE` |
+| **I03** | Identity | Tenant Admin adds/invites instructors and students | M1 | `DONE` |
 | **C01** | Catalog | Course lifecycle (Draft, edit, publish, archive) with tenant ownership | M2 | `PLANNED` |
 | **C02** | Catalog | Course hierarchy (Course → Course Modules → Lessons) with composite FKs | M2 | `PLANNED` |
 | **C03** | Catalog | Lesson content (Structured text/markdown and external link embeds) | M2 | `PLANNED` |
 | **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment) | M3 | `PLANNED` |
 | **E02** | Enrollment | Lesson progress tracking & deterministic course completion % calculation | M3 | `PLANNED` |
 | **Q01** | Assessment | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key protection | M4 | `PLANNED` |
-| **D01** | UX/Dashboard| Role-specific dashboards (Platform, Tenant Admin, Instructor, Learner) | M1–M4 | `PLANNED` |
-| **U01** | UX/Shell | Interactive responsive shell with tenant switcher, loading/empty/error states | M1 | `PLANNED` |
-| **A01** | Audit | Baseline immutable audit event logging for sensitive tenant mutations | M1–M4 | `PLANNED` |
-| **X01** | Testing | Automated cross-tenant isolation and security test suite | M0–M4 | `PLANNED` |
+| **D01** | UX/Dashboard| Role-specific dashboards (Platform, Tenant Admin, Instructor, Learner) | M1–M4 | `DONE` |
+| **U01** | UX/Shell | Interactive responsive shell with tenant switcher, loading/empty/error states | M1 | `DONE` |
+| **A01** | Audit | Baseline immutable audit event logging for sensitive tenant mutations | M1–M4 | `DONE` |
+| **X01** | Testing | Automated cross-tenant isolation and security test suite | M0–M4 | `DONE` |
 
 ---
 
