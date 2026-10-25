@@ -5,6 +5,7 @@ import type {
   CreateOrganizationInput,
   InviteMemberInput,
   MemberResponse,
+  OrganizationDashboardResponse,
   OrganizationResponse,
   UserOrganizationResponse,
 } from '@learnsphere/shared';
@@ -14,6 +15,7 @@ export const TENANCY_QUERY_KEYS = {
   userOrganizations: ['user-organizations'] as const,
   tenant: (slug: string) => ['tenant', slug] as const,
   members: (slug: string) => ['tenant', slug, 'members'] as const,
+  dashboard: (slug: string) => ['tenant', slug, 'organization-dashboard'] as const,
 };
 
 /**
@@ -112,3 +114,16 @@ export function useAcceptInvitation() {
     },
   });
 }
+
+/**
+ * Fetch organization aggregate analytics and roster metrics
+ */
+export function useOrganizationDashboard(slug: string, enabled = true) {
+  return useQuery({
+    queryKey: TENANCY_QUERY_KEYS.dashboard(slug),
+    queryFn: () => apiFetch<OrganizationDashboardResponse>(`/api/v1/t/${slug}/organization/dashboard`),
+    enabled: Boolean(slug) && enabled,
+    staleTime: 30 * 1000,
+  });
+}
+

@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { InstructorDashboardView } from '@/components/dashboard/instructor-dashboard-view';
+import { OrganizationDashboardView } from '@/components/dashboard/organization-dashboard-view';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,16 +61,19 @@ export default function TenantDashboardPage() {
 
   const currentOrg = userOrgs?.find((org) => org.organizationSlug === tenantSlug);
   const userRole = currentOrg?.role || 'STUDENT';
+  const isOrgAdmin = ['OWNER', 'ADMIN'].includes(userRole);
   const isInstructorOrHigher = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(userRole);
 
-  // Role toggle for instructor/admin users (defaults to instructor view if instructor/admin/owner)
-  const [viewMode, setViewMode] = React.useState<'STUDENT' | 'INSTRUCTOR'>('STUDENT');
+  // Role toggle: Admins/Owners see Organization Overview, Instructors see Instructor Hub, Students see Student View
+  const [viewMode, setViewMode] = React.useState<'ORGANIZATION' | 'INSTRUCTOR' | 'STUDENT'>('STUDENT');
 
   React.useEffect(() => {
-    if (isInstructorOrHigher) {
+    if (isOrgAdmin) {
+      setViewMode('ORGANIZATION');
+    } else if (isInstructorOrHigher) {
       setViewMode('INSTRUCTOR');
     }
-  }, [isInstructorOrHigher]);
+  }, [isOrgAdmin, isInstructorOrHigher]);
 
   // Search & filter state for enrolled courses
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -140,7 +144,43 @@ export default function TenantDashboardPage() {
 
         {/* Action Controls & Role Switcher */}
         <div className="flex items-center gap-2">
-          {isInstructorOrHigher && (
+          {isOrgAdmin ? (
+            <div className="flex items-center bg-muted/70 p-1 rounded-lg border text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode('ORGANIZATION')}
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'ORGANIZATION'
+                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Organization Overview
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('INSTRUCTOR')}
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'INSTRUCTOR'
+                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Instructor Hub
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('STUDENT')}
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'STUDENT'
+                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Student View
+              </button>
+            </div>
+          ) : isInstructorOrHigher ? (
             <div className="flex items-center bg-muted/70 p-1 rounded-lg border text-xs">
               <button
                 type="button"
@@ -165,7 +205,7 @@ export default function TenantDashboardPage() {
                 Student View
               </button>
             </div>
-          )}
+          ) : null}
 
           <Button asChild variant="outline" size="sm" className="gap-1.5">
             <Link href={`/t/${tenantSlug}/courses`}>
@@ -177,7 +217,9 @@ export default function TenantDashboardPage() {
       </div>
 
       {/* Main Dashboard Views */}
-      {isInstructorOrHigher && viewMode === 'INSTRUCTOR' ? (
+      {isOrgAdmin && viewMode === 'ORGANIZATION' ? (
+        <OrganizationDashboardView tenantSlug={tenantSlug} />
+      ) : isInstructorOrHigher && viewMode === 'INSTRUCTOR' ? (
         <InstructorDashboardView tenantSlug={tenantSlug} userRole={userRole} />
       ) : (
         <>

@@ -149,7 +149,7 @@
 #### [ ] Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
 - [x] Populate Instructor Dashboard with courses authored, active students, and quiz metrics
 - [x] Populate Learner Dashboard with active enrollments, progress bars, search & filters, and resume learning hero button
-- [x] Populate Tenant Admin Dashboard with aggregate tenant metrics
+- [x] Populate Tenant Admin / Organization Dashboard with real PostgreSQL aggregate metrics (members breakdown, courses by status, enrollments, quiz pass rates, overall completion rates, course-by-course breakdown table with search/filtering, and recent learning activity log)
 - [ ] Implement mobile navigation drawer/sheet for `<768px` viewports (`M-03`)
 - [ ] Resolve sidebar placeholder links to upcoming routes (`M-04`)
 
