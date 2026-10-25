@@ -7,6 +7,7 @@ import {
   InviteMemberSchema,
   MemberResponseSchema,
   OrganizationResponseSchema,
+  UpdateOrganizationSchema,
   UserOrganizationResponseSchema,
 } from '@learnsphere/shared';
 import { and, eq, gt } from 'drizzle-orm';
@@ -15,7 +16,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../../../hooks/auth-context';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { canInviteMembers, canViewMembers } from '../policies/tenancy';
+import { canInviteMembers, canManageOrganization, canViewMembers } from '../policies/tenancy';
 import { logAuditEvent } from '../services/audit';
 
 export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
@@ -203,6 +204,87 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         logo: tenant.logo,
         status: tenant.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
         createdAt: tenant.createdAt.toISOString(),
+      });
+    },
+  );
+
+  /**
+   * Update Tenant Settings & Branding (Owner only)
+   */
+  app.patch(
+    '/t/:tenantSlug/settings',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Update organization settings and branding',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+        body: UpdateOrganizationSchema,
+        response: {
+          200: OrganizationResponseSchema,
+          400: ApiErrorResponseSchema,
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const user = request.user;
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      if (!canManageOrganization(membership)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'Only the organization owner can update organization settings.',
+        });
+      }
+
+      const { name, logo } = request.body;
+      const updateData: Partial<typeof organizations.$inferInsert> = {
+        updatedAt: new Date(),
+      };
+
+      if (name !== undefined) updateData.name = name;
+      if (logo !== undefined) updateData.logo = logo || null;
+
+      const [updated] = await db
+        .update(organizations)
+        .set(updateData)
+        .where(eq(organizations.id, tenant.id))
+        .returning();
+
+      if (!updated) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      await logAuditEvent({
+        tenantId: tenant.id,
+        actorUserId: user?.id || membership.userId,
+        action: 'ORGANIZATION_UPDATED',
+        entityType: 'ORGANIZATION',
+        entityId: tenant.id,
+        metadata: { changed: Object.keys(updateData) },
+      });
+
+      return reply.status(200).send({
+        id: updated.id,
+        name: updated.name,
+        slug: updated.slug,
+        logo: updated.logo,
+        status: updated.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        createdAt: updated.createdAt.toISOString(),
       });
     },
   );

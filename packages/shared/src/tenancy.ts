@@ -31,6 +31,15 @@ export const CreateOrganizationSchema = z.object({
 export type CreateOrganizationInput = z.infer<typeof CreateOrganizationSchema>;
 
 /**
+ * Organization Update Contract
+ */
+export const UpdateOrganizationSchema = z.object({
+  name: z.string().min(3, 'Name must be at least 3 characters').max(100).optional(),
+  logo: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+});
+export type UpdateOrganizationInput = z.infer<typeof UpdateOrganizationSchema>;
+
+/**
  * Organization Response DTO
  */
 export const OrganizationResponseSchema = z.object({

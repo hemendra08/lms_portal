@@ -1,5 +1,6 @@
 'use client';
 
+import { MobileNav } from '@/components/navigation/mobile-nav';
 import { TenantSwitcher } from '@/components/navigation/tenant-switcher';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,14 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
 
   return (
     <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-4 md:px-6 backdrop-blur">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
+        {currentTenantSlug && (
+          <MobileNav
+            tenantSlug={currentTenantSlug}
+            userRole={userRole}
+            tenantName={currentTenantName}
+          />
+        )}
         {currentTenantSlug && (
           <TenantSwitcher
             currentTenantSlug={currentTenantSlug}

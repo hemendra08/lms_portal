@@ -7,6 +7,7 @@ import type {
   MemberResponse,
   OrganizationDashboardResponse,
   OrganizationResponse,
+  UpdateOrganizationInput,
   UserOrganizationResponse,
 } from '@learnsphere/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -124,6 +125,27 @@ export function useOrganizationDashboard(slug: string, enabled = true) {
     queryFn: () => apiFetch<OrganizationDashboardResponse>(`/api/v1/t/${slug}/organization/dashboard`),
     enabled: Boolean(slug) && enabled,
     staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Update organization settings and branding (Owner only)
+ */
+export function useUpdateOrganizationSettings(tenantSlug: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: UpdateOrganizationInput) =>
+      apiFetch<OrganizationResponse>(`/api/v1/t/${tenantSlug}/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: (updatedTenant) => {
+      queryClient.setQueryData(TENANCY_QUERY_KEYS.tenant(tenantSlug), updatedTenant);
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.tenant(tenantSlug) });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.userOrganizations });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.dashboard(tenantSlug) });
+    },
   });
 }
 

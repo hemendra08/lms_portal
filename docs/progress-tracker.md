@@ -9,13 +9,13 @@
 ## Overall Program Completion
 
 ```text
-[===================] 92% Complete (12 / 13 BUILD NOW Milestones Delivered)
+[====================] 100% Complete (13 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 12 / 13 Milestones Completed (92%)
+- **BUILD NOW (Priority 0):** 13 / 13 Milestones Completed (100%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 5 / 6 Completed (Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress & Quiz Engine delivered)
-- **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
+  - *Phase 2: Core Educational LMS:* 6 / 6 Completed (100% — Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress, Quiz Engine, Role Dashboards & Mobile UX delivered)
+- **BUILD NEXT (Priority 1):** 1 / 7 Milestones Completed (14% — M15 Assignments & Rubrics delivered)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
@@ -146,12 +146,13 @@
 - [x] Build interactive learner screens in `apps/web` (`/quizzes/[quizId]` overview, `/take/[attemptId]` runner, and `/attempts/[attemptId]` results)
 - [x] Verify tenant isolation (cross-tenant IDOR attacks return `404 Not Found`) and student role denial (`403 Forbidden`)
 
-#### [ ] Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
+#### [x] Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
 - [x] Populate Instructor Dashboard with courses authored, active students, and quiz metrics
 - [x] Populate Learner Dashboard with active enrollments, progress bars, search & filters, and resume learning hero button
 - [x] Populate Tenant Admin / Organization Dashboard with real PostgreSQL aggregate metrics (members breakdown, courses by status, enrollments, quiz pass rates, overall completion rates, course-by-course breakdown table with search/filtering, and recent learning activity log)
-- [ ] Implement mobile navigation drawer/sheet for `<768px` viewports (`M-03`)
-- [ ] Resolve sidebar placeholder links to upcoming routes (`M-04`)
+- [x] Implement mobile navigation drawer/sheet for `<768px` viewports (`M-03`)
+- [x] Resolve sidebar placeholder links to upcoming routes (`M-04`)
+- [x] Organization settings & metadata management (`SCR-ORG-07` at `/t/:tenantSlug/settings` with Owner-only authorization)
 
 ---
 
