@@ -12,6 +12,7 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { authenticateSession } from './hooks/auth-context';
+import { quizRoutes } from './modules/assessment/routes/quizzes';
 import { courseRoutes } from './modules/catalog/routes/courses';
 import { curriculumRoutes } from './modules/catalog/routes/curriculum';
 import { resourceRoutes } from './modules/catalog/routes/resources';
@@ -162,6 +163,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Student Learning & Progress Module
   await app.register(progressRoutes, { prefix: '/api/v1' });
+
+  // Mount Assessment & Quiz Builder Module
+  await app.register(quizRoutes, { prefix: '/api/v1' });
 
   return app;
 }

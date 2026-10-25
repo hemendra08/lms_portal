@@ -57,6 +57,13 @@
       "when": 1792930435700,
       "tag": "0007_puzzling_puma",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792939624419,
+      "tag": "0008_wonderful_rockslide",
+      "breakpoints": true
     }
   ]
 }

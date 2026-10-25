@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { BookOpen, BookmarkCheck, GraduationCap, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { BookOpen, BookmarkCheck, FileQuestion, GraduationCap, LayoutDashboard, Settings, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -34,6 +34,12 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
       href: `/t/${tenantSlug}/courses`,
       icon: BookOpen,
       show: true,
+    },
+    {
+      title: 'Quizzes & Tests',
+      href: `/t/${tenantSlug}/quizzes`,
+      icon: FileQuestion,
+      show: isInstructorOrHigher,
     },
     {
       title: 'Members Roster',

@@ -33,7 +33,8 @@
 | **C03** | Catalog | Lesson content (Structured Markdown, video embeds, PDF documents, local file attachments) | M2 | `DONE` |
 | **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment, capacity & prerequisites) | M3 | `DONE` |
 | **E02** | Enrollment | Lesson progress tracking & deterministic course completion % calculation | M3 | `DONE` |
-| **Q01** | Assessment | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key protection | M4 | `PLANNED` |
+| **Q01a** | Assessment | Quiz Builder & Question Authoring (Single/Multiple choice, points, passing criteria, publish validation) | M4 | `DONE` |
+| **Q01b** | Assessment | Quiz Runner & Evaluation Engine (Student attempts, time enforcement, server-side grading, answer security) | M4 | `PLANNED` |
 | **D01** | UX/Dashboard| Role-specific dashboards (Platform, Tenant Admin, Instructor, Learner) | M1–M4 | `DONE` |
 | **U01** | UX/Shell | Interactive responsive shell with tenant switcher, loading/empty/error states | M1 | `DONE` |
 | **A01** | Audit | Baseline immutable audit event logging for sensitive tenant mutations | M1–M4 | `DONE` |

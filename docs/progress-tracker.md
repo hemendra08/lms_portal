@@ -9,12 +9,12 @@
 ## Overall Program Completion
 
 ```text
-[=================---] 85% Complete (11 / 13 BUILD NOW Milestones Delivered)
+[==================--] 90% Complete (11.5 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 11 / 13 Milestones Completed (85%)
+- **BUILD NOW (Priority 0):** 11.5 / 13 Milestones Completed (90%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 4 / 6 Completed (Courses, Curriculum, Content Resources, Course Enrollment & Student Learning Progress delivered)
+  - *Phase 2: Core Educational LMS:* 4.5 / 6 Completed (Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress & Quiz Builder delivered)
 - **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
@@ -136,11 +136,13 @@
 - [x] Verify role authorization (403 for non-instructors) and cross-tenant IDOR attack protection (404)
 
 #### [ ] Milestone 12: Assessments, Quiz Engine & Server-Side Grading (`M12-ASSESSMENTS-GRADING`)
-- [ ] Define `quizzes`, `quiz_questions`, `question_options`, `quiz_attempts`, `attempt_answers`
-- [ ] Implement instructor Quiz Authoring endpoints
+- [x] Define `quizzes`, `quiz_questions`, and `quiz_question_options` schemas with composite primary keys `(tenant_id, id)` and composite engine-level foreign keys
+- [x] Implement instructor Quiz Authoring endpoints (Create, List, Detail, Update, Publish, Archive, Delete, Questions CRUD, and Questions Reorder)
+- [x] Protect answer key security (`is_correct` omitted from student payloads before permitted review)
+- [x] Implement publish readiness gate validation (at least 1 question, minimum 2 options per question, at least 1 correct option, single-choice invariant)
+- [x] Build interactive Quiz Builder and Question Authoring UI in `apps/web` (`/quizzes`, `/new`, `/[quizId]/edit`) with settings modal and full question editor
+- [x] Verify tenant isolation (cross-tenant IDOR attacks return `404 Not Found`) and student role denial (`403 Forbidden`)
 - [ ] Implement Quiz Runner attempt lifecycle (Start attempt $\rightarrow$ Submit answers $\rightarrow$ Instant server evaluation)
-- [ ] Ensure learner payloads **never** expose `is_correct` answer keys
-- [ ] Build interactive Quiz Builder and Quiz Runner UI with instant score summary in `apps/web`
 - [ ] Verify tamper-proof grading and attempt limit enforcement
 
 #### [ ] Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)

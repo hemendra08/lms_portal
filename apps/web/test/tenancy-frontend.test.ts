@@ -2,6 +2,7 @@ import { ApiError } from '../src/lib/api-client';
 import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
 import { ENROLLMENT_QUERY_KEYS } from '../src/lib/enrollment-query';
 import { PROGRESS_QUERY_KEYS } from '../src/lib/progress-query';
+import { QUIZ_QUERY_KEYS } from '../src/lib/quiz-query';
 import { RESOURCE_QUERY_KEYS } from '../src/lib/resources-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
 import { RESERVED_SLUGS } from '@learnsphere/shared';
@@ -59,6 +60,7 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
         { title: 'Dashboard', show: true },
         { title: 'My Learning', show: true },
         { title: 'Course Catalog', show: true },
+        { title: 'Quizzes & Tests', show: isInstructorOrHigher },
         { title: 'Members Roster', show: isInstructorOrHigher },
         { title: 'Organization Settings', show: isOwner },
       ]
@@ -69,19 +71,21 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     // Student should only see Dashboard, My Learning, and Courses
     expect(getVisibleNav('STUDENT')).toEqual(['Dashboard', 'My Learning', 'Course Catalog']);
 
-    // Instructor can see Members Roster
+    // Instructor can see Quizzes and Members Roster
     expect(getVisibleNav('INSTRUCTOR')).toEqual([
       'Dashboard',
       'My Learning',
       'Course Catalog',
+      'Quizzes & Tests',
       'Members Roster',
     ]);
 
-    // Admin can see Members Roster
+    // Admin can see Quizzes and Members Roster
     expect(getVisibleNav('ADMIN')).toEqual([
       'Dashboard',
       'My Learning',
       'Course Catalog',
+      'Quizzes & Tests',
       'Members Roster',
     ]);
 
@@ -90,6 +94,7 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
       'Dashboard',
       'My Learning',
       'Course Catalog',
+      'Quizzes & Tests',
       'Members Roster',
       'Organization Settings',
     ]);
@@ -160,5 +165,17 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
       'progress',
     ]);
     expect(spA).not.toEqual(spB);
+  });
+
+  it('correctly constructs tenant-isolated quiz query keys', () => {
+    const listA = QUIZ_QUERY_KEYS.list('tenant-a', { status: 'PUBLISHED' });
+    const listB = QUIZ_QUERY_KEYS.list('tenant-b', { status: 'PUBLISHED' });
+    expect(listA).toEqual(['quizzes', 'tenant-a', { status: 'PUBLISHED' }]);
+    expect(listA).not.toEqual(listB);
+
+    const detailA = QUIZ_QUERY_KEYS.detail('tenant-a', 'quiz-1');
+    const detailB = QUIZ_QUERY_KEYS.detail('tenant-b', 'quiz-1');
+    expect(detailA).toEqual(['quiz', 'tenant-a', 'quiz-1']);
+    expect(detailA).not.toEqual(detailB);
   });
 });
