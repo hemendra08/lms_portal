@@ -2,12 +2,15 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
+import fastifySwagger from '@fastify/swagger';
+import scalarFastifyApiReference from '@scalar/fastify-api-reference';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
 import { fromNodeHeaders } from 'better-auth/node';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import {
   type ZodTypeProvider,
+  jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
@@ -58,6 +61,41 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   await app.register(multipart, {
     limits: {
       fileSize: 25 * 1024 * 1024, // 25 MB max
+    },
+  });
+
+  // OpenAPI Swagger specification generator
+  await app.register(fastifySwagger, {
+    openapi: {
+      info: {
+        title: 'LearnSphere API',
+        description: 'Advanced Multi-Tenant LMS REST API with strict tenant isolation',
+        version: '0.1.0',
+      },
+      servers: [
+        {
+          url: 'http://localhost:4000',
+          description: 'Local Development Server',
+        },
+      ],
+      tags: [
+        { name: 'System', description: 'System health and diagnostics' },
+        { name: 'Tenancy', description: 'Organizations, memberships, and invitations' },
+        { name: 'Catalog', description: 'Course and curriculum management' },
+        { name: 'Enrollment', description: 'Learner enrollment and progress tracking' },
+        { name: 'Assessment', description: 'Quizzes, assignments, and grading' },
+        { name: 'Instructor', description: 'Instructor analytics and student rosters' },
+      ],
+    },
+    transform: jsonSchemaTransform,
+  });
+
+  // Scalar interactive API reference documentation
+  await app.register(scalarFastifyApiReference, {
+    routePrefix: '/docs',
+    configuration: {
+      theme: 'purple',
+      title: 'LearnSphere API Reference',
     },
   });
 

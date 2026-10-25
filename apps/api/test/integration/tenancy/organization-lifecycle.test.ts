@@ -71,6 +71,33 @@ describe('Tenancy - Organization Lifecycle & Membership Roster', () => {
     expect(body.code).toBe('SLUG_ALREADY_EXISTS');
   });
 
+  it('handles concurrent organization creation race condition returning 409 Conflict (API-001)', async () => {
+    const raceSlug = `race-${Date.now()}`;
+    const [res1, res2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/organizations',
+        headers: { authorization: owner.authHeader },
+        payload: {
+          name: 'Race Org 1',
+          slug: raceSlug,
+        },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/organizations',
+        headers: { authorization: owner.authHeader },
+        payload: {
+          name: 'Race Org 2',
+          slug: raceSlug,
+        },
+      }),
+    ]);
+
+    const statuses = [res1.statusCode, res2.statusCode].sort();
+    expect(statuses).toEqual([201, 409]);
+  });
+
   it('rejects organization creation with reserved slug', async () => {
     const res = await app.inject({
       method: 'POST',
@@ -128,6 +155,37 @@ describe('Tenancy - Organization Lifecycle & Membership Roster', () => {
     expect(acceptRes.statusCode).toBe(200);
     const acceptBody = JSON.parse(acceptRes.payload);
     expect(acceptBody.role).toBe('INSTRUCTOR');
+  });
+
+  it('rejects duplicate pending invitation to the same email address with 409 Conflict (SEC-003)', async () => {
+    const pendingEmail = `pending-${Date.now()}@test.com`;
+
+    // First invitation succeeds
+    const res1 = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${testSlug}/members/invite`,
+      headers: { authorization: owner.authHeader },
+      payload: {
+        email: pendingEmail,
+        role: 'INSTRUCTOR',
+      },
+    });
+    expect(res1.statusCode).toBe(201);
+
+    // Second invitation to the same pending email is rejected
+    const res2 = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${testSlug}/members/invite`,
+      headers: { authorization: owner.authHeader },
+      payload: {
+        email: pendingEmail,
+        role: 'INSTRUCTOR',
+      },
+    });
+
+    expect(res2.statusCode).toBe(409);
+    const body = JSON.parse(res2.payload);
+    expect(body.code).toBe('INVITATION_ALREADY_PENDING');
   });
 
   it('rejects invitation acceptance when invited email does not match user email', async () => {

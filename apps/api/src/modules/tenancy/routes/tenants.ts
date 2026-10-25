@@ -69,28 +69,40 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
       const membershipId = randomUUID();
 
       // Transaction: create organization + assign creator as OWNER atomically
-      const newOrg = await db.transaction(async (tx) => {
-        const [org] = await tx
-          .insert(organizations)
-          .values({
-            id: orgId,
-            name,
-            slug,
-            logo: logo || null,
+      let newOrg: typeof organizations.$inferSelect;
+      try {
+        newOrg = await db.transaction(async (tx) => {
+          const [org] = await tx
+            .insert(organizations)
+            .values({
+              id: orgId,
+              name,
+              slug,
+              logo: logo || null,
+              status: 'ACTIVE',
+            })
+            .returning();
+
+          await tx.insert(tenantMemberships).values({
+            id: membershipId,
+            organizationId: orgId,
+            userId: user.id,
+            role: 'OWNER',
             status: 'ACTIVE',
-          })
-          .returning();
+          });
 
-        await tx.insert(tenantMemberships).values({
-          id: membershipId,
-          organizationId: orgId,
-          userId: user.id,
-          role: 'OWNER',
-          status: 'ACTIVE',
+          return org;
         });
-
-        return org;
-      });
+      } catch (err: unknown) {
+        const dbErr = err as { code?: string };
+        if (dbErr.code === '23505') {
+          return reply.status(409).send({
+            code: 'SLUG_ALREADY_EXISTS',
+            message: `The organization slug "${slug}" is already taken.`,
+          });
+        }
+        throw err;
+      }
 
       await logAuditEvent({
         tenantId: orgId,
@@ -425,6 +437,27 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(409).send({
           code: 'MEMBER_ALREADY_EXISTS',
           message: `User with email "${email}" is already a member of this organization.`,
+        });
+      }
+
+      // Check if there is already an active pending invitation for this email (SEC-003)
+      const [existingPending] = await db
+        .select()
+        .from(tenantInvitations)
+        .where(
+          and(
+            eq(tenantInvitations.organizationId, tenant.id),
+            eq(tenantInvitations.email, email.toLowerCase()),
+            eq(tenantInvitations.status, 'PENDING'),
+            gt(tenantInvitations.expiresAt, new Date()),
+          ),
+        )
+        .limit(1);
+
+      if (existingPending) {
+        return reply.status(409).send({
+          code: 'INVITATION_ALREADY_PENDING',
+          message: `A pending invitation has already been sent to "${email}".`,
         });
       }
 

@@ -41,4 +41,22 @@ describe('Fastify API Foundation & Health Check', () => {
     expect(['connected', 'disconnected']).toContain(body.database.status);
     expect(body.version).toBe('0.1.0');
   });
+
+  it('GET /docs serves interactive Scalar OpenAPI documentation (API-002)', async () => {
+    // Scalar redirects /docs to /docs/ with 301, and serves HTML on /docs/
+    const redirectResponse = await app.inject({
+      method: 'GET',
+      url: '/docs',
+    });
+    expect([200, 301]).toContain(redirectResponse.statusCode);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/docs/',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('text/html');
+    expect(response.payload).toContain('LearnSphere API');
+  });
 });

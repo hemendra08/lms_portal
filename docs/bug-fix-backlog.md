@@ -9,46 +9,70 @@
 
 ## 1. Backlog Summary Matrix
 
-| Issue ID | Severity | Module | Title | Recommended Sprint |
-| :--- | :--- | :--- | :--- | :--- |
-| **API-002** | **Medium** | API Documentation | Root `/docs` endpoint not mounted (Scalar / Swagger) | Polish Sprint |
-| **SEC-003** | **Medium** | Tenancy / Invitations | Missing duplicate pending invitation check & rate limiting | Polish Sprint |
-| **LNT-001** | **Low** | Code Quality | Biome linter formatting discrepancies (157 diagnostics) | Polish Sprint |
-| **OBS-001** | **Low** | Observability | Audit service uses `console.error` instead of Pino logger | Polish Sprint |
-| **UI-003** | **Low** | Accessibility | Search input in member roster lacks explicit `aria-label` | Polish Sprint |
-| **SEC-004** | **Low** | Media / Security | Course asset upload checks extension but not magic bytes | Post-MVP |
+| Issue ID | Severity | Module | Title | Recommended Sprint | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **API-001** | **Medium** | Tenancy API | Unhandled PostgreSQL 23505 on concurrent organization creation | Batch 1 | `RESOLVED` |
+| **API-002** | **Medium** | API Documentation | Root `/docs` endpoint not mounted (Scalar / Swagger) | Batch 1 | `RESOLVED` |
+| **SEC-003** | **Medium** | Tenancy / Invitations | Missing duplicate pending invitation check & rate limiting | Batch 1 | `RESOLVED` |
+| **UI-001** | **Medium** | Navigation | Mobile viewports (<768px) hide sidebar without a hamburger drawer | Batch 1 | `RESOLVED` |
+| **UI-002** | **Medium** | Navigation | Sidebar exposes active links to unimplemented milestone routes | Batch 1 | `RESOLVED` |
+| **LNT-001** | **Low** | Code Quality | Biome linter formatting discrepancies (157 diagnostics) | Batch 2 | `OPEN` |
+| **OBS-001** | **Low** | Observability | Audit service uses `console.error` instead of Pino logger | Batch 2 | `OPEN` |
+| **UI-003** | **Low** | Accessibility | Search input in member roster lacks explicit `aria-label` | Batch 2 | `OPEN` |
+| **SEC-004** | **Low** | Media / Security | Course asset upload checks extension but not magic bytes | Post-MVP | `DEFERRED` |
 
 ---
 
 ## 2. Detailed Issue Records
 
+### API-001: Unhandled PostgreSQL 23505 Error on Concurrent Creation
+- **Severity:** Medium
+- **Status:** **RESOLVED** (Batch 1 Fix)
+- **Related Module:** Tenancy / Organization Creation
+- **Description:** Concurrent requests attempting to register the exact same organization slug previously returned 500 Internal Server Error due to an uncaught PostgreSQL unique constraint violation (`23505`).
+- **Root Cause:** Check-then-act pattern lacked an exception boundary catching database unique constraint violations during atomic organization insert.
+- **Resolution:** Wrapped `db.transaction(...)` in a `try/catch` block intercepting error code `23505` and returning `409 Conflict` with `SLUG_ALREADY_EXISTS`.
+- **Verification Evidence:** Added regression test `handles concurrent organization creation race condition returning 409 Conflict (API-001)` in `test/integration/tenancy/organization-lifecycle.test.ts`. Passed.
+
+---
+
 ### API-002: OpenAPI Documentation Route Unmounted
 - **Severity:** Medium
+- **Status:** **RESOLVED** (Batch 1 Fix)
 - **Related Module:** Core API Foundation / Swagger
-- **Description:** The root API metadata endpoint `GET /` advertises `"docs": "/docs"`, but requesting `http://localhost:4000/docs` returns `404 Not Found`.
-- **Reproduction Steps:**
-  1. Start Fastify server (`pnpm --filter @learnsphere/api dev`).
-  2. Request `curl -i http://localhost:4000/docs`.
-  3. Server responds with `{"message":"Route GET:/docs not found","error":"Not Found","statusCode":404}`.
-- **Root Cause:** Fastify plugin `@fastify/swagger` and `@scalar/fastify-api-reference` were planned in the blueprint but not registered in `buildApp()`.
-- **Recommended Fix:** Register `@fastify/swagger` and `@scalar/fastify-api-reference` in [`apps/api/src/app.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/app.ts).
-- **Related Files:** [`apps/api/src/app.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/app.ts).
-- **Verification Evidence:** `GET /` returns `{ "name": "LearnSphere API", "version": "0.1.0", "status": "active", "docs": "/docs" }`.
+- **Description:** The root API metadata endpoint `GET /` advertises `"docs": "/docs"`, but requesting `http://localhost:4000/docs` returned `404 Not Found`.
+- **Root Cause:** Fastify plugins `@fastify/swagger` and `@scalar/fastify-api-reference` were planned in the blueprint but not registered in `buildApp()`.
+- **Resolution:** Registered `@fastify/swagger` with `jsonSchemaTransform` from `fastify-type-provider-zod` and mounted `@scalar/fastify-api-reference` at route prefix `/docs` in [`apps/api/src/app.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/app.ts).
+- **Verification Evidence:** `GET /docs` redirects to `/docs/` (301) and serves interactive Scalar OpenAPI documentation (200 OK) verified via automated test in `apps/api/test/health.test.ts`.
 
 ---
 
 ### SEC-003: Missing Duplicate Pending Invitation Guard
 - **Severity:** Medium
+- **Status:** **RESOLVED** (Batch 1 Fix)
 - **Related Module:** Tenancy / Member Invitations
-- **Description:** An organization administrator can invite the same email address multiple times, creating multiple active pending invitation tokens in `tenant_invitations`.
-- **Reproduction Steps:**
-  1. Authenticate as Organization Owner in Tenant A.
-  2. Send invitation to `user@example.com` (`POST /api/v1/t/:slug/members/invite`).
-  3. Send a second invitation to the exact same email address without waiting for acceptance.
-  4. Response returns 201 Created with a second token.
-- **Root Cause:** In [`tenants.ts#L324-L365`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts), the handler queries `tenantMemberships` for existing active members, but does not check for an existing row in `tenantInvitations` with `status = 'PENDING'`.
-- **Recommended Fix:** Add check `eq(tenantInvitations.status, 'PENDING')` for `(organizationId, email)` and return `409 Conflict` if an active invitation already exists.
-- **Related Files:** [`apps/api/src/modules/tenancy/routes/tenants.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts).
+- **Description:** An organization administrator could invite the same email address multiple times, creating multiple redundant active pending invitation tokens in `tenant_invitations`.
+- **Root Cause:** In [`tenants.ts#L324-L365`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts), the handler queried `tenantMemberships` for existing active members, but did not check for an existing row in `tenantInvitations` with `status = 'PENDING'` and valid TTL.
+- **Resolution:** Added query checking for active pending invitation for `(organizationId, email)` where `status = 'PENDING'` and `gt(expiresAt, new Date())`, returning `409 Conflict` (`INVITATION_ALREADY_PENDING`) if a duplicate invitation is dispatched.
+- **Verification Evidence:** Added regression test `rejects duplicate pending invitation to the same email address with 409 Conflict (SEC-003)` in `test/integration/tenancy/organization-lifecycle.test.ts`. Passed.
+
+---
+
+### UI-001: Mobile Navigation Drawer Absence
+- **Severity:** Medium
+- **Status:** **RESOLVED** (Audited & Verified)
+- **Related Module:** Frontend Navigation
+- **Description:** Mobile viewports (<768px) previously lacked navigation access from the dashboard to other tenant areas.
+- **Resolution:** Implemented and mounted [`MobileNav`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/components/navigation/mobile-nav.tsx) with a slide-out Radix UI Dialog in [`Header`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/web/src/components/navigation/header.tsx), providing full mobile accessibility for all navigation links with role-based visibility.
+
+---
+
+### UI-002: Active Links for Unimplemented Milestones
+- **Severity:** Medium
+- **Status:** **RESOLVED** (Audited & Verified)
+- **Related Module:** Frontend Navigation
+- **Description:** Sidebar links were previously flagged for potential 404s before all core milestones were completed.
+- **Resolution:** All 6 sidebar navigation destinations (`/dashboard`, `/my-learning`, `/courses`, `/quizzes`, `/members`, `/settings`) have dedicated Next.js App Router implementations and role-based visibility filters. Zero broken links or 404 dead ends exist.
 
 ---
 
