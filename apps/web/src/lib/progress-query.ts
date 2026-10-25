@@ -1,0 +1,87 @@
+'use client';
+
+import { apiFetch } from '@/lib/api-client';
+import type {
+  CoursePlayerResponse,
+  CourseProgressResponse,
+  LessonProgressResponse,
+  ToggleLessonProgressInput,
+} from '@learnsphere/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+export const PROGRESS_QUERY_KEYS = {
+  player: (tenantSlug: string, courseId: string) =>
+    ['tenant', tenantSlug, 'courses', courseId, 'player'] as const,
+  progress: (tenantSlug: string, courseId: string) =>
+    ['tenant', tenantSlug, 'courses', courseId, 'progress'] as const,
+};
+
+/**
+ * Fetch authenticated student learning player data (curriculum with completion status)
+ */
+export function useCoursePlayer(tenantSlug: string, courseId: string) {
+  return useQuery<CoursePlayerResponse>({
+    queryKey: PROGRESS_QUERY_KEYS.player(tenantSlug, courseId),
+    queryFn: () =>
+      apiFetch<CoursePlayerResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/player`),
+    enabled: Boolean(tenantSlug && courseId),
+    retry: (failureCount, error: any) => {
+      // Do not retry on authorization or not-found errors
+      if (error?.status === 403 || error?.status === 404 || error?.statusCode === 403 || error?.statusCode === 404) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+  });
+}
+
+/**
+ * Fetch student course progress summary
+ */
+export function useCourseProgress(tenantSlug: string, courseId: string) {
+  return useQuery<CourseProgressResponse>({
+    queryKey: PROGRESS_QUERY_KEYS.progress(tenantSlug, courseId),
+    queryFn: () =>
+      apiFetch<CourseProgressResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/progress`),
+    enabled: Boolean(tenantSlug && courseId),
+    retry: false,
+  });
+}
+
+/**
+ * Toggle individual lesson completion state
+ */
+export function useToggleLessonProgress(tenantSlug: string, courseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      lessonId,
+      data,
+    }: {
+      lessonId: string;
+      data: ToggleLessonProgressInput;
+    }) =>
+      apiFetch<LessonProgressResponse>(
+        `/api/v1/t/${tenantSlug}/courses/${courseId}/lessons/${lessonId}/progress`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: PROGRESS_QUERY_KEYS.player(tenantSlug, courseId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: PROGRESS_QUERY_KEYS.progress(tenantSlug, courseId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['my-learning', tenantSlug],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['my-enrollment', tenantSlug, courseId],
+      });
+    },
+  });
+}

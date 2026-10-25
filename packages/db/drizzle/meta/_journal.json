@@ -43,6 +43,13 @@
       "when": 1792899667260,
       "tag": "0005_shocking_brother_voodoo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792929510878,
+      "tag": "0006_stiff_ultragirl",
+      "breakpoints": true
     }
   ]
 }

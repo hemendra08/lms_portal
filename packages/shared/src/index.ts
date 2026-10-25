@@ -17,6 +17,7 @@ export * from './catalog';
 export * from './curriculum';
 export * from './resources';
 export * from './enrollments';
+export * from './progress';
 
 /**
  * Standard System Health Check Contract

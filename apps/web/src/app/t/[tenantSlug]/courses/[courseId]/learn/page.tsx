@@ -3,22 +3,29 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCourseDetails } from '@/lib/catalog-query';
-import { useCourseCurriculum, useLessonDetails } from '@/lib/curriculum-query';
+import { ApiError } from '@/lib/api-client';
+import { useLessonDetails } from '@/lib/curriculum-query';
+import { useCoursePlayer, useToggleLessonProgress } from '@/lib/progress-query';
 import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Circle,
   Clock,
   Download,
   ExternalLink,
   File,
   FileText,
   Layers,
+  Lock,
   Paperclip,
+  PartyPopper,
+  RotateCcw,
   Video,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -179,131 +186,289 @@ export default function StudentLearnPage() {
   const searchParams = useSearchParams();
   const { tenantSlug, courseId } = params;
 
-  // Data queries
-  const { data: course, isLoading: isCourseLoading } = useCourseDetails(tenantSlug, courseId);
-  const { data: curriculum, isLoading: isCurriculumLoading } = useCourseCurriculum(
-    tenantSlug,
-    courseId,
-  );
+  // Single-roundtrip authorized student player query
+  const {
+    data: playerData,
+    isLoading: isPlayerLoading,
+    error: playerError,
+    refetch: refetchPlayer,
+  } = useCoursePlayer(tenantSlug, courseId);
 
   // Active selected lesson
   const initialLessonId = searchParams.get('lesson');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(initialLessonId);
 
-  const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
-    tenantSlug,
-    courseId,
-    activeLessonId,
-  );
+  // Toggle progress mutation
+  const toggleProgressMutation = useToggleLessonProgress(tenantSlug, courseId);
 
-  // Flatten all available lessons for previous/next navigation
-  const allLessons: Array<{ id: string; title: string; moduleId: string; moduleTitle: string }> = [];
-  if (curriculum?.modules) {
-    for (const mod of curriculum.modules) {
+  // Flatten all available lessons for previous/next navigation and sidebar lookup
+  const allLessons: Array<{
+    id: string;
+    title: string;
+    moduleId: string;
+    moduleTitle: string;
+    contentType: string;
+    isCompleted: boolean;
+  }> = [];
+
+  if (playerData?.modules) {
+    for (const mod of playerData.modules) {
       for (const les of mod.lessons) {
         allLessons.push({
           id: les.id,
           title: les.title,
           moduleId: mod.id,
           moduleTitle: mod.title,
+          contentType: les.contentType,
+          isCompleted: les.isCompleted,
         });
       }
     }
   }
 
-  // Automatically select first lesson if none selected
+  // Automatically select initial lesson if none selected
   useEffect(() => {
     if (!activeLessonId && allLessons.length > 0) {
-      setActiveLessonId(allLessons[0].id);
+      // Resume at first incomplete lesson if available, else first lesson
+      const firstIncomplete = allLessons.find((l) => !l.isCompleted);
+      setActiveLessonId(firstIncomplete ? firstIncomplete.id : allLessons[0].id);
     }
   }, [activeLessonId, allLessons]);
 
+  // Fetch full details of current active lesson
+  const {
+    data: activeLesson,
+    isLoading: isLessonLoading,
+  } = useLessonDetails(tenantSlug, courseId, activeLessonId);
+
   const currentIndex = allLessons.findIndex((l) => l.id === activeLessonId);
   const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null;
-  const nextLesson = currentIndex >= 0 && currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
+  const nextLesson =
+    currentIndex >= 0 && currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
   const currentLessonMeta = allLessons[currentIndex];
+  const isCurrentLessonCompleted = currentLessonMeta?.isCompleted ?? false;
 
-  if (isCourseLoading || isCurriculumLoading) {
+  // Handle Mark Complete & Next
+  const handleToggleCurrentLesson = async (markComplete: boolean) => {
+    if (!activeLessonId) return;
+
+    await toggleProgressMutation.mutateAsync({
+      lessonId: activeLessonId,
+      data: { completed: markComplete },
+    });
+
+    // If marked as complete and there is a next lesson, advance to next lesson
+    if (markComplete && nextLesson) {
+      setActiveLessonId(nextLesson.id);
+    }
+  };
+
+  // 1. Loading State
+  if (isPlayerLoading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-12 w-3/4 max-w-lg" />
+        <Skeleton className="h-4 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <Skeleton className="lg:col-span-4 h-[600px]" />
-          <Skeleton className="lg:col-span-8 h-[600px]" />
+          <Skeleton className="lg:col-span-4 h-[550px]" />
+          <Skeleton className="lg:col-span-8 h-[550px]" />
         </div>
       </div>
     );
   }
 
-  if (!course) {
+  // 2. Access Restriction / Enrollment Required State (403 Forbidden)
+  if (playerError) {
+    const apiErr = playerError as ApiError;
+    const isForbidden =
+      apiErr.status === 403 ||
+      apiErr.code === 'ENROLLMENT_REQUIRED' ||
+      apiErr.code === 'FORBIDDEN';
+    const isNotFound = apiErr.status === 404 || apiErr.code === 'NOT_FOUND';
+
+    if (isForbidden) {
+      return (
+        <Card className="max-w-md mx-auto text-center py-12 shadow-sm border">
+          <CardContent className="space-y-4">
+            <div className="w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+              <Lock className="h-6 w-6" />
+            </div>
+            <div>
+              <CardTitle className="text-xl">Enrollment Required</CardTitle>
+              <CardDescription className="mt-2 text-sm leading-relaxed">
+                You must be enrolled in this course to access lessons, materials, and track your
+                learning progress.
+              </CardDescription>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <Button asChild className="w-full sm:w-auto">
+                <Link href={`/t/${tenantSlug}/courses/${courseId}`}>View Course & Enroll</Link>
+              </Button>
+              <Button variant="outline" asChild className="w-full sm:w-auto">
+                <Link href={`/t/${tenantSlug}/courses`}>Back to Catalog</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    if (isNotFound) {
+      return (
+        <Card className="max-w-md mx-auto text-center py-12 shadow-sm border">
+          <CardContent className="space-y-4">
+            <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
+            <div>
+              <CardTitle className="text-xl">Course Not Found</CardTitle>
+              <CardDescription className="mt-2">
+                The requested course could not be located in this organization.
+              </CardDescription>
+            </div>
+            <Button asChild className="mt-4">
+              <Link href={`/t/${tenantSlug}/courses`}>Back to Catalog</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      );
+    }
+
     return (
-      <Card className="max-w-md mx-auto text-center py-12">
-        <CardContent>
-          <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
-          <CardTitle>Course Not Found</CardTitle>
-          <CardDescription className="mt-2">
-            The course could not be located in this organization.
-          </CardDescription>
-          <Button asChild className="mt-6">
-            <Link href={`/t/${tenantSlug}/courses`}>Back to Catalog</Link>
+      <Card className="max-w-md mx-auto text-center py-12 shadow-sm border">
+        <CardContent className="space-y-4">
+          <AlertCircle className="h-12 w-12 text-destructive mx-auto" />
+          <div>
+            <CardTitle className="text-xl">Failed to Load Learning Session</CardTitle>
+            <CardDescription className="mt-2">
+              {apiErr.message || 'An unexpected error occurred while loading this course.'}
+            </CardDescription>
+          </div>
+          <Button onClick={() => refetchPlayer()} className="mt-4">
+            Retry
           </Button>
         </CardContent>
       </Card>
     );
   }
 
+  if (!playerData) {
+    return null;
+  }
+
+  const { course, progress, modules } = playerData;
+  const isCourseCompleted = progress.isCompleted || progress.progressPercentage === 100;
+
   return (
-    <div className="space-y-4">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Link
-              href={`/t/${tenantSlug}/courses/${course.id}`}
-              className="hover:text-foreground flex items-center gap-1"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              <span>Course Overview</span>
-            </Link>
-            <span>/</span>
-            <span className="text-foreground font-medium truncate">{course.title}</span>
+    <div className="space-y-5">
+      {/* Top Header & Deterministic Progress Bar */}
+      <div className="space-y-3 pb-3 border-b">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Link
+                href={`/t/${tenantSlug}/my-learning`}
+                className="hover:text-foreground flex items-center gap-1"
+              >
+                <ArrowLeft className="h-3 w-3" />
+                <span>My Learning</span>
+              </Link>
+              <span>/</span>
+              <Link
+                href={`/t/${tenantSlug}/courses/${course.id}`}
+                className="hover:text-foreground truncate max-w-[240px]"
+              >
+                {course.title}
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
+                {course.title}
+              </h1>
+              {isCourseCompleted && (
+                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white gap-1 text-xs">
+                  <CheckCircle2 className="h-3 w-3" />
+                  <span>Completed</span>
+                </Badge>
+              )}
+            </div>
           </div>
 
-          <h1 className="text-xl font-bold tracking-tight text-foreground truncate">
-            {activeLesson?.title || course.title}
-          </h1>
+          {/* Quick Lesson Switcher Controls */}
+          <div className="flex items-center gap-2">
+            {prevLesson && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveLessonId(prevLesson.id)}
+                className="gap-1 text-xs"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Previous</span>
+              </Button>
+            )}
+
+            {nextLesson && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveLessonId(nextLesson.id)}
+                className="gap-1 text-xs"
+              >
+                <span className="hidden sm:inline">Next</span>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {prevLesson && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setActiveLessonId(prevLesson.id)}
-              className="gap-1 text-xs"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Previous</span>
-            </Button>
-          )}
-
-          {nextLesson && (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => setActiveLessonId(nextLesson.id)}
-              className="gap-1 text-xs"
-            >
-              <span className="hidden sm:inline">Next</span>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          )}
+        {/* Progress Metric Tracker */}
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
+            <div className="flex items-center gap-1.5">
+              <span>Course Progress</span>
+              <span className="text-foreground font-semibold">
+                ({progress.progressPercentage}%)
+              </span>
+            </div>
+            <span>
+              {progress.completedLessons} of {progress.totalLessons}{' '}
+              {progress.totalLessons === 1 ? 'lesson' : 'lessons'} completed
+            </span>
+          </div>
+          <Progress value={progress.progressPercentage} className="h-2" />
         </div>
       </div>
 
+      {/* Celebratory Completion Banner */}
+      {isCourseCompleted && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-emerald-900 dark:text-emerald-100">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <PartyPopper className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">
+                Congratulations! You completed all lessons in this course!
+              </p>
+              <p className="text-xs text-emerald-700/80 dark:text-emerald-300/80">
+                Your progress has been certified and recorded in your student dashboard.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            asChild
+            className="border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs shrink-0"
+          >
+            <Link href={`/t/${tenantSlug}/my-learning`}>View in Dashboard</Link>
+          </Button>
+        </div>
+      )}
+
       {/* Main Learning Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Syllabus Navigation Sidebar */}
+        {/* Left Column: Syllabus Navigation Sidebar with Progression Icons */}
         <div className="lg:col-span-4 space-y-3">
           <Card className="border shadow-sm">
             <CardHeader className="py-3 px-4 border-b bg-muted/20">
@@ -318,57 +483,84 @@ export default function StudentLearnPage() {
               </div>
             </CardHeader>
 
-            <CardContent className="p-3 space-y-3 max-h-[calc(100vh-220px)] overflow-y-auto">
-              {curriculum?.modules.map((mod, modIdx) => (
-                <div key={mod.id} className="space-y-1.5">
-                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 pt-1">
-                    {modIdx + 1}. {mod.title}
-                  </div>
-
-                  <div className="space-y-1">
-                    {mod.lessons.map((les) => {
-                      const isActive = activeLessonId === les.id;
-                      return (
-                        <button
-                          key={les.id}
-                          type="button"
-                          onClick={() => setActiveLessonId(les.id)}
-                          className={`w-full flex items-center justify-between p-2 rounded-md text-xs text-left transition-colors ${
-                            isActive
-                              ? 'bg-primary text-primary-foreground font-medium shadow-sm'
-                              : 'hover:bg-muted text-foreground'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 truncate flex-1 min-w-0">
-                            {les.contentType === 'VIDEO_EMBED' ? (
-                              <Video className="h-3.5 w-3.5 shrink-0" />
-                            ) : les.contentType === 'PDF_DOCUMENT' ? (
-                              <File className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                              <FileText className="h-3.5 w-3.5 shrink-0" />
-                            )}
-                            <span className="truncate">{les.title}</span>
-                          </div>
-
-                          {les.status === 'DRAFT' && (
-                            <Badge
-                              variant="secondary"
-                              className="text-[9px] h-3.5 px-1 ml-1.5 shrink-0"
-                            >
-                              Draft
-                            </Badge>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+            <CardContent className="p-3 space-y-3 max-h-[calc(100vh-250px)] overflow-y-auto">
+              {modules.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
+                  No syllabus modules published for this course yet.
                 </div>
-              ))}
+              ) : (
+                modules.map((mod, modIdx) => (
+                  <div key={mod.id} className="space-y-1.5">
+                    <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 pt-1">
+                      {modIdx + 1}. {mod.title}
+                    </div>
+
+                    <div className="space-y-1">
+                      {mod.lessons.map((les) => {
+                        const isActive = activeLessonId === les.id;
+                        return (
+                          <button
+                            key={les.id}
+                            type="button"
+                            onClick={() => setActiveLessonId(les.id)}
+                            className={`w-full flex items-center justify-between p-2 rounded-md text-xs text-left transition-colors ${
+                              isActive
+                                ? 'bg-primary text-primary-foreground font-medium shadow-sm'
+                                : 'hover:bg-muted text-foreground'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 truncate flex-1 min-w-0">
+                              {/* Completion Checkmark Status */}
+                              {les.isCompleted ? (
+                                <CheckCircle2
+                                  className={`h-4 w-4 shrink-0 ${
+                                    isActive
+                                      ? 'text-primary-foreground'
+                                      : 'text-emerald-500'
+                                  }`}
+                                />
+                              ) : (
+                                <Circle
+                                  className={`h-4 w-4 shrink-0 ${
+                                    isActive
+                                      ? 'text-primary-foreground/60'
+                                      : 'text-muted-foreground/40'
+                                  }`}
+                                />
+                              )}
+
+                              {/* Content Type Icon */}
+                              {les.contentType === 'VIDEO_EMBED' ? (
+                                <Video className="h-3.5 w-3.5 shrink-0" />
+                              ) : les.contentType === 'PDF_DOCUMENT' ? (
+                                <File className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <FileText className="h-3.5 w-3.5 shrink-0" />
+                              )}
+
+                              <span className="truncate">{les.title}</span>
+                            </div>
+
+                            {les.status === 'DRAFT' && (
+                              <Badge
+                                variant="secondary"
+                                className="text-[9px] h-3.5 px-1 ml-1.5 shrink-0"
+                              >
+                                Draft
+                              </Badge>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
 
-        {/* Right Column: Active Content Viewer */}
+        {/* Right Column: Active Content Viewer & Completion Controls */}
         <div className="lg:col-span-8 space-y-4">
           {isLessonLoading ? (
             <Card className="p-6 space-y-4">
@@ -464,7 +656,12 @@ export default function StudentLearnPage() {
                             </div>
                           </div>
 
-                          <Button size="sm" variant="outline" asChild className="gap-1 h-8 text-xs shrink-0 ml-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            asChild
+                            className="gap-1 h-8 text-xs shrink-0 ml-2"
+                          >
                             <a
                               href={res.url}
                               target="_blank"
@@ -489,11 +686,55 @@ export default function StudentLearnPage() {
                     </div>
                   </div>
                 )}
+
+                {/* 5. Lesson Completion Action Bar */}
+                <div className="pt-6 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    {isCurrentLessonCompleted ? (
+                      <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>You completed this lesson!</span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        Mark this lesson as complete to update your course progress.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    {isCurrentLessonCompleted ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleToggleCurrentLesson(false)}
+                        disabled={toggleProgressMutation.isPending}
+                        className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Mark as Incomplete</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={() => handleToggleCurrentLesson(true)}
+                        disabled={toggleProgressMutation.isPending}
+                        className="gap-1.5 text-xs"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>
+                          {nextLesson ? 'Mark as Complete & Next' : 'Complete Lesson'}
+                        </span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           )}
 
-          {/* Bottom Pagination Navigation */}
+          {/* Bottom Previous / Next Lesson Navigation */}
           <div className="flex items-center justify-between pt-2">
             {prevLesson ? (
               <Button
@@ -505,7 +746,9 @@ export default function StudentLearnPage() {
                 <ChevronLeft className="h-4 w-4" />
                 <div className="text-left">
                   <p className="text-[10px] text-muted-foreground">Previous Lesson</p>
-                  <p className="text-xs font-medium truncate max-w-[160px]">{prevLesson.title}</p>
+                  <p className="text-xs font-medium truncate max-w-[160px]">
+                    {prevLesson.title}
+                  </p>
                 </div>
               </Button>
             ) : (
@@ -521,14 +764,16 @@ export default function StudentLearnPage() {
               >
                 <div className="text-right">
                   <p className="text-[10px] text-primary-foreground/70">Next Lesson</p>
-                  <p className="text-xs font-medium truncate max-w-[160px]">{nextLesson.title}</p>
+                  <p className="text-xs font-medium truncate max-w-[160px]">
+                    {nextLesson.title}
+                  </p>
                 </div>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             ) : (
               <Button variant="outline" size="sm" asChild>
-                <Link href={`/t/${tenantSlug}/courses/${course.id}`}>
-                  <span>Complete Course Overview</span>
+                <Link href={`/t/${tenantSlug}/my-learning`}>
+                  <span>Return to My Learning</span>
                 </Link>
               </Button>
             )}

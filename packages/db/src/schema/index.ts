@@ -8,3 +8,4 @@ export * from './modules';
 export * from './lessons';
 export * from './resources';
 export * from './enrollments';
+export * from './progress';

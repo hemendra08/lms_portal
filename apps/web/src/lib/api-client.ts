@@ -1,12 +1,14 @@
 import type { ApiErrorResponse } from '@learnsphere/shared';
 
 export class ApiError extends Error {
+  status: number;
   code: string;
   errors?: ApiErrorResponse['errors'];
 
   constructor(status: number, errorData: ApiErrorResponse) {
     super(errorData.message || `API request failed with status ${status}`);
     this.name = 'ApiError';
+    this.status = status;
     this.code = errorData.code || 'UNKNOWN_ERROR';
     this.errors = errorData.errors;
   }

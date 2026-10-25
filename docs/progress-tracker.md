@@ -9,12 +9,12 @@
 ## Overall Program Completion
 
 ```text
-[===============-----] 77% Complete (10 / 13 BUILD NOW Milestones Delivered)
+[=================---] 85% Complete (11 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 10 / 13 Milestones Completed (77%)
+- **BUILD NOW (Priority 0):** 11 / 13 Milestones Completed (85%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 3 / 6 Completed (Courses, Curriculum, Content Resources & Course Enrollment delivered)
+  - *Phase 2: Core Educational LMS:* 4 / 6 Completed (Courses, Curriculum, Content Resources, Course Enrollment & Student Learning Progress delivered)
 - **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
@@ -124,12 +124,12 @@
 - [x] Build Course Enrollment Roster view for instructors in `apps/web` (`/courses/:courseId/roster`)
 - [x] Verify duplicate enrollment returns `409 Conflict`, draft course enrollment is blocked, capacity limit is enforced, and cross-tenant IDOR attacks return `404 Not Found`
 
-#### [ ] Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
-- [ ] Define `lesson_progress` table with composite unique `(tenant_id, enrollment_id, lesson_id)`
-- [ ] Implement lesson completion toggle and deterministic progress calculation: `(completed / total) * 100`
-- [ ] Automatically update enrollment status to `COMPLETED` upon reaching 100%
-- [ ] Build distraction-free Lesson Player view with collapsible syllabus in `apps/web`
-- [ ] Verify un-enrolled students receive `403 Forbidden` accessing lesson player
+#### [x] Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
+- [x] Define `lesson_progress` table with composite unique `(tenant_id, enrollment_id, lesson_id)`
+- [x] Implement lesson completion toggle and deterministic progress calculation: `(completed / total) * 100`
+- [x] Automatically update enrollment status to `COMPLETED` upon reaching 100%
+- [x] Build distraction-free Lesson Player view with collapsible syllabus in `apps/web`
+- [x] Verify un-enrolled students receive `403 Forbidden` accessing lesson player
 
 #### [ ] Milestone 12: Assessments, Quiz Engine & Server-Side Grading (`M12-ASSESSMENTS-GRADING`)
 - [ ] Define `quizzes`, `quiz_questions`, `question_options`, `quiz_attempts`, `attempt_answers`

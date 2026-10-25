@@ -65,3 +65,27 @@ export function canDropEnrollment(
 export function canManageEnrollment(membership: TenantMembership, course: Course): boolean {
   return canAssignEnrollment(membership, course);
 }
+
+export function canAccessLearningPlayer(
+  membership: TenantMembership,
+  course: Course,
+  enrollment: CourseEnrollment | null,
+): boolean {
+  if (membership.status !== 'ACTIVE') return false;
+
+  // Organization Owner, Admin, or the assigned Instructor can access the player for quality inspection
+  if (['OWNER', 'ADMIN'].includes(membership.role)) {
+    return true;
+  }
+  if (membership.role === 'INSTRUCTOR' && course.instructorMembershipId === membership.id) {
+    return true;
+  }
+
+  // Learner must be actively or completed enrolled in this course
+  if (!enrollment) return false;
+  return (
+    enrollment.learnerMembershipId === membership.id &&
+    ['ACTIVE', 'COMPLETED'].includes(enrollment.status)
+  );
+}
+

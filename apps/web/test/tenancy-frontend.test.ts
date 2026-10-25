@@ -1,6 +1,7 @@
 import { ApiError } from '../src/lib/api-client';
 import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
 import { ENROLLMENT_QUERY_KEYS } from '../src/lib/enrollment-query';
+import { PROGRESS_QUERY_KEYS } from '../src/lib/progress-query';
 import { RESOURCE_QUERY_KEYS } from '../src/lib/resources-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
 import { RESERVED_SLUGS } from '@learnsphere/shared';
@@ -129,5 +130,17 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const myEnrA = ENROLLMENT_QUERY_KEYS.myEnrollment('tenant-a', 'course-1');
     const myEnrB = ENROLLMENT_QUERY_KEYS.myEnrollment('tenant-b', 'course-1');
     expect(myEnrA).not.toEqual(myEnrB);
+  });
+
+  it('correctly constructs tenant-isolated learning progress query keys', () => {
+    const playerA = PROGRESS_QUERY_KEYS.player('tenant-a', 'course-1');
+    const playerB = PROGRESS_QUERY_KEYS.player('tenant-b', 'course-1');
+    expect(playerA).toEqual(['tenant', 'tenant-a', 'courses', 'course-1', 'player']);
+    expect(playerA).not.toEqual(playerB);
+
+    const progA = PROGRESS_QUERY_KEYS.progress('tenant-a', 'course-1');
+    const progB = PROGRESS_QUERY_KEYS.progress('tenant-b', 'course-1');
+    expect(progA).toEqual(['tenant', 'tenant-a', 'courses', 'course-1', 'progress']);
+    expect(progA).not.toEqual(progB);
   });
 });
