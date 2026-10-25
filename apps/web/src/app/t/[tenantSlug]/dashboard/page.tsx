@@ -10,13 +10,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { InstructorDashboardView } from '@/components/dashboard/instructor-dashboard-view';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/lib/auth-client';
 import { useTenantCourses } from '@/lib/catalog-query';
 import { useMyLearning } from '@/lib/enrollment-query';
-import { useTenantMembers, useTenantProfile, useUserOrganizations } from '@/lib/tenancy-query';
+import { useTenantProfile, useUserOrganizations } from '@/lib/tenancy-query';
 import {
   AlertCircle,
   ArrowRight,
@@ -28,12 +29,10 @@ import {
   Clock,
   Compass,
   GraduationCap,
-  Layers,
   PlayCircle,
   Search,
   Sparkles,
   User,
-  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -46,7 +45,6 @@ export default function TenantDashboardPage() {
   const { data: session, isPending: isSessionLoading } = useSession();
   const { data: tenant, isLoading: isTenantLoading } = useTenantProfile(tenantSlug);
   const { data: userOrgs } = useUserOrganizations();
-  const { data: members } = useTenantMembers(tenantSlug);
 
   // Queries for student data
   const {
@@ -62,11 +60,16 @@ export default function TenantDashboardPage() {
 
   const currentOrg = userOrgs?.find((org) => org.organizationSlug === tenantSlug);
   const userRole = currentOrg?.role || 'STUDENT';
-  const isOwnerOrAdmin = userRole === 'OWNER' || userRole === 'ADMIN';
   const isInstructorOrHigher = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(userRole);
 
-  // Role toggle for instructor/admin users (defaults to student view)
-  const [viewMode, setViewMode] = React.useState<'STUDENT' | 'ADMIN'>('STUDENT');
+  // Role toggle for instructor/admin users (defaults to instructor view if instructor/admin/owner)
+  const [viewMode, setViewMode] = React.useState<'STUDENT' | 'INSTRUCTOR'>('STUDENT');
+
+  React.useEffect(() => {
+    if (isInstructorOrHigher) {
+      setViewMode('INSTRUCTOR');
+    }
+  }, [isInstructorOrHigher]);
 
   // Search & filter state for enrolled courses
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -141,6 +144,17 @@ export default function TenantDashboardPage() {
             <div className="flex items-center bg-muted/70 p-1 rounded-lg border text-xs">
               <button
                 type="button"
+                onClick={() => setViewMode('INSTRUCTOR')}
+                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'INSTRUCTOR'
+                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Instructor Hub
+              </button>
+              <button
+                type="button"
                 onClick={() => setViewMode('STUDENT')}
                 className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
                   viewMode === 'STUDENT'
@@ -149,17 +163,6 @@ export default function TenantDashboardPage() {
                 }`}
               >
                 Student View
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('ADMIN')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
-                  viewMode === 'ADMIN'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                Admin Oversight
               </button>
             </div>
           )}
@@ -173,44 +176,12 @@ export default function TenantDashboardPage() {
         </div>
       </div>
 
-      {/* 2. Admin Oversight Tab (Only shown if toggled by instructor/admin) */}
-      {isInstructorOrHigher && viewMode === 'ADMIN' && (
-        <Card className="border-primary/20 bg-primary/5">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2 text-primary font-bold">
-              <Users className="h-5 w-5" />
-              <span>Instructor & Organization Management</span>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Administrative shortcuts for managing course curricula, enrollments, and tenant rosters.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-0">
-            <Button asChild variant="outline" size="sm" className="justify-start gap-2 bg-card">
-              <Link href={`/t/${tenantSlug}/courses`}>
-                <BookOpen className="h-4 w-4 text-primary" />
-                <span>Manage Course Catalog</span>
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="justify-start gap-2 bg-card">
-              <Link href={`/t/${tenantSlug}/members`}>
-                <Users className="h-4 w-4 text-primary" />
-                <span>Members Directory ({members?.length ?? 0})</span>
-              </Link>
-            </Button>
-            {isOwnerOrAdmin && (
-              <Button asChild variant="outline" size="sm" className="justify-start gap-2 bg-card">
-                <Link href={`/t/${tenantSlug}/settings`}>
-                  <Layers className="h-4 w-4 text-primary" />
-                  <span>Workspace Settings</span>
-                </Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 3. Real Learning Activity Metrics (No Fake Data) */}
+      {/* Main Dashboard Views */}
+      {isInstructorOrHigher && viewMode === 'INSTRUCTOR' ? (
+        <InstructorDashboardView tenantSlug={tenantSlug} userRole={userRole} />
+      ) : (
+        <>
+          {/* 3. Real Learning Activity Metrics (No Fake Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Total Enrolled */}
         <Card className="border-border">
@@ -679,6 +650,8 @@ export default function TenantDashboardPage() {
           </CardContent>
         </Card>
       </div>
+      </>
+      )}
 
       {/* 9. Tenant Isolation Invariant Footer Badge */}
       <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-muted-foreground border-t pt-4 gap-2">

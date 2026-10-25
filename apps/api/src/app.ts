@@ -19,6 +19,7 @@ import { curriculumRoutes } from './modules/catalog/routes/curriculum';
 import { resourceRoutes } from './modules/catalog/routes/resources';
 import { enrollmentRoutes } from './modules/enrollment/routes/enrollment';
 import { progressRoutes } from './modules/enrollment/routes/progress';
+import { instructorDashboardRoutes } from './modules/instructor/routes/dashboard';
 import { tenancyRoutes } from './modules/tenancy/routes/tenants';
 import { auth } from './plugins/auth';
 
@@ -168,6 +169,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   // Mount Assessment & Quiz Builder Module
   await app.register(quizRoutes, { prefix: '/api/v1' });
   await app.register(attemptRoutes, { prefix: '/api/v1' });
+
+  // Mount Instructor Dashboard Module
+  await app.register(instructorDashboardRoutes, { prefix: '/api/v1' });
 
   return app;
 }

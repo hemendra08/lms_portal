@@ -15,7 +15,7 @@
 
 ## 2. Priority & Phase
 - **Priority:** `BUILD NOW (Priority 0 / Milestone M2)`
-- **Implementation Status:** `PLANNED`
+- **Implementation Status:** `DONE`
 
 ---
 
