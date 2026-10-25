@@ -20,6 +20,7 @@ export * from './enrollments';
 export * from './progress';
 export * from './quizzes';
 export * from './instructor';
+export * from './assignments';
 
 /**
  * Standard System Health Check Contract

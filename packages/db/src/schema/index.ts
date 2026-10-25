@@ -10,3 +10,4 @@ export * from './resources';
 export * from './enrollments';
 export * from './progress';
 export * from './quizzes';
+export * from './assignments';

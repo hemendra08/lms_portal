@@ -22,6 +22,7 @@ import {
   Calendar,
   CheckCircle2,
   Edit,
+  FileText,
   Layers,
   Loader2,
   PlayCircle,
@@ -163,6 +164,12 @@ export default function CourseDetailsPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span>Enrolled</span>
               </Badge>
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/assignments`}>
+                  <FileText className="h-3.5 w-3.5 text-primary" />
+                  <span>Assignments</span>
+                </Link>
+              </Button>
               <Button asChild size="sm" variant="default" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
                 <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
                   <PlayCircle className="h-4 w-4" />
@@ -191,6 +198,12 @@ export default function CourseDetailsPage() {
           {/* Instructor & Admin Controls */}
           {canEdit && (
             <>
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/assignments`}>
+                  <FileText className="h-3.5 w-3.5 text-primary" />
+                  <span>Assignments</span>
+                </Link>
+              </Button>
               <Button asChild size="sm" variant="outline" className="gap-1.5">
                 <Link href={`/t/${tenantSlug}/courses/${course.id}/roster`}>
                   <Users className="h-3.5 w-3.5 text-primary" />

@@ -158,7 +158,7 @@
 ### Tier 2: BUILD NEXT (Priority 1 — Post-MVP Enhancements)
 
 - [ ] **M14: Advanced Authoring & Media** (Tiptap rich text `C04`, dnd-kit curriculum drag-and-drop, prerequisite chains)
-- [ ] **M15: Assignments & Rubrics** (Student file submission `Q03`, instructor grading queue, rubric evaluation)
+- [x] **M15: Assignments & Rubrics** (Student file submission `Q03`, instructor grading queue, rubric evaluation)
 - [ ] **M16: Analytics & Reporting** (Tenant completion analytics `R01`, CSV roster export, drop-off tracking)
 - [ ] **M17: Notifications & Certificates** (In-app notification feed `N01`, PDF certificates with verification IDs `B01`)
 - [ ] **M18: Forums & Community** (Course discussion threads `F01`, announcements, instructor moderation)
