@@ -64,6 +64,13 @@
       "when": 1792939624419,
       "tag": "0008_wonderful_rockslide",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792941121989,
+      "tag": "0009_bored_sersi",
+      "breakpoints": true
     }
   ]
 }

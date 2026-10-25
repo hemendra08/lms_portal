@@ -141,3 +141,77 @@ export const QuizDetailResponseSchema = QuizResponseSchema.extend({
   questions: z.array(QuizQuestionResponseSchema),
 });
 export type QuizDetailResponse = z.infer<typeof QuizDetailResponseSchema>;
+
+/**
+ * Quiz Attempt Schemas & DTOs
+ */
+export const QuizAttemptStatusEnum = z.enum(['IN_PROGRESS', 'SUBMITTED', 'EXPIRED']);
+export type QuizAttemptStatus = z.infer<typeof QuizAttemptStatusEnum>;
+
+export const SaveQuizAnswerInputSchema = z.object({
+  questionId: z.string().min(1, 'Question ID is required'),
+  selectedOptionIds: z.array(z.string()),
+});
+export type SaveQuizAnswerInput = z.infer<typeof SaveQuizAnswerInputSchema>;
+
+export const QuizRunnerOptionSchema = z.object({
+  id: z.string(),
+  optionText: z.string(),
+  sortOrder: z.number(),
+  isCorrect: z.boolean().optional(),
+  explanation: z.string().nullable().optional(),
+});
+export type QuizRunnerOption = z.infer<typeof QuizRunnerOptionSchema>;
+
+export const QuizRunnerQuestionSchema = z.object({
+  id: z.string(),
+  questionText: z.string(),
+  questionType: QuestionTypeEnum,
+  points: z.number(),
+  sortOrder: z.number(),
+  explanation: z.string().nullable().optional(),
+  options: z.array(QuizRunnerOptionSchema),
+});
+export type QuizRunnerQuestion = z.infer<typeof QuizRunnerQuestionSchema>;
+
+export const QuizAttemptAnswerResponseSchema = z.object({
+  id: z.string(),
+  questionId: z.string(),
+  selectedOptionIds: z.array(z.string()),
+  pointsEarned: z.number().optional(),
+  isCorrect: z.boolean().optional(),
+  answeredAt: z.string(),
+});
+export type QuizAttemptAnswerResponse = z.infer<typeof QuizAttemptAnswerResponseSchema>;
+
+export const QuizAttemptResponseSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  quizId: z.string(),
+  quizTitle: z.string().optional(),
+  timeLimitMinutes: z.number().nullable().optional(),
+  passingScorePercentage: z.number().optional(),
+  learnerMembershipId: z.string(),
+  learnerName: z.string().optional(),
+  attemptNumber: z.number(),
+  status: QuizAttemptStatusEnum,
+  startedAt: z.string(),
+  submittedAt: z.string().nullable().optional(),
+  expiresAt: z.string().nullable().optional(),
+  score: z.number(),
+  totalPoints: z.number(),
+  scorePercentage: z.number(),
+  passed: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type QuizAttemptResponse = z.infer<typeof QuizAttemptResponseSchema>;
+
+export const QuizAttemptDetailResponseSchema = QuizAttemptResponseSchema.extend({
+  instructions: z.string().nullable().optional(),
+  showCorrectAnswersOnSubmission: z.boolean().optional(),
+  questions: z.array(QuizRunnerQuestionSchema),
+  answers: z.array(QuizAttemptAnswerResponseSchema),
+});
+export type QuizAttemptDetailResponse = z.infer<typeof QuizAttemptDetailResponseSchema>;
+

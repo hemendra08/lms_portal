@@ -1,4 +1,12 @@
-import type { Course, Quiz, QuizQuestion, QuizQuestionOption, TenantMembership } from '@learnsphere/db';
+import type {
+  Course,
+  CourseEnrollment,
+  Quiz,
+  QuizAttempt,
+  QuizQuestion,
+  QuizQuestionOption,
+  TenantMembership,
+} from '@learnsphere/db';
 
 /**
  * Pure Domain Authorization & Validation Policies for Quizzes
@@ -100,3 +108,139 @@ export function validateQuizForPublish(
 
   return { valid: true };
 }
+
+/**
+ * Attempt Policies & Server-Side Grading Engine
+ */
+
+export function canStartQuizAttempt(
+  membership: TenantMembership,
+  quiz: Quiz,
+  enrollment?: CourseEnrollment | null,
+  completedAttemptsCount = 0,
+): { allowed: boolean; reason?: string } {
+  if (membership.status !== 'ACTIVE') {
+    return { allowed: false, reason: 'Membership is inactive or suspended.' };
+  }
+
+  const isStaff = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role);
+
+  // If not staff, quiz must be published
+  if (!isStaff && quiz.status !== 'PUBLISHED') {
+    return { allowed: false, reason: 'This quiz is not currently published.' };
+  }
+
+  // If associated with a course, learner must have an active or completed enrollment
+  if (quiz.courseId && !isStaff) {
+    if (!enrollment || (enrollment.status !== 'ACTIVE' && enrollment.status !== 'COMPLETED')) {
+      return {
+        allowed: false,
+        reason: 'You must be actively enrolled in the course to take this quiz.',
+      };
+    }
+  }
+
+  // Enforce max attempts
+  if (quiz.maxAttempts && completedAttemptsCount >= quiz.maxAttempts) {
+    return {
+      allowed: false,
+      reason: `Maximum attempt limit of ${quiz.maxAttempts} has been reached.`,
+    };
+  }
+
+  return { allowed: true };
+}
+
+export function canAccessQuizAttempt(
+  membership: TenantMembership,
+  attempt: QuizAttempt,
+  quiz: Quiz,
+  course?: Course | null,
+): boolean {
+  if (membership.status !== 'ACTIVE') return false;
+
+  // The learner who created the attempt
+  if (attempt.learnerMembershipId === membership.id) {
+    return true;
+  }
+
+  // Instructors or Admins who can manage the quiz
+  return canManageQuiz(membership, quiz, course);
+}
+
+export interface QuestionGradeResult {
+  questionId: string;
+  pointsEarned: number;
+  isCorrect: boolean;
+}
+
+export function gradeQuestion(
+  question: QuizQuestion,
+  options: QuizQuestionOption[],
+  selectedOptionIds: string[],
+): QuestionGradeResult {
+  const correctOptionIds = options.filter((o) => o.isCorrect).map((o) => o.id);
+
+  if (question.questionType === 'SINGLE_CHOICE') {
+    const isCorrect =
+      selectedOptionIds.length === 1 &&
+      correctOptionIds.length === 1 &&
+      selectedOptionIds[0] === correctOptionIds[0];
+
+    return {
+      questionId: question.id,
+      pointsEarned: isCorrect ? question.points : 0,
+      isCorrect,
+    };
+  }
+
+  // MULTIPLE_CHOICE: Must match all correct option IDs and no extra incorrect option IDs
+  const isCorrect =
+    selectedOptionIds.length === correctOptionIds.length &&
+    correctOptionIds.every((id) => selectedOptionIds.includes(id)) &&
+    selectedOptionIds.every((id) => correctOptionIds.includes(id));
+
+  return {
+    questionId: question.id,
+    pointsEarned: isCorrect ? question.points : 0,
+    isCorrect,
+  };
+}
+
+export interface QuizGradeSummary {
+  score: number;
+  totalPoints: number;
+  scorePercentage: number;
+  passed: boolean;
+  questionResults: QuestionGradeResult[];
+}
+
+export function gradeQuizSubmission(
+  quiz: Quiz,
+  questionsWithOptions: QuestionWithOptions[],
+  answersMap: Map<string, string[]>,
+): QuizGradeSummary {
+  let score = 0;
+  let totalPoints = 0;
+  const questionResults: QuestionGradeResult[] = [];
+
+  for (const q of questionsWithOptions) {
+    totalPoints += q.points;
+    const selected = answersMap.get(q.id) || [];
+    const result = gradeQuestion(q, q.options, selected);
+    score += result.pointsEarned;
+    questionResults.push(result);
+  }
+
+  const scorePercentage = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 0;
+  const passed = scorePercentage >= quiz.passingScorePercentage;
+
+  return {
+    score,
+    totalPoints,
+    scorePercentage,
+    passed,
+    questionResults,
+  };
+}
+

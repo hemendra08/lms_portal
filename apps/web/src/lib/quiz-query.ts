@@ -2,11 +2,14 @@ import { apiFetch } from '@/lib/api-client';
 import type {
   CreateQuizInput,
   CreateQuizQuestionInput,
+  QuizAttemptDetailResponse,
+  QuizAttemptResponse,
   QuizDetailResponse,
   QuizFilterQuery,
   QuizQuestionResponse,
   QuizResponse,
   ReorderQuizQuestionsInput,
+  SaveQuizAnswerInput,
   UpdateQuizInput,
   UpdateQuizQuestionInput,
 } from '@learnsphere/shared';
@@ -17,6 +20,10 @@ export const QUIZ_QUERY_KEYS = {
     ['quizzes', tenantSlug, filters] as const,
   detail: (tenantSlug: string, quizId: string) =>
     ['quiz', tenantSlug, quizId] as const,
+  attempts: (tenantSlug: string, quizId: string) =>
+    ['quiz-attempts', tenantSlug, quizId] as const,
+  attempt: (tenantSlug: string, quizId: string, attemptId: string) =>
+    ['quiz-attempt', tenantSlug, quizId, attemptId] as const,
 };
 
 /**
@@ -228,3 +235,109 @@ export function useReorderQuizQuestions(tenantSlug: string, quizId: string) {
     },
   });
 }
+
+/**
+ * Fetch list of attempts for a quiz
+ */
+export function useQuizAttempts(tenantSlug: string, quizId: string) {
+  return useQuery<QuizAttemptResponse[]>({
+    queryKey: QUIZ_QUERY_KEYS.attempts(tenantSlug, quizId),
+    queryFn: async () => {
+      return apiFetch<QuizAttemptResponse[]>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`,
+      );
+    },
+    enabled: Boolean(tenantSlug && quizId),
+  });
+}
+
+/**
+ * Fetch detailed attempt (with questions and learner answers)
+ */
+export function useQuizAttempt(tenantSlug: string, quizId: string, attemptId: string) {
+  return useQuery<QuizAttemptDetailResponse>({
+    queryKey: QUIZ_QUERY_KEYS.attempt(tenantSlug, quizId, attemptId),
+    queryFn: async () => {
+      return apiFetch<QuizAttemptDetailResponse>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts/${attemptId}`,
+      );
+    },
+    enabled: Boolean(tenantSlug && quizId && attemptId),
+  });
+}
+
+/**
+ * Start or resume a quiz attempt
+ */
+export function useStartQuizAttempt(tenantSlug: string, quizId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<QuizAttemptResponse, Error, void>({
+    mutationFn: async () => {
+      return apiFetch<QuizAttemptResponse>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`,
+        {
+          method: 'POST',
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUIZ_QUERY_KEYS.attempts(tenantSlug, quizId),
+      });
+    },
+  });
+}
+
+/**
+ * Save / Update an answer for a question in an active attempt
+ */
+export function useSaveQuizAnswer(tenantSlug: string, quizId: string, attemptId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<
+    { success: boolean; questionId: string },
+    Error,
+    SaveQuizAnswerInput
+  >({
+    mutationFn: async (input) => {
+      return apiFetch<{ success: boolean; questionId: string }>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts/${attemptId}/answers`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUIZ_QUERY_KEYS.attempt(tenantSlug, quizId, attemptId),
+      });
+    },
+  });
+}
+
+/**
+ * Submit quiz attempt for instant server grading
+ */
+export function useSubmitQuizAttempt(tenantSlug: string, quizId: string, attemptId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<QuizAttemptResponse, Error, void>({
+    mutationFn: async () => {
+      return apiFetch<QuizAttemptResponse>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts/${attemptId}/submit`,
+        {
+          method: 'POST',
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: QUIZ_QUERY_KEYS.attempt(tenantSlug, quizId, attemptId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: QUIZ_QUERY_KEYS.attempts(tenantSlug, quizId),
+      });
+    },
+  });
+}
+

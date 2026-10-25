@@ -244,11 +244,18 @@ export default function QuizzesListPage() {
 
               <CardFooter className="flex items-center justify-between border-t pt-4 gap-2">
                 <Link
-                  href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}
+                  href={`/t/${tenantSlug}/quizzes/${quiz.id}`}
                   className="flex-1"
                 >
-                  <Button variant="outline" className="w-full">
-                    Edit & Build
+                  <Button variant="default" className="w-full">
+                    Take Quiz
+                  </Button>
+                </Link>
+                <Link
+                  href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}
+                >
+                  <Button variant="outline">
+                    Edit
                   </Button>
                 </Link>
                 <Button

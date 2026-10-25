@@ -177,5 +177,15 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const detailB = QUIZ_QUERY_KEYS.detail('tenant-b', 'quiz-1');
     expect(detailA).toEqual(['quiz', 'tenant-a', 'quiz-1']);
     expect(detailA).not.toEqual(detailB);
+
+    const attsA = QUIZ_QUERY_KEYS.attempts('tenant-a', 'quiz-1');
+    const attsB = QUIZ_QUERY_KEYS.attempts('tenant-b', 'quiz-1');
+    expect(attsA).toEqual(['quiz-attempts', 'tenant-a', 'quiz-1']);
+    expect(attsA).not.toEqual(attsB);
+
+    const attA = QUIZ_QUERY_KEYS.attempt('tenant-a', 'quiz-1', 'att-1');
+    const attB = QUIZ_QUERY_KEYS.attempt('tenant-b', 'quiz-1', 'att-1');
+    expect(attA).toEqual(['quiz-attempt', 'tenant-a', 'quiz-1', 'att-1']);
+    expect(attA).not.toEqual(attB);
   });
 });

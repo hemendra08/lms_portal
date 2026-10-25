@@ -3,6 +3,9 @@ import {
   accounts,
   auditEvents,
   organizations,
+  quizAttemptAnswers,
+  quizAttempts,
+  quizzes,
   sessions,
   tenantInvitations,
   tenantMemberships,
@@ -29,5 +32,8 @@ describe('Database Schema Foundation & Tenancy Models', () => {
     expect(tenantMemberships.role).toBeDefined();
     expect(tenantInvitations.tokenHash).toBeDefined();
     expect(auditEvents.action).toBeDefined();
+    expect(quizzes.slug).toBeDefined();
+    expect(quizAttempts.status).toBeDefined();
+    expect(quizAttemptAnswers.selectedOptionIds).toBeDefined();
   });
 });

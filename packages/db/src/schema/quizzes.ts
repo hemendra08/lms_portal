@@ -3,6 +3,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -133,3 +134,103 @@ export const quizQuestionOptions = pgTable(
 
 export type QuizQuestionOption = typeof quizQuestionOptions.$inferSelect;
 export type NewQuizQuestionOption = typeof quizQuestionOptions.$inferInsert;
+
+/**
+ * Quiz Attempts Table
+ */
+export const quizAttempts = pgTable(
+  'quiz_attempts',
+  {
+    id: text('id').notNull(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    quizId: text('quiz_id').notNull(),
+    learnerMembershipId: text('learner_membership_id')
+      .notNull()
+      .references(() => tenantMemberships.id, { onDelete: 'cascade' }),
+    enrollmentId: text('enrollment_id'),
+    attemptNumber: integer('attempt_number').default(1).notNull(),
+    status: varchar('status', { length: 32 }).default('IN_PROGRESS').notNull(), // 'IN_PROGRESS', 'SUBMITTED', 'EXPIRED'
+    startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    score: integer('score').default(0).notNull(),
+    totalPoints: integer('total_points').default(0).notNull(),
+    scorePercentage: integer('score_percentage').default(0).notNull(),
+    passed: boolean('passed').default(false).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.tenantId, table.id] }),
+    idUnique: uniqueIndex('idx_quiz_attempts_id_unique').on(table.id),
+    quizTenantFk: foreignKey({
+      columns: [table.tenantId, table.quizId],
+      foreignColumns: [quizzes.tenantId, quizzes.id],
+      name: 'fk_quiz_attempts_quiz_tenant',
+    }).onDelete('cascade'),
+    quizIdx: index('idx_quiz_attempts_quiz').on(table.tenantId, table.quizId),
+    learnerIdx: index('idx_quiz_attempts_learner').on(
+      table.tenantId,
+      table.learnerMembershipId,
+    ),
+    statusIdx: index('idx_quiz_attempts_status').on(table.tenantId, table.status),
+    uniqueAttempt: uniqueIndex('idx_quiz_attempts_unique').on(
+      table.tenantId,
+      table.quizId,
+      table.learnerMembershipId,
+      table.attemptNumber,
+    ),
+  }),
+);
+
+export type QuizAttempt = typeof quizAttempts.$inferSelect;
+export type NewQuizAttempt = typeof quizAttempts.$inferInsert;
+
+/**
+ * Quiz Attempt Answers Table
+ */
+export const quizAttemptAnswers = pgTable(
+  'quiz_attempt_answers',
+  {
+    id: text('id').notNull(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    attemptId: text('attempt_id').notNull(),
+    questionId: text('question_id').notNull(),
+    selectedOptionIds: jsonb('selected_option_ids').$type<string[]>().default([]).notNull(),
+    pointsEarned: integer('points_earned').default(0).notNull(),
+    isCorrect: boolean('is_correct').default(false).notNull(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.tenantId, table.id] }),
+    idUnique: uniqueIndex('idx_quiz_attempt_answers_id_unique').on(table.id),
+    attemptTenantFk: foreignKey({
+      columns: [table.tenantId, table.attemptId],
+      foreignColumns: [quizAttempts.tenantId, quizAttempts.id],
+      name: 'fk_quiz_attempt_answers_attempt_tenant',
+    }).onDelete('cascade'),
+    questionTenantFk: foreignKey({
+      columns: [table.tenantId, table.questionId],
+      foreignColumns: [quizQuestions.tenantId, quizQuestions.id],
+      name: 'fk_quiz_attempt_answers_question_tenant',
+    }).onDelete('cascade'),
+    attemptIdx: index('idx_quiz_attempt_answers_attempt').on(table.tenantId, table.attemptId),
+    questionIdx: index('idx_quiz_attempt_answers_question').on(
+      table.tenantId,
+      table.questionId,
+    ),
+    uniqueQuestionAnswer: uniqueIndex('idx_quiz_attempt_answers_unique').on(
+      table.tenantId,
+      table.attemptId,
+      table.questionId,
+    ),
+  }),
+);
+
+export type QuizAttemptAnswer = typeof quizAttemptAnswers.$inferSelect;
+export type NewQuizAttemptAnswer = typeof quizAttemptAnswers.$inferInsert;
+
