@@ -238,15 +238,17 @@ Every remaining BUILD NOW milestone represents a standalone, testable vertical s
 ---
 
 #### Milestone 13: Role Dashboards, Analytics & Mobile UX Completion (`M13-DASHBOARDS-UX`)
-- **Capability IDs:** `D01` (Role Dashboards), `U01` (UX Completeness), `M-03` (Mobile Drawer), `M-04` (Route Polish).
+- **Capability IDs:** `D01` (Role Dashboards), `U01` (UX Completeness), `M-03` (Mobile Drawer), `M-04` (Route Polish), `SCR-ORG-07` (Organization Settings).
 - **Scope:** **BUILD NOW (Priority 0)**
+- **Status:** **`DONE` (Verified Working)**
 - **Dependencies:** `M08`, `M09`, `M10`, `M11`, `M12`.
 - **Deliverables:**
-  - **Instructor Dashboard:** Populated metrics (courses authored, active student roster, recent quiz attempts).
-  - **Learner Dashboard:** "My Learning" overview (in-progress courses, progress bars, quick-resume CTA).
-  - **Tenant Admin Dashboard:** Aggregate tenant metrics (total published courses, total enrollments, active students).
-  - **Mobile Navigation Drawer:** Radix UI Sheet component enabling navigation on viewports `<768px` (resolving finding `M-03`).
-  - **Sidebar Polish:** Clean state transitions replacing unimplemented route 404s (resolving finding `M-04`).
+  - [x] **Instructor Dashboard:** Populated metrics (courses authored, active student roster, recent quiz attempts).
+  - [x] **Learner Dashboard:** "My Learning" overview (in-progress courses, progress bars, quick-resume CTA).
+  - [x] **Tenant Admin / Organization Dashboard:** Aggregate tenant metrics (total published courses, total enrollments, active students, completion rates, pass rates, course-by-course breakdown).
+  - [x] **Organization Settings:** Workspace branding & metadata editor (`/t/:tenantSlug/settings` with Owner-only guard).
+  - [x] **Mobile Navigation Drawer:** Radix Dialog Sheet component enabling navigation on viewports `<768px` (resolving finding `M-03`).
+  - [x] **Sidebar Polish:** Clean state transitions replacing unimplemented route 404s (resolving finding `M-04`).
 
 ---
 
