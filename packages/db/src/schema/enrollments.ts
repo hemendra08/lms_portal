@@ -9,6 +9,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 import { courses } from './courses';
+import { lessons } from './lessons';
 import { tenantMemberships } from './memberships';
 import { organizations } from './organizations';
 
@@ -36,6 +37,8 @@ export const courseEnrollments = pgTable(
     completedAt: timestamp('completed_at', { withTimezone: true }),
     droppedAt: timestamp('dropped_at', { withTimezone: true }),
     droppedReason: text('dropped_reason'),
+    lastAccessedLessonId: text('last_accessed_lesson_id'),
+    lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -47,6 +50,11 @@ export const courseEnrollments = pgTable(
       foreignColumns: [courses.tenantId, courses.id],
       name: 'fk_course_enrollments_course_tenant',
     }).onDelete('cascade'),
+    lastAccessedLessonTenantFk: foreignKey({
+      columns: [table.tenantId, table.lastAccessedLessonId],
+      foreignColumns: [lessons.tenantId, lessons.id],
+      name: 'fk_course_enrollments_last_accessed_lesson',
+    }).onDelete('set null'),
     uniqueLearnerCourse: uniqueIndex('idx_course_enrollments_unique').on(
       table.tenantId,
       table.courseId,

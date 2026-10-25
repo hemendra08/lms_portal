@@ -6,6 +6,8 @@ import {
   courses,
   db,
   enrollmentHistory,
+  lessonProgress,
+  lessons,
   tenantMemberships,
   users,
 } from '@learnsphere/db';
@@ -15,12 +17,13 @@ import {
   DropEnrollmentSchema,
   EnrollmentFilterQuerySchema,
   EnrollmentHistoryEntrySchema,
+  type EnrollmentProgressSummary,
   EnrollmentResponseSchema,
   EnrollmentRosterResponseSchema,
   SelfEnrollSchema,
   UpdateEnrollmentStatusSchema,
 } from '@learnsphere/shared';
-import { and, count, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -84,6 +87,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
     course?: Course;
     instructorName?: string;
     instructorEmail?: string;
+    progress?: EnrollmentProgressSummary | undefined;
   }) {
     const { enrollment } = row;
     return {
@@ -98,6 +102,9 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       completedAt: enrollment.completedAt?.toISOString() ?? null,
       droppedAt: enrollment.droppedAt?.toISOString() ?? null,
       droppedReason: enrollment.droppedReason,
+      lastAccessedLessonId: enrollment.lastAccessedLessonId ?? null,
+      lastAccessedAt: enrollment.lastAccessedAt?.toISOString() ?? null,
+      progress: row.progress,
       createdAt: enrollment.createdAt.toISOString(),
       updatedAt: enrollment.updatedAt.toISOString(),
       learner: row.learnerMembershipId
@@ -129,6 +136,68 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
           }
         : undefined,
     };
+  }
+
+  /**
+   * Helper: Efficient batch computation of progress for multiple enrollments
+   */
+  async function computeEnrollmentProgressMap(
+    tenantId: string,
+    enrollments: Array<{ id: string; courseId: string }>,
+  ): Promise<Map<string, EnrollmentProgressSummary>> {
+    const resultMap = new Map<string, EnrollmentProgressSummary>();
+    if (enrollments.length === 0) return resultMap;
+
+    const enrollmentIds = enrollments.map((e) => e.id);
+    const courseIds = Array.from(new Set(enrollments.map((e) => e.courseId)));
+
+    const courseLessons = await db
+      .select({ courseId: lessons.courseId })
+      .from(lessons)
+      .where(and(eq(lessons.tenantId, tenantId), inArray(lessons.courseId, courseIds)));
+
+    const totalPerCourse = new Map<string, number>();
+    for (const cl of courseLessons) {
+      totalPerCourse.set(cl.courseId, (totalPerCourse.get(cl.courseId) || 0) + 1);
+    }
+
+    const completedProgress = await db
+      .select({ enrollmentId: lessonProgress.enrollmentId })
+      .from(lessonProgress)
+      .where(
+        and(
+          eq(lessonProgress.tenantId, tenantId),
+          inArray(lessonProgress.enrollmentId, enrollmentIds),
+          eq(lessonProgress.completed, true),
+        ),
+      );
+
+    const completedPerEnrollment = new Map<string, number>();
+    for (const cp of completedProgress) {
+      completedPerEnrollment.set(
+        cp.enrollmentId,
+        (completedPerEnrollment.get(cp.enrollmentId) || 0) + 1,
+      );
+    }
+
+    for (const e of enrollments) {
+      const totalLessons = totalPerCourse.get(e.courseId) || 0;
+      const completedLessons = completedPerEnrollment.get(e.id) || 0;
+      const remainingLessons = Math.max(0, totalLessons - completedLessons);
+      const progressPercentage =
+        totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+      const isCompleted = completedLessons >= totalLessons && totalLessons > 0;
+
+      resultMap.set(e.id, {
+        totalLessons,
+        completedLessons,
+        remainingLessons,
+        progressPercentage,
+        isCompleted,
+      });
+    }
+
+    return resultMap;
   }
 
   /**
@@ -646,6 +715,11 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
+      const progressMap = await computeEnrollmentProgressMap(
+        tenant.id,
+        rows.map((r) => ({ id: r.enrollment.id, courseId: r.enrollment.courseId })),
+      );
+
       return reply.status(200).send({
         course: {
           id: course.id,
@@ -665,6 +739,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
             learnerRole: r.role,
             learnerName: r.name,
             learnerEmail: r.email,
+            progress: progressMap.get(r.enrollment.id),
           }),
         ),
       });
@@ -804,6 +879,11 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(...conditions))
         .orderBy(desc(courseEnrollments.enrolledAt));
 
+      const progressMap = await computeEnrollmentProgressMap(
+        tenant.id,
+        rows.map((r) => ({ id: r.enrollment.id, courseId: r.enrollment.courseId })),
+      );
+
       return reply.status(200).send(
         rows.map((r) =>
           formatEnrollmentDTO({
@@ -816,6 +896,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
             course: r.course,
             instructorName: r.instructorName,
             instructorEmail: r.instructorEmail,
+            progress: progressMap.get(r.enrollment.id),
           }),
         ),
       );

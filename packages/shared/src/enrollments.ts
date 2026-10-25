@@ -55,6 +55,18 @@ export const EnrollmentFilterQuerySchema = z.object({
 export type EnrollmentFilterQuery = z.infer<typeof EnrollmentFilterQuerySchema>;
 
 /**
+ * Enrollment Progress Summary DTO
+ */
+export const EnrollmentProgressSummarySchema = z.object({
+  totalLessons: z.number(),
+  completedLessons: z.number(),
+  remainingLessons: z.number(),
+  progressPercentage: z.number(),
+  isCompleted: z.boolean(),
+});
+export type EnrollmentProgressSummary = z.infer<typeof EnrollmentProgressSummarySchema>;
+
+/**
  * Individual Enrollment Response DTO
  */
 export const EnrollmentResponseSchema = z.object({
@@ -69,6 +81,9 @@ export const EnrollmentResponseSchema = z.object({
   completedAt: z.string().nullable().optional(),
   droppedAt: z.string().nullable().optional(),
   droppedReason: z.string().nullable().optional(),
+  lastAccessedLessonId: z.string().nullable().optional(),
+  lastAccessedAt: z.string().nullable().optional(),
+  progress: EnrollmentProgressSummarySchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   learner: z

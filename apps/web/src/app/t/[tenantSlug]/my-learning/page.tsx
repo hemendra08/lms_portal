@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import {
   useDropEnrollment,
   useMyLearning,
@@ -262,15 +263,35 @@ export default function MyLearningPage() {
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <User className="h-3.5 w-3.5" />
-                    <span>{course.instructorName || 'Instructor'}</span>
+                <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <User className="h-3.5 w-3.5" />
+                      <span>{course.instructorName || 'Instructor'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>Enrolled on {new Date(enrollment.enrolledAt).toLocaleDateString()}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span>Enrolled on {new Date(enrollment.enrolledAt).toLocaleDateString()}</span>
-                  </div>
+
+                  {/* Progress Indicator */}
+                  {enrollment.progress && (
+                    <div className="space-y-1 pt-1 border-t">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-foreground">
+                        <span>Progress ({enrollment.progress.progressPercentage}%)</span>
+                        <span className="text-muted-foreground">
+                          {enrollment.progress.completedLessons}/{enrollment.progress.totalLessons} lessons
+                        </span>
+                      </div>
+                      <Progress value={enrollment.progress.progressPercentage} className="h-1.5" />
+                      {enrollment.status === 'ACTIVE' && (
+                        <p className="text-[10px] text-muted-foreground">
+                          {enrollment.progress.remainingLessons} remaining
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
 
                 {/* Card Footer Actions */}
@@ -278,7 +299,13 @@ export default function MyLearningPage() {
                   {enrollment.status === 'ACTIVE' && (
                     <>
                       <Button asChild size="sm" className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700">
-                        <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
+                        <Link
+                          href={`/t/${tenantSlug}/courses/${course.id}/learn${
+                            enrollment.lastAccessedLessonId
+                              ? `?lesson=${enrollment.lastAccessedLessonId}`
+                              : ''
+                          }`}
+                        >
                           <PlayCircle className="h-4 w-4" />
                           <span>Resume Learning</span>
                         </Link>
@@ -297,7 +324,13 @@ export default function MyLearningPage() {
                   {enrollment.status === 'COMPLETED' && (
                     <>
                       <Button asChild size="sm" variant="outline" className="w-full gap-1.5">
-                        <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
+                        <Link
+                          href={`/t/${tenantSlug}/courses/${course.id}/learn${
+                            enrollment.lastAccessedLessonId
+                              ? `?lesson=${enrollment.lastAccessedLessonId}`
+                              : ''
+                          }`}
+                        >
                           <PlayCircle className="h-4 w-4" />
                           <span>Review Lessons</span>
                         </Link>

@@ -57,3 +57,46 @@ export const lessonProgress = pgTable(
 
 export type LessonProgress = typeof lessonProgress.$inferSelect;
 export type NewLessonProgress = typeof lessonProgress.$inferInsert;
+
+/**
+ * Learning Activity History Table with Engine-Level Multi-Tenancy Invariant
+ * Records immutable learning actions (COMPLETED, UNCOMPLETED, ACCESSED)
+ */
+export const learningHistory = pgTable(
+  'learning_history',
+  {
+    id: text('id').notNull(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    enrollmentId: text('enrollment_id').notNull(),
+    lessonId: text('lesson_id').notNull(),
+    action: text('action').notNull(), // 'COMPLETED', 'UNCOMPLETED', 'ACCESSED'
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.tenantId, table.id] }),
+    idUnique: uniqueIndex('idx_learning_history_id_unique').on(table.id),
+    enrollmentTenantFk: foreignKey({
+      columns: [table.tenantId, table.enrollmentId],
+      foreignColumns: [courseEnrollments.tenantId, courseEnrollments.id],
+      name: 'fk_learning_history_enrollment_tenant',
+    }).onDelete('cascade'),
+    lessonTenantFk: foreignKey({
+      columns: [table.tenantId, table.lessonId],
+      foreignColumns: [lessons.tenantId, lessons.id],
+      name: 'fk_learning_history_lesson_tenant',
+    }).onDelete('cascade'),
+    enrollmentIdx: index('idx_learning_history_enrollment').on(
+      table.tenantId,
+      table.enrollmentId,
+    ),
+    createdIdx: index('idx_learning_history_created').on(
+      table.tenantId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type LearningHistoryEntry = typeof learningHistory.$inferSelect;
+export type NewLearningHistoryEntry = typeof learningHistory.$inferInsert;

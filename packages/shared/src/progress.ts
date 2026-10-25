@@ -32,13 +32,73 @@ export const CourseProgressResponseSchema = z.object({
   enrollmentStatus: EnrollmentStatusEnum,
   totalLessons: z.number(),
   completedLessons: z.number(),
+  remainingLessons: z.number(),
   progressPercentage: z.number(),
   isCompleted: z.boolean(),
   completedLessonIds: z.array(z.string()),
   lastAccessedLessonId: z.string().nullable().optional(),
+  lastAccessedAt: z.string().nullable().optional(),
   completedAt: z.string().nullable().optional(),
 });
 export type CourseProgressResponse = z.infer<typeof CourseProgressResponseSchema>;
+
+/**
+ * Record Lesson Access Response DTO
+ */
+export const RecordLessonAccessResponseSchema = z.object({
+  success: z.boolean(),
+  lastAccessedLessonId: z.string(),
+  lastAccessedAt: z.string(),
+});
+export type RecordLessonAccessResponse = z.infer<typeof RecordLessonAccessResponseSchema>;
+
+/**
+ * Learning Activity History Entry DTO
+ */
+export const LearningHistoryActionEnum = z.enum(['COMPLETED', 'UNCOMPLETED', 'ACCESSED']);
+export type LearningHistoryAction = z.infer<typeof LearningHistoryActionEnum>;
+
+export const LearningHistoryEntrySchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  enrollmentId: z.string(),
+  lessonId: z.string(),
+  lessonTitle: z.string().optional(),
+  action: LearningHistoryActionEnum,
+  createdAt: z.string(),
+});
+export type LearningHistoryEntry = z.infer<typeof LearningHistoryEntrySchema>;
+
+/**
+ * Instructor Detailed View of Student Progress
+ */
+export const StudentProgressDetailResponseSchema = z.object({
+  learner: z.object({
+    membershipId: z.string(),
+    userId: z.string(),
+    role: z.string(),
+    name: z.string(),
+    email: z.string(),
+  }),
+  enrollment: z.object({
+    id: z.string(),
+    status: EnrollmentStatusEnum,
+    enrolledAt: z.string(),
+    completedAt: z.string().nullable().optional(),
+    lastAccessedLessonId: z.string().nullable().optional(),
+    lastAccessedAt: z.string().nullable().optional(),
+  }),
+  progress: CourseProgressResponseSchema,
+  completedLessonsList: z.array(
+    z.object({
+      lessonId: z.string(),
+      title: z.string(),
+      completedAt: z.string(),
+    }),
+  ),
+  recentActivity: z.array(LearningHistoryEntrySchema),
+});
+export type StudentProgressDetailResponse = z.infer<typeof StudentProgressDetailResponseSchema>;
 
 /**
  * Player Lesson with Completion Status

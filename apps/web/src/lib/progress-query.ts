@@ -4,7 +4,10 @@ import { apiFetch } from '@/lib/api-client';
 import type {
   CoursePlayerResponse,
   CourseProgressResponse,
+  LearningHistoryEntry,
   LessonProgressResponse,
+  RecordLessonAccessResponse,
+  StudentProgressDetailResponse,
   ToggleLessonProgressInput,
 } from '@learnsphere/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +17,10 @@ export const PROGRESS_QUERY_KEYS = {
     ['tenant', tenantSlug, 'courses', courseId, 'player'] as const,
   progress: (tenantSlug: string, courseId: string) =>
     ['tenant', tenantSlug, 'courses', courseId, 'progress'] as const,
+  history: (tenantSlug: string, courseId: string) =>
+    ['tenant', tenantSlug, 'courses', courseId, 'progress', 'history'] as const,
+  studentProgress: (tenantSlug: string, courseId: string, enrollmentId: string) =>
+    ['tenant', tenantSlug, 'courses', courseId, 'enrollments', enrollmentId, 'progress'] as const,
 };
 
 /**
@@ -26,8 +33,12 @@ export function useCoursePlayer(tenantSlug: string, courseId: string) {
       apiFetch<CoursePlayerResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/player`),
     enabled: Boolean(tenantSlug && courseId),
     retry: (failureCount, error: any) => {
-      // Do not retry on authorization or not-found errors
-      if (error?.status === 403 || error?.status === 404 || error?.statusCode === 403 || error?.statusCode === 404) {
+      if (
+        error?.status === 403 ||
+        error?.status === 404 ||
+        error?.statusCode === 403 ||
+        error?.statusCode === 404
+      ) {
         return false;
       }
       return failureCount < 2;
@@ -45,6 +56,32 @@ export function useCourseProgress(tenantSlug: string, courseId: string) {
       apiFetch<CourseProgressResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/progress`),
     enabled: Boolean(tenantSlug && courseId),
     retry: false,
+  });
+}
+
+/**
+ * Record lesson access for "Resume Learning" tracking
+ */
+export function useRecordLessonAccess(tenantSlug: string, courseId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (lessonId: string) =>
+      apiFetch<RecordLessonAccessResponse>(
+        `/api/v1/t/${tenantSlug}/courses/${courseId}/lessons/${lessonId}/access`,
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ['my-learning', tenantSlug],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['my-enrollment', tenantSlug, courseId],
+      });
+    },
   });
 }
 
@@ -77,11 +114,46 @@ export function useToggleLessonProgress(tenantSlug: string, courseId: string) {
         queryKey: PROGRESS_QUERY_KEYS.progress(tenantSlug, courseId),
       });
       queryClient.invalidateQueries({
+        queryKey: PROGRESS_QUERY_KEYS.history(tenantSlug, courseId),
+      });
+      queryClient.invalidateQueries({
         queryKey: ['my-learning', tenantSlug],
       });
       queryClient.invalidateQueries({
         queryKey: ['my-enrollment', tenantSlug, courseId],
       });
     },
+  });
+}
+
+/**
+ * Fetch student's learning activity timeline in this course
+ */
+export function useLearningHistory(tenantSlug: string, courseId: string) {
+  return useQuery<LearningHistoryEntry[]>({
+    queryKey: PROGRESS_QUERY_KEYS.history(tenantSlug, courseId),
+    queryFn: () =>
+      apiFetch<LearningHistoryEntry[]>(
+        `/api/v1/t/${tenantSlug}/courses/${courseId}/progress/history`,
+      ),
+    enabled: Boolean(tenantSlug && courseId),
+  });
+}
+
+/**
+ * Fetch detailed student progress breakdown for Instructor / Admin view
+ */
+export function useStudentProgressDetail(
+  tenantSlug: string,
+  courseId: string,
+  enrollmentId: string | null,
+) {
+  return useQuery<StudentProgressDetailResponse>({
+    queryKey: PROGRESS_QUERY_KEYS.studentProgress(tenantSlug, courseId, enrollmentId || ''),
+    queryFn: () =>
+      apiFetch<StudentProgressDetailResponse>(
+        `/api/v1/t/${tenantSlug}/courses/${courseId}/enrollments/${enrollmentId}/progress`,
+      ),
+    enabled: Boolean(tenantSlug && courseId && enrollmentId),
   });
 }

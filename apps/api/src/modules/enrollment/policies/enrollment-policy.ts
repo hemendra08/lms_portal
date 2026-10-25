@@ -46,6 +46,10 @@ export function canViewRoster(membership: TenantMembership, course: Course): boo
   return canAssignEnrollment(membership, course);
 }
 
+export function canViewStudentProgress(membership: TenantMembership, course: Course): boolean {
+  return canAssignEnrollment(membership, course);
+}
+
 export function canDropEnrollment(
   membership: TenantMembership,
   course: Course,

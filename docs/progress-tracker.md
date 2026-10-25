@@ -126,10 +126,14 @@
 
 #### [x] Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
 - [x] Define `lesson_progress` table with composite unique `(tenant_id, enrollment_id, lesson_id)`
-- [x] Implement lesson completion toggle and deterministic progress calculation: `(completed / total) * 100`
-- [x] Automatically update enrollment status to `COMPLETED` upon reaching 100%
-- [x] Build distraction-free Lesson Player view with collapsible syllabus in `apps/web`
-- [x] Verify un-enrolled students receive `403 Forbidden` accessing lesson player
+- [x] Define `learning_history` table for immutable learning action logging (COMPLETED, UNCOMPLETED, ACCESSED)
+- [x] Add `last_accessed_lesson_id` and `last_accessed_at` tracking on `course_enrollments` for resume learning
+- [x] Implement lesson completion toggle, access tracking, and deterministic progress calculation: `(completed / total) * 100`
+- [x] Automatically update enrollment status to `COMPLETED` upon reaching 100% and revert to `ACTIVE` if uncompleted
+- [x] Implement instructor view of authorized students' progress breakdown (`GET /enrollments/:enrollmentId/progress`)
+- [x] Enrich `my-learning`, `dashboard`, and `roster` APIs with real-time progress calculations and remaining counts
+- [x] Build distraction-free Lesson Player view, student dashboard indicators, and instructor roster progress modal in `apps/web`
+- [x] Verify role authorization (403 for non-instructors) and cross-tenant IDOR attack protection (404)
 
 #### [ ] Milestone 12: Assessments, Quiz Engine & Server-Side Grading (`M12-ASSESSMENTS-GRADING`)
 - [ ] Define `quizzes`, `quiz_questions`, `question_options`, `quiz_attempts`, `attempt_answers`

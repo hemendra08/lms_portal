@@ -6,6 +6,7 @@ import {
   courses,
   db,
   enrollmentHistory,
+  learningHistory,
   lessonProgress,
   lessons,
   tenantMemberships,
@@ -15,15 +16,21 @@ import {
   ApiErrorResponseSchema,
   CoursePlayerResponseSchema,
   CourseProgressResponseSchema,
+  LearningHistoryEntrySchema,
+  RecordLessonAccessResponseSchema,
+  StudentProgressDetailResponseSchema,
   ToggleLessonProgressSchema,
 } from '@learnsphere/shared';
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
 import { logAuditEvent } from '../../tenancy/services/audit';
-import { canAccessLearningPlayer } from '../policies/enrollment-policy';
+import {
+  canAccessLearningPlayer,
+  canViewStudentProgress,
+} from '../policies/enrollment-policy';
 
 export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -151,6 +158,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
 
       const totalLessons = allLessons.length;
       const completedLessons = completedLessonIds.size;
+      const remainingLessons = Math.max(0, totalLessons - completedLessons);
       const progressPercentage =
         totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
       const isCompleted = completedLessons >= totalLessons && totalLessons > 0;
@@ -204,9 +212,12 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           enrollmentStatus: (enrollment?.status as 'ACTIVE' | 'COMPLETED' | 'DROPPED') ?? 'ACTIVE',
           totalLessons,
           completedLessons,
+          remainingLessons,
           progressPercentage,
           isCompleted,
           completedLessonIds: Array.from(completedLessonIds),
+          lastAccessedLessonId: enrollment?.lastAccessedLessonId ?? null,
+          lastAccessedAt: enrollment?.lastAccessedAt?.toISOString() ?? null,
           completedAt: enrollment?.completedAt?.toISOString() ?? null,
         },
         modules: modulesWithLessons,
@@ -298,6 +309,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const completedLessons = completedLessonIds.length;
+      const remainingLessons = Math.max(0, totalLessons - completedLessons);
       const progressPercentage =
         totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
       const isCompleted = completedLessons >= totalLessons && totalLessons > 0;
@@ -308,16 +320,140 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         enrollmentStatus: (enrollment?.status as 'ACTIVE' | 'COMPLETED' | 'DROPPED') ?? 'ACTIVE',
         totalLessons,
         completedLessons,
+        remainingLessons,
         progressPercentage,
         isCompleted,
         completedLessonIds,
+        lastAccessedLessonId: enrollment?.lastAccessedLessonId ?? null,
+        lastAccessedAt: enrollment?.lastAccessedAt?.toISOString() ?? null,
         completedAt: enrollment?.completedAt?.toISOString() ?? null,
       });
     },
   );
 
   /**
-   * 3. Toggle / Update Lesson Completion
+   * 3. Record Lesson Access (Resume Learning Tracker)
+   * POST /t/:tenantSlug/courses/:courseId/lessons/:lessonId/access
+   */
+  app.post(
+    '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/access',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Record that a learner accessed a lesson for resume learning tracking',
+        tags: ['Enrollment'],
+        params: z.object({
+          tenantSlug: z.string(),
+          courseId: z.string(),
+          lessonId: z.string(),
+        }),
+        response: {
+          200: RecordLessonAccessResponseSchema,
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const { courseId, lessonId } = request.params as {
+        tenantSlug: string;
+        courseId: string;
+        lessonId: string;
+      };
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      const course = await findTenantCourse(tenant.id, courseId);
+      if (!course) {
+        return reply.status(404).send({
+          code: 'COURSE_NOT_FOUND',
+          message: 'Course not found in this organization.',
+        });
+      }
+
+      const [lesson] = await db
+        .select()
+        .from(lessons)
+        .where(
+          and(
+            eq(lessons.tenantId, tenant.id),
+            eq(lessons.courseId, course.id),
+            eq(lessons.id, lessonId),
+          ),
+        )
+        .limit(1);
+
+      if (!lesson) {
+        return reply.status(404).send({
+          code: 'LESSON_NOT_FOUND',
+          message: 'Lesson not found in this course.',
+        });
+      }
+
+      const [enrollment] = await db
+        .select()
+        .from(courseEnrollments)
+        .where(
+          and(
+            eq(courseEnrollments.tenantId, tenant.id),
+            eq(courseEnrollments.courseId, course.id),
+            eq(courseEnrollments.learnerMembershipId, membership.id),
+          ),
+        )
+        .limit(1);
+
+      if (!enrollment || enrollment.status === 'DROPPED') {
+        return reply.status(403).send({
+          code: 'ENROLLMENT_REQUIRED',
+          message: 'You must have an active enrollment in this course to access lessons.',
+        });
+      }
+
+      const now = new Date();
+
+      // Update enrollment last accessed lesson
+      await db
+        .update(courseEnrollments)
+        .set({
+          lastAccessedLessonId: lesson.id,
+          lastAccessedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(courseEnrollments.tenantId, tenant.id),
+            eq(courseEnrollments.id, enrollment.id),
+          ),
+        );
+
+      // Record access in learning history
+      await db.insert(learningHistory).values({
+        id: randomUUID(),
+        tenantId: tenant.id,
+        enrollmentId: enrollment.id,
+        lessonId: lesson.id,
+        action: 'ACCESSED',
+        createdAt: now,
+      });
+
+      return reply.status(200).send({
+        success: true,
+        lastAccessedLessonId: lesson.id,
+        lastAccessedAt: now.toISOString(),
+      });
+    },
+  );
+
+  /**
+   * 4. Toggle / Update Lesson Completion
    * POST /t/:tenantSlug/courses/:courseId/lessons/:lessonId/progress
    */
   app.post(
@@ -408,6 +544,8 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const now = new Date();
+
       // Query existing progress record
       const [existingProgress] = await db
         .select()
@@ -426,8 +564,8 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           .update(lessonProgress)
           .set({
             completed,
-            completedAt: completed ? new Date() : existingProgress.completedAt,
-            updatedAt: new Date(),
+            completedAt: completed ? now : existingProgress.completedAt,
+            updatedAt: now,
           })
           .where(
             and(
@@ -442,9 +580,34 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           enrollmentId: enrollment.id,
           lessonId: lesson.id,
           completed,
-          completedAt: new Date(),
+          completedAt: now,
         });
       }
+
+      // Record in learning history timeline
+      await db.insert(learningHistory).values({
+        id: randomUUID(),
+        tenantId: tenant.id,
+        enrollmentId: enrollment.id,
+        lessonId: lesson.id,
+        action: completed ? 'COMPLETED' : 'UNCOMPLETED',
+        createdAt: now,
+      });
+
+      // Update last accessed lesson on enrollment
+      await db
+        .update(courseEnrollments)
+        .set({
+          lastAccessedLessonId: lesson.id,
+          lastAccessedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(courseEnrollments.tenantId, tenant.id),
+            eq(courseEnrollments.id, enrollment.id),
+          ),
+        );
 
       // Recalculate course progress
       const courseLessonList = await db
@@ -467,6 +630,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
 
       const completedLessonIds = completedProgressRows.map((p) => p.lessonId);
       const completedLessons = completedLessonIds.length;
+      const remainingLessons = Math.max(0, totalLessons - completedLessons);
       const progressPercentage =
         totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
       const isCompleted = completedLessons >= totalLessons && totalLessons > 0;
@@ -476,7 +640,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Auto-transition to COMPLETED when 100% reached
       if (isCompleted && enrollment.status !== 'COMPLETED') {
-        completedAtDate = new Date();
+        completedAtDate = now;
         currentEnrollmentStatus = 'COMPLETED';
 
         await db
@@ -484,7 +648,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           .set({
             status: 'COMPLETED',
             completedAt: completedAtDate,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(
             and(
@@ -521,7 +685,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           .set({
             status: 'ACTIVE',
             completedAt: null,
-            updatedAt: new Date(),
+            updatedAt: now,
           })
           .where(
             and(
@@ -556,11 +720,308 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         enrollmentStatus: currentEnrollmentStatus as 'ACTIVE' | 'COMPLETED' | 'DROPPED',
         totalLessons,
         completedLessons,
+        remainingLessons,
         progressPercentage,
         isCompleted,
         completedLessonIds,
         lastAccessedLessonId: lesson.id,
+        lastAccessedAt: now.toISOString(),
         completedAt: completedAtDate?.toISOString() ?? null,
+      });
+    },
+  );
+
+  /**
+   * 5. Learning Activity History
+   * GET /t/:tenantSlug/courses/:courseId/progress/history
+   */
+  app.get(
+    '/t/:tenantSlug/courses/:courseId/progress/history',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: "Get current learner's learning activity timeline in this course",
+        tags: ['Enrollment'],
+        params: z.object({ tenantSlug: z.string(), courseId: z.string() }),
+        response: {
+          200: z.array(LearningHistoryEntrySchema),
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const { courseId } = request.params as { tenantSlug: string; courseId: string };
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      const course = await findTenantCourse(tenant.id, courseId);
+      if (!course) {
+        return reply.status(404).send({
+          code: 'COURSE_NOT_FOUND',
+          message: 'Course not found in this organization.',
+        });
+      }
+
+      const [enrollment] = await db
+        .select()
+        .from(courseEnrollments)
+        .where(
+          and(
+            eq(courseEnrollments.tenantId, tenant.id),
+            eq(courseEnrollments.courseId, course.id),
+            eq(courseEnrollments.learnerMembershipId, membership.id),
+          ),
+        )
+        .limit(1);
+
+      if (!enrollment) {
+        return reply.status(403).send({
+          code: 'ENROLLMENT_REQUIRED',
+          message: 'You must be enrolled in this course to view learning history.',
+        });
+      }
+
+      const historyRows = await db
+        .select({
+          history: learningHistory,
+          lessonTitle: lessons.title,
+        })
+        .from(learningHistory)
+        .innerJoin(
+          lessons,
+          and(
+            eq(learningHistory.lessonId, lessons.id),
+            eq(learningHistory.tenantId, lessons.tenantId),
+          ),
+        )
+        .where(
+          and(
+            eq(learningHistory.tenantId, tenant.id),
+            eq(learningHistory.enrollmentId, enrollment.id),
+          ),
+        )
+        .orderBy(desc(learningHistory.createdAt))
+        .limit(50);
+
+      return reply.status(200).send(
+        historyRows.map((r) => ({
+          id: r.history.id,
+          tenantId: r.history.tenantId,
+          enrollmentId: r.history.enrollmentId,
+          lessonId: r.history.lessonId,
+          lessonTitle: r.lessonTitle,
+          action: r.history.action as 'COMPLETED' | 'UNCOMPLETED' | 'ACCESSED',
+          createdAt: r.history.createdAt.toISOString(),
+        })),
+      );
+    },
+  );
+
+  /**
+   * 6. Instructor View of Authorized Student's Progress Breakdown
+   * GET /t/:tenantSlug/courses/:courseId/enrollments/:enrollmentId/progress
+   */
+  app.get(
+    '/t/:tenantSlug/courses/:courseId/enrollments/:enrollmentId/progress',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: "Instructor/Admin view of an enrolled student's detailed progress breakdown",
+        tags: ['Enrollment'],
+        params: z.object({
+          tenantSlug: z.string(),
+          courseId: z.string(),
+          enrollmentId: z.string(),
+        }),
+        response: {
+          200: StudentProgressDetailResponseSchema,
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const { courseId, enrollmentId } = request.params as {
+        tenantSlug: string;
+        courseId: string;
+        enrollmentId: string;
+      };
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      const course = await findTenantCourse(tenant.id, courseId);
+      if (!course) {
+        return reply.status(404).send({
+          code: 'COURSE_NOT_FOUND',
+          message: 'Course not found in this organization.',
+        });
+      }
+
+      // Check instructor/admin authorization
+      if (!canViewStudentProgress(membership, course)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'Only instructors and administrators can view individual student progress.',
+        });
+      }
+
+      // Query the targeted student enrollment with tenant isolation
+      const [enrollmentRow] = await db
+        .select({
+          enrollment: courseEnrollments,
+          member: tenantMemberships,
+          user: users,
+        })
+        .from(courseEnrollments)
+        .innerJoin(
+          tenantMemberships,
+          and(
+            eq(courseEnrollments.learnerMembershipId, tenantMemberships.id),
+            eq(courseEnrollments.tenantId, tenantMemberships.organizationId),
+          ),
+        )
+        .innerJoin(users, eq(tenantMemberships.userId, users.id))
+        .where(
+          and(
+            eq(courseEnrollments.tenantId, tenant.id),
+            eq(courseEnrollments.courseId, course.id),
+            eq(courseEnrollments.id, enrollmentId),
+          ),
+        )
+        .limit(1);
+
+      if (!enrollmentRow) {
+        return reply.status(404).send({
+          code: 'ENROLLMENT_NOT_FOUND',
+          message: 'Student enrollment record not found in this course.',
+        });
+      }
+
+      const { enrollment, member, user } = enrollmentRow;
+
+      // Query all published lessons in course
+      const allLessons = await db
+        .select({ id: lessons.id, title: lessons.title })
+        .from(lessons)
+        .where(and(eq(lessons.tenantId, tenant.id), eq(lessons.courseId, course.id)));
+
+      const totalLessons = allLessons.length;
+
+      // Query completed lessons for this student
+      const progressRecords = await db
+        .select({
+          lessonId: lessonProgress.lessonId,
+          completed: lessonProgress.completed,
+          completedAt: lessonProgress.completedAt,
+          title: lessons.title,
+        })
+        .from(lessonProgress)
+        .innerJoin(
+          lessons,
+          and(
+            eq(lessonProgress.lessonId, lessons.id),
+            eq(lessonProgress.tenantId, lessons.tenantId),
+          ),
+        )
+        .where(
+          and(
+            eq(lessonProgress.tenantId, tenant.id),
+            eq(lessonProgress.enrollmentId, enrollment.id),
+            eq(lessonProgress.completed, true),
+          ),
+        );
+
+      const completedLessonIds = progressRecords.map((p) => p.lessonId);
+      const completedLessons = completedLessonIds.length;
+      const remainingLessons = Math.max(0, totalLessons - completedLessons);
+      const progressPercentage =
+        totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+      const isCompleted = completedLessons >= totalLessons && totalLessons > 0;
+
+      // Query recent activity history for this student
+      const activityRows = await db
+        .select({
+          history: learningHistory,
+          lessonTitle: lessons.title,
+        })
+        .from(learningHistory)
+        .innerJoin(
+          lessons,
+          and(
+            eq(learningHistory.lessonId, lessons.id),
+            eq(learningHistory.tenantId, lessons.tenantId),
+          ),
+        )
+        .where(
+          and(
+            eq(learningHistory.tenantId, tenant.id),
+            eq(learningHistory.enrollmentId, enrollment.id),
+          ),
+        )
+        .orderBy(desc(learningHistory.createdAt))
+        .limit(20);
+
+      return reply.status(200).send({
+        learner: {
+          membershipId: member.id,
+          userId: user.id,
+          role: member.role,
+          name: user.name,
+          email: user.email,
+        },
+        enrollment: {
+          id: enrollment.id,
+          status: enrollment.status as 'ACTIVE' | 'COMPLETED' | 'DROPPED',
+          enrolledAt: enrollment.enrolledAt.toISOString(),
+          completedAt: enrollment.completedAt?.toISOString() ?? null,
+          lastAccessedLessonId: enrollment.lastAccessedLessonId ?? null,
+          lastAccessedAt: enrollment.lastAccessedAt?.toISOString() ?? null,
+        },
+        progress: {
+          courseId: course.id,
+          enrollmentId: enrollment.id,
+          enrollmentStatus: enrollment.status as 'ACTIVE' | 'COMPLETED' | 'DROPPED',
+          totalLessons,
+          completedLessons,
+          remainingLessons,
+          progressPercentage,
+          isCompleted,
+          completedLessonIds,
+          lastAccessedLessonId: enrollment.lastAccessedLessonId ?? null,
+          lastAccessedAt: enrollment.lastAccessedAt?.toISOString() ?? null,
+          completedAt: enrollment.completedAt?.toISOString() ?? null,
+        },
+        completedLessonsList: progressRecords.map((p) => ({
+          lessonId: p.lessonId,
+          title: p.title,
+          completedAt: p.completedAt.toISOString(),
+        })),
+        recentActivity: activityRows.map((a) => ({
+          id: a.history.id,
+          tenantId: a.history.tenantId,
+          enrollmentId: a.history.enrollmentId,
+          lessonId: a.history.lessonId,
+          lessonTitle: a.lessonTitle,
+          action: a.history.action as 'COMPLETED' | 'UNCOMPLETED' | 'ACCESSED',
+          createdAt: a.history.createdAt.toISOString(),
+        })),
       });
     },
   );

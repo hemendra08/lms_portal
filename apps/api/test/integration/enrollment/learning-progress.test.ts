@@ -19,6 +19,7 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
   let moduleId: string;
   let lessonId1: string;
   let lessonId2: string;
+  let enrollmentIdA1: string;
 
   beforeAll(async () => {
     app = await buildApp();
@@ -165,6 +166,7 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
       payload: {},
     });
     expect(resEnroll.statusCode).toBe(201);
+    enrollmentIdA1 = JSON.parse(resEnroll.payload).id;
   });
 
   afterAll(async () => {
@@ -304,5 +306,107 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
       payload: { completed: true },
     });
     expect(resCross2.statusCode).toBe(404);
+  });
+
+  it('9. Enrolled student can record lesson access for resume learning tracking', async () => {
+    const resAccess = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId2}/access`,
+      headers: { authorization: studentA1.authHeader },
+    });
+
+    expect(resAccess.statusCode).toBe(200);
+    const body = JSON.parse(resAccess.payload);
+    expect(body.success).toBe(true);
+    expect(body.lastAccessedLessonId).toBe(lessonId2);
+    expect(body.lastAccessedAt).toBeDefined();
+
+    // Verify GET /progress returns lastAccessedLessonId and remainingLessons
+    const resProg = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/progress`,
+      headers: { authorization: studentA1.authHeader },
+    });
+    expect(resProg.statusCode).toBe(200);
+    const progBody = JSON.parse(resProg.payload);
+    expect(progBody.lastAccessedLessonId).toBe(lessonId2);
+    expect(progBody.remainingLessons).toBe(1);
+    expect(progBody.completedLessons).toBe(1);
+    expect(progBody.totalLessons).toBe(2);
+  });
+
+  it('10. Enrolled student can fetch chronological learning activity history', async () => {
+    const resHist = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/progress/history`,
+      headers: { authorization: studentA1.authHeader },
+    });
+
+    expect(resHist.statusCode).toBe(200);
+    const historyList = JSON.parse(resHist.payload);
+    expect(historyList.length).toBeGreaterThanOrEqual(2);
+    // Recent actions should include ACCESSED, COMPLETED, or UNCOMPLETED
+    const actions = historyList.map((h: any) => h.action);
+    expect(actions).toContain('ACCESSED');
+    expect(historyList[0].lessonTitle).toBeDefined();
+  });
+
+  it('11. Instructor/Admin can view authorized student detailed progress breakdown', async () => {
+    const resDetail = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/enrollments/${enrollmentIdA1}/progress`,
+      headers: { authorization: ownerA.authHeader },
+    });
+
+    expect(resDetail.statusCode).toBe(200);
+    const detail = JSON.parse(resDetail.payload);
+    expect(detail.learner.name).toBe('Student A1');
+    expect(detail.enrollment.id).toBe(enrollmentIdA1);
+    expect(detail.progress.totalLessons).toBe(2);
+    expect(detail.progress.completedLessons).toBe(1);
+    expect(detail.progress.remainingLessons).toBe(1);
+    expect(detail.completedLessonsList).toHaveLength(1);
+    expect(detail.completedLessonsList[0].lessonId).toBe(lessonId1);
+    expect(detail.recentActivity.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('12. Non-instructor student cannot inspect another learner progress breakdown (403 Forbidden)', async () => {
+    const resDenied = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/enrollments/${enrollmentIdA1}/progress`,
+      headers: { authorization: studentA2.authHeader },
+    });
+
+    expect(resDenied.statusCode).toBe(403);
+    expect(JSON.parse(resDenied.payload).code).toBe('FORBIDDEN');
+  });
+
+  it('13. Cross-Tenant IDOR: Tenant B student cannot access Student A1 progress breakdown (404)', async () => {
+    const resCross = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugB}/courses/${courseId}/enrollments/${enrollmentIdA1}/progress`,
+      headers: { authorization: studentB.authHeader },
+    });
+
+    expect(resCross.statusCode).toBe(404);
+  });
+
+  it('14. GET /my-learning returns enriched real progress indicators and lastAccessedLessonId', async () => {
+    const resMy = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/my-learning`,
+      headers: { authorization: studentA1.authHeader },
+    });
+
+    expect(resMy.statusCode).toBe(200);
+    const enrollments = JSON.parse(resMy.payload);
+    expect(enrollments).toHaveLength(1);
+    const myCourse = enrollments[0];
+    expect(myCourse.lastAccessedLessonId).toBe(lessonId2);
+    expect(myCourse.progress).toBeDefined();
+    expect(myCourse.progress.totalLessons).toBe(2);
+    expect(myCourse.progress.completedLessons).toBe(1);
+    expect(myCourse.progress.remainingLessons).toBe(1);
+    expect(myCourse.progress.progressPercentage).toBe(50);
   });
 });

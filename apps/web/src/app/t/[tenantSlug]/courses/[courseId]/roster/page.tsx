@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
 import {
   Select,
   SelectContent,
@@ -50,10 +51,12 @@ import {
   useEnrollmentHistory,
   useUpdateEnrollmentStatus,
 } from '@/lib/enrollment-query';
+import { useStudentProgressDetail } from '@/lib/progress-query';
 import { useTenantMembers } from '@/lib/tenancy-query';
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Clock,
   History,
@@ -92,6 +95,10 @@ export default function CourseRosterPage() {
   const [dropStudentName, setDropStudentName] = useState('');
   const [dropReason, setDropReason] = useState('');
 
+  // Student Progress Breakdown Modal State
+  const [progressEnrollmentId, setProgressEnrollmentId] = useState<string | null>(null);
+  const [progressStudentName, setProgressStudentName] = useState('');
+
   const filterStatusParam = statusFilter === 'ALL' ? undefined : statusFilter;
   const { data: rosterData, isLoading, error } = useCourseRoster(tenantSlug, courseId, {
     status: filterStatusParam,
@@ -104,6 +111,9 @@ export default function CourseRosterPage() {
     courseId,
     historyEnrollmentId,
   );
+
+  const { data: studentProgressData, isLoading: isStudentProgressLoading } =
+    useStudentProgressDetail(tenantSlug, courseId, progressEnrollmentId);
 
   const assignMutation = useAssignEnrollment(tenantSlug, courseId);
   const dropMutation = useDropEnrollment(tenantSlug, courseId);
@@ -324,6 +334,7 @@ export default function CourseRosterPage() {
                 <TableHead>Student</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Progress</TableHead>
                 <TableHead>Enrolled At</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -372,6 +383,22 @@ export default function CourseRosterPage() {
                     )}
                   </TableCell>
 
+                  <TableCell>
+                    {e.progress ? (
+                      <div className="space-y-1 w-28">
+                        <div className="flex items-center justify-between text-[11px] font-medium">
+                          <span>{e.progress.progressPercentage}%</span>
+                          <span className="text-[10px] text-muted-foreground">
+                            {e.progress.completedLessons}/{e.progress.totalLessons}
+                          </span>
+                        </div>
+                        <Progress value={e.progress.progressPercentage} className="h-1.5" />
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+
                   <TableCell className="text-xs text-muted-foreground">
                     {new Date(e.enrolledAt).toLocaleDateString()}
                   </TableCell>
@@ -383,8 +410,21 @@ export default function CourseRosterPage() {
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
+                      <DropdownMenuContent align="end" className="w-52">
                         <DropdownMenuLabel>Manage Enrollment</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setProgressEnrollmentId(e.id);
+                            setProgressStudentName(e.learner?.name || 'Student');
+                          }}
+                          className="gap-2 cursor-pointer font-medium text-primary"
+                        >
+                          <BookOpen className="h-4 w-4" />
+                          <span>View Student Progress</span>
+                        </DropdownMenuItem>
+
                         <DropdownMenuSeparator />
 
                         {e.status !== 'COMPLETED' && (
@@ -597,6 +637,152 @@ export default function CourseRosterPage() {
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setHistoryEnrollmentId(null)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: View Student Progress Breakdown */}
+      <Dialog
+        open={Boolean(progressEnrollmentId)}
+        onOpenChange={(open) => !open && setProgressEnrollmentId(null)}
+      >
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-primary" />
+              <span>Student Progress: {progressStudentName}</span>
+            </DialogTitle>
+            <DialogDescription>
+              Detailed lesson completion records and learning activity history.
+            </DialogDescription>
+          </DialogHeader>
+
+          {isStudentProgressLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center space-y-3">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-xs text-muted-foreground">Loading progress details...</p>
+            </div>
+          ) : !studentProgressData ? (
+            <p className="text-sm text-muted-foreground text-center py-6">
+              No progress records found for this student.
+            </p>
+          ) : (
+            <div className="space-y-5 pt-2">
+              {/* Progress Summary Card */}
+              <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Course Completion
+                  </span>
+                  <Badge
+                    variant={studentProgressData.progress.isCompleted ? 'default' : 'secondary'}
+                    className="text-xs font-semibold"
+                  >
+                    {studentProgressData.progress.progressPercentage}% Completed
+                  </Badge>
+                </div>
+                <Progress value={studentProgressData.progress.progressPercentage} className="h-2" />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    {studentProgressData.progress.completedLessons} completed,{' '}
+                    {studentProgressData.progress.remainingLessons} remaining
+                  </span>
+                  <span>Total: {studentProgressData.progress.totalLessons} lessons</span>
+                </div>
+              </div>
+
+              {/* Completed Lessons Checklist */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>
+                    Completed Lessons ({studentProgressData.completedLessonsList.length})
+                  </span>
+                </h4>
+                {studentProgressData.completedLessonsList.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic border rounded-lg p-3 text-center border-dashed">
+                    No lessons completed yet.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto border rounded-lg p-2 bg-card">
+                    {studentProgressData.completedLessonsList.map((les) => (
+                      <div
+                        key={les.lessonId}
+                        className="flex items-center justify-between p-1.5 text-xs rounded hover:bg-muted/50"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                          <span className="truncate font-medium">{les.title}</span>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
+                          {new Date(les.completedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Recent Learning Activity Timeline */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <History className="h-3.5 w-3.5 text-primary" />
+                  <span>Recent Learning Activity History</span>
+                </h4>
+                {studentProgressData.recentActivity.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic border rounded-lg p-3 text-center border-dashed">
+                    No recent activity records.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3 bg-card">
+                    {studentProgressData.recentActivity.map((act) => (
+                      <div
+                        key={act.id}
+                        className="flex items-start justify-between gap-2 border-b last:border-0 pb-1.5 last:pb-0 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant="outline"
+                              className={`text-[9px] px-1 py-0 ${
+                                act.action === 'COMPLETED'
+                                  ? 'border-emerald-500 text-emerald-600'
+                                  : act.action === 'ACCESSED'
+                                    ? 'border-blue-500 text-blue-600'
+                                    : 'border-muted-foreground text-muted-foreground'
+                              }`}
+                            >
+                              {act.action}
+                            </Badge>
+                            <span className="font-medium text-foreground">
+                              {act.lessonTitle || 'Lesson'}
+                            </span>
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground shrink-0">
+                          {new Date(act.createdAt).toLocaleString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setProgressEnrollmentId(null)}
+            >
               Close
             </Button>
           </DialogFooter>

@@ -142,5 +142,23 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const progB = PROGRESS_QUERY_KEYS.progress('tenant-b', 'course-1');
     expect(progA).toEqual(['tenant', 'tenant-a', 'courses', 'course-1', 'progress']);
     expect(progA).not.toEqual(progB);
+
+    const histA = PROGRESS_QUERY_KEYS.history('tenant-a', 'course-1');
+    const histB = PROGRESS_QUERY_KEYS.history('tenant-b', 'course-1');
+    expect(histA).toEqual(['tenant', 'tenant-a', 'courses', 'course-1', 'progress', 'history']);
+    expect(histA).not.toEqual(histB);
+
+    const spA = PROGRESS_QUERY_KEYS.studentProgress('tenant-a', 'course-1', 'enroll-1');
+    const spB = PROGRESS_QUERY_KEYS.studentProgress('tenant-b', 'course-1', 'enroll-1');
+    expect(spA).toEqual([
+      'tenant',
+      'tenant-a',
+      'courses',
+      'course-1',
+      'enrollments',
+      'enroll-1',
+      'progress',
+    ]);
+    expect(spA).not.toEqual(spB);
   });
 });

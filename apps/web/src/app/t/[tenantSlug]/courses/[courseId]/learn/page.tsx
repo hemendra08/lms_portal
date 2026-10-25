@@ -7,7 +7,11 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
 import { useLessonDetails } from '@/lib/curriculum-query';
-import { useCoursePlayer, useToggleLessonProgress } from '@/lib/progress-query';
+import {
+  useCoursePlayer,
+  useRecordLessonAccess,
+  useToggleLessonProgress,
+} from '@/lib/progress-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -201,6 +205,9 @@ export default function StudentLearnPage() {
   // Toggle progress mutation
   const toggleProgressMutation = useToggleLessonProgress(tenantSlug, courseId);
 
+  // Record lesson access mutation
+  const recordAccessMutation = useRecordLessonAccess(tenantSlug, courseId);
+
   // Flatten all available lessons for previous/next navigation and sidebar lookup
   const allLessons: Array<{
     id: string;
@@ -234,6 +241,13 @@ export default function StudentLearnPage() {
       setActiveLessonId(firstIncomplete ? firstIncomplete.id : allLessons[0].id);
     }
   }, [activeLessonId, allLessons]);
+
+  // Record lesson access for resume learning
+  useEffect(() => {
+    if (activeLessonId) {
+      recordAccessMutation.mutate(activeLessonId);
+    }
+  }, [activeLessonId]);
 
   // Fetch full details of current active lesson
   const {
@@ -431,8 +445,8 @@ export default function StudentLearnPage() {
               </span>
             </div>
             <span>
-              {progress.completedLessons} of {progress.totalLessons}{' '}
-              {progress.totalLessons === 1 ? 'lesson' : 'lessons'} completed
+              {progress.completedLessons} completed, {progress.remainingLessons} remaining (of {progress.totalLessons}{' '}
+              {progress.totalLessons === 1 ? 'lesson' : 'lessons'})
             </span>
           </div>
           <Progress value={progress.progressPercentage} className="h-2" />

@@ -83,7 +83,8 @@ export default function TenantDashboardPage() {
   const catalogCount = catalogCourses?.length ?? 0;
 
   // The student's primary "Continue Learning" course (most recent active enrollment)
-  const continueLearningCourse = activeEnrollments[0]?.course ?? null;
+  const continueLearningEnrollment = activeEnrollments[0] ?? null;
+  const continueLearningCourse = continueLearningEnrollment?.course ?? null;
 
   // Filtered enrolled courses
   const filteredEnrollments = (enrollments || []).filter((e) => {
@@ -325,12 +326,21 @@ export default function TenantDashboardPage() {
               <div className="space-y-1.5 pt-2 max-w-md">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span className="text-foreground">Course Completion</span>
-                  <span className="text-muted-foreground">In Progress</span>
+                  <span className="text-muted-foreground">
+                    {continueLearningEnrollment?.progress?.progressPercentage || 0}% (
+                    {continueLearningEnrollment?.progress?.completedLessons || 0}/
+                    {continueLearningEnrollment?.progress?.totalLessons || 0} lessons)
+                  </span>
                 </div>
-                <Progress value={25} className="h-2" />
-                <p className="text-[11px] text-muted-foreground italic">
-                  Note: Granular per-lesson progress calculation is coming in Milestone 11.
-                </p>
+                <Progress
+                  value={continueLearningEnrollment?.progress?.progressPercentage || 0}
+                  className="h-2"
+                />
+                {continueLearningEnrollment?.progress?.remainingLessons !== undefined && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {continueLearningEnrollment.progress.remainingLessons} remaining lessons to completion
+                  </p>
+                )}
               </div>
             </div>
 
@@ -340,9 +350,15 @@ export default function TenantDashboardPage() {
                 size="lg"
                 className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
               >
-                <Link href={`/t/${tenantSlug}/courses/${continueLearningCourse.id}/learn`}>
+                <Link
+                  href={`/t/${tenantSlug}/courses/${continueLearningCourse.id}/learn${
+                    continueLearningEnrollment?.lastAccessedLessonId
+                      ? `?lesson=${continueLearningEnrollment.lastAccessedLessonId}`
+                      : ''
+                  }`}
+                >
                   <PlayCircle className="h-5 w-5" />
-                  <span>Continue Learning</span>
+                  <span>Resume Learning</span>
                 </Link>
               </Button>
               <Button asChild variant="outline" size="sm">
@@ -523,15 +539,29 @@ export default function TenantDashboardPage() {
                     </CardDescription>
                   </CardHeader>
 
-                  <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5" />
-                      <span>{c.instructorName || 'Instructor'}</span>
+                  <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-2.5">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <User className="h-3.5 w-3.5" />
+                        <span>{c.instructorName || 'Instructor'}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>Enrolled on {new Date(e.enrolledAt).toLocaleDateString()}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>Enrolled on {new Date(e.enrolledAt).toLocaleDateString()}</span>
-                    </div>
+
+                    {e.progress && (
+                      <div className="space-y-1 pt-1 border-t">
+                        <div className="flex items-center justify-between text-[10px] font-medium text-foreground">
+                          <span>{e.progress.progressPercentage}% Complete</span>
+                          <span className="text-muted-foreground">
+                            {e.progress.completedLessons}/{e.progress.totalLessons}
+                          </span>
+                        </div>
+                        <Progress value={e.progress.progressPercentage} className="h-1.5" />
+                      </div>
+                    )}
                   </CardContent>
 
                   <CardFooter className="p-4 pt-2 border-t flex items-center gap-2">
@@ -541,7 +571,11 @@ export default function TenantDashboardPage() {
                         size="sm"
                         className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
                       >
-                        <Link href={`/t/${tenantSlug}/courses/${c.id}/learn`}>
+                        <Link
+                          href={`/t/${tenantSlug}/courses/${c.id}/learn${
+                            e.lastAccessedLessonId ? `?lesson=${e.lastAccessedLessonId}` : ''
+                          }`}
+                        >
                           <PlayCircle className="h-3.5 w-3.5" />
                           <span>Resume Learning</span>
                         </Link>
