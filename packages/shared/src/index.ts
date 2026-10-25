@@ -16,6 +16,7 @@ export * from './tenancy';
 export * from './catalog';
 export * from './curriculum';
 export * from './resources';
+export * from './enrollments';
 
 /**
  * Standard System Health Check Contract

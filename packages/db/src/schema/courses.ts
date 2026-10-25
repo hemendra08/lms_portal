@@ -1,5 +1,6 @@
 import {
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -26,6 +27,8 @@ export const courses = pgTable(
     thumbnailUrl: text('thumbnail_url'),
     category: varchar('category', { length: 64 }).default('OTHER').notNull(),
     status: varchar('status', { length: 32 }).default('DRAFT').notNull(), // 'DRAFT', 'PUBLISHED', 'ARCHIVED'
+    capacity: integer('capacity'), // Maximum allowed active learners, null = unlimited
+    prerequisiteCourseId: text('prerequisite_course_id'), // Prerequisite course in same tenant
     instructorMembershipId: text('instructor_membership_id')
       .notNull()
       .references(() => tenantMemberships.id, { onDelete: 'restrict' }),
@@ -38,6 +41,7 @@ export const courses = pgTable(
     tenantSlugUnique: uniqueIndex('idx_courses_tenant_slug').on(table.tenantId, table.slug),
     tenantStatusIdx: index('idx_courses_tenant_status').on(table.tenantId, table.status),
     instructorIdx: index('idx_courses_instructor').on(table.tenantId, table.instructorMembershipId),
+    prerequisiteIdx: index('idx_courses_prerequisite').on(table.tenantId, table.prerequisiteCourseId),
   }),
 );
 

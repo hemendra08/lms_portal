@@ -32,6 +32,8 @@ export const CreateCourseSchema = z.object({
   description: z.string().max(2000).optional(),
   thumbnailUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
   category: CourseCategoryEnum.default('OTHER'),
+  capacity: z.number().int().positive().nullable().optional(),
+  prerequisiteCourseId: z.string().nullable().optional(),
   instructorMembershipId: z.string().optional(),
 });
 export type CreateCourseInput = z.infer<typeof CreateCourseSchema>;
@@ -45,6 +47,8 @@ export const UpdateCourseSchema = z.object({
   thumbnailUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
   category: CourseCategoryEnum.optional(),
   status: CourseStatusEnum.optional(),
+  capacity: z.number().int().positive().nullable().optional(),
+  prerequisiteCourseId: z.string().nullable().optional(),
   instructorMembershipId: z.string().optional(),
 });
 export type UpdateCourseInput = z.infer<typeof UpdateCourseSchema>;
@@ -61,6 +65,8 @@ export const CourseResponseSchema = z.object({
   thumbnailUrl: z.string().nullable().optional(),
   category: CourseCategoryEnum,
   status: CourseStatusEnum,
+  capacity: z.number().nullable().optional(),
+  prerequisiteCourseId: z.string().nullable().optional(),
   instructorMembershipId: z.string(),
   instructorName: z.string().optional(),
   instructorEmail: z.string().email().optional(),

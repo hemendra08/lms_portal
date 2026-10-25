@@ -31,7 +31,7 @@
 | **C01** | Catalog | Course lifecycle (Draft, edit, publish, archive) with tenant ownership | M2 | `DONE` |
 | **C02** | Catalog | Course hierarchy (Course → Course Modules → Lessons) with composite FKs | M2 | `DONE` |
 | **C03** | Catalog | Lesson content (Structured Markdown, video embeds, PDF documents, local file attachments) | M2 | `DONE` |
-| **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment) | M3 | `PLANNED` |
+| **E01** | Enrollment | Course enrollment (Learner self-enrollment and Admin direct assignment, capacity & prerequisites) | M3 | `DONE` |
 | **E02** | Enrollment | Lesson progress tracking & deterministic course completion % calculation | M3 | `PLANNED` |
 | **Q01** | Assessment | MCQ quiz authoring, attempt lifecycle, server-side grading, answer key protection | M4 | `PLANNED` |
 | **D01** | UX/Dashboard| Role-specific dashboards (Platform, Tenant Admin, Instructor, Learner) | M1–M4 | `DONE` |

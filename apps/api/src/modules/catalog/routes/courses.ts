@@ -64,8 +64,32 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { title, slug, description, thumbnailUrl, category, instructorMembershipId } =
-        request.body;
+      const {
+        title,
+        slug,
+        description,
+        thumbnailUrl,
+        category,
+        capacity,
+        prerequisiteCourseId,
+        instructorMembershipId,
+      } = request.body;
+
+      // Validate prerequisite course if provided
+      if (prerequisiteCourseId) {
+        const [prereqCourse] = await db
+          .select()
+          .from(courses)
+          .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, prerequisiteCourseId)))
+          .limit(1);
+
+        if (!prereqCourse) {
+          return reply.status(400).send({
+            code: 'INVALID_PREREQUISITE',
+            message: 'The specified prerequisite course does not exist in this organization.',
+          });
+        }
+      }
 
       // Determine instructor assignment
       let targetInstructorId = membership.id;
@@ -126,6 +150,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
           thumbnailUrl: thumbnailUrl || null,
           category,
           status: 'DRAFT',
+          capacity: capacity ?? null,
+          prerequisiteCourseId: prerequisiteCourseId ?? null,
           instructorMembershipId: targetInstructorId,
         })
         .returning();
@@ -159,6 +185,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         thumbnailUrl: newCourse.thumbnailUrl,
         category: newCourse.category as any,
         status: newCourse.status as any,
+        capacity: newCourse.capacity,
+        prerequisiteCourseId: newCourse.prerequisiteCourseId,
         instructorMembershipId: newCourse.instructorMembershipId,
         instructorName: instructorDetails?.name,
         instructorEmail: instructorDetails?.email,
@@ -273,6 +301,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
           thumbnailUrl: r.course.thumbnailUrl,
           category: r.course.category as any,
           status: r.course.status as any,
+          capacity: r.course.capacity,
+          prerequisiteCourseId: r.course.prerequisiteCourseId,
           instructorMembershipId: r.course.instructorMembershipId,
           instructorName: r.instructorName,
           instructorEmail: r.instructorEmail,
@@ -355,6 +385,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         thumbnailUrl: result.course.thumbnailUrl,
         category: result.course.category as any,
         status: result.course.status as any,
+        capacity: result.course.capacity,
+        prerequisiteCourseId: result.course.prerequisiteCourseId,
         instructorMembershipId: result.course.instructorMembershipId,
         instructorName: result.instructorName,
         instructorEmail: result.instructorEmail,
@@ -419,8 +451,38 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { title, description, thumbnailUrl, category, status, instructorMembershipId } =
-        request.body;
+      const {
+        title,
+        description,
+        thumbnailUrl,
+        category,
+        status,
+        capacity,
+        prerequisiteCourseId,
+        instructorMembershipId,
+      } = request.body;
+
+      // Validate prerequisite course if provided
+      if (prerequisiteCourseId) {
+        if (prerequisiteCourseId === courseId) {
+          return reply.status(400).send({
+            code: 'INVALID_PREREQUISITE',
+            message: 'A course cannot have itself as a prerequisite.',
+          });
+        }
+        const [prereqCourse] = await db
+          .select()
+          .from(courses)
+          .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, prerequisiteCourseId)))
+          .limit(1);
+
+        if (!prereqCourse) {
+          return reply.status(400).send({
+            code: 'INVALID_PREREQUISITE',
+            message: 'The specified prerequisite course does not exist in this organization.',
+          });
+        }
+      }
 
       // Handle instructor reassignment
       let targetInstructorId = existingCourse.instructorMembershipId;
@@ -464,6 +526,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
       if (thumbnailUrl !== undefined) updateData.thumbnailUrl = thumbnailUrl;
       if (category !== undefined) updateData.category = category;
       if (status !== undefined) updateData.status = status;
+      if (capacity !== undefined) updateData.capacity = capacity;
+      if (prerequisiteCourseId !== undefined) updateData.prerequisiteCourseId = prerequisiteCourseId;
       if (instructorMembershipId !== undefined) {
         updateData.instructorMembershipId = targetInstructorId;
       }
@@ -502,6 +566,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         thumbnailUrl: updatedCourse.thumbnailUrl,
         category: updatedCourse.category as any,
         status: updatedCourse.status as any,
+        capacity: updatedCourse.capacity,
+        prerequisiteCourseId: updatedCourse.prerequisiteCourseId,
         instructorMembershipId: updatedCourse.instructorMembershipId,
         instructorName: instructorDetails?.name,
         instructorEmail: instructorDetails?.email,

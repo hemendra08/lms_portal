@@ -1,5 +1,6 @@
 import { ApiError } from '../src/lib/api-client';
 import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
+import { ENROLLMENT_QUERY_KEYS } from '../src/lib/enrollment-query';
 import { RESOURCE_QUERY_KEYS } from '../src/lib/resources-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
 import { RESERVED_SLUGS } from '@learnsphere/shared';
@@ -55,6 +56,7 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
 
       return [
         { title: 'Dashboard', show: true },
+        { title: 'My Learning', show: true },
         { title: 'Course Catalog', show: true },
         { title: 'Members Roster', show: isInstructorOrHigher },
         { title: 'Organization Settings', show: isOwner },
@@ -63,18 +65,29 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
         .map((item) => item.title);
     };
 
-    // Student should only see Dashboard and Courses
-    expect(getVisibleNav('STUDENT')).toEqual(['Dashboard', 'Course Catalog']);
+    // Student should only see Dashboard, My Learning, and Courses
+    expect(getVisibleNav('STUDENT')).toEqual(['Dashboard', 'My Learning', 'Course Catalog']);
 
     // Instructor can see Members Roster
-    expect(getVisibleNav('INSTRUCTOR')).toEqual(['Dashboard', 'Course Catalog', 'Members Roster']);
+    expect(getVisibleNav('INSTRUCTOR')).toEqual([
+      'Dashboard',
+      'My Learning',
+      'Course Catalog',
+      'Members Roster',
+    ]);
 
     // Admin can see Members Roster
-    expect(getVisibleNav('ADMIN')).toEqual(['Dashboard', 'Course Catalog', 'Members Roster']);
+    expect(getVisibleNav('ADMIN')).toEqual([
+      'Dashboard',
+      'My Learning',
+      'Course Catalog',
+      'Members Roster',
+    ]);
 
     // Owner can see Settings as well
     expect(getVisibleNav('OWNER')).toEqual([
       'Dashboard',
+      'My Learning',
       'Course Catalog',
       'Members Roster',
       'Organization Settings',
@@ -102,5 +115,19 @@ describe('Frontend Multi-Tenancy Logic & Security', () => {
     const resA = RESOURCE_QUERY_KEYS.resources('tenant-a', 'course-1', 'lesson-1');
     const resB = RESOURCE_QUERY_KEYS.resources('tenant-b', 'course-1', 'lesson-1');
     expect(resA).not.toEqual(resB);
+  });
+
+  it('correctly constructs tenant-isolated enrollment query keys', () => {
+    const learnA = ENROLLMENT_QUERY_KEYS.myLearning('tenant-a');
+    const learnB = ENROLLMENT_QUERY_KEYS.myLearning('tenant-b');
+    expect(learnA).not.toEqual(learnB);
+
+    const rosterA = ENROLLMENT_QUERY_KEYS.roster('tenant-a', 'course-1');
+    const rosterB = ENROLLMENT_QUERY_KEYS.roster('tenant-b', 'course-1');
+    expect(rosterA).not.toEqual(rosterB);
+
+    const myEnrA = ENROLLMENT_QUERY_KEYS.myEnrollment('tenant-a', 'course-1');
+    const myEnrB = ENROLLMENT_QUERY_KEYS.myEnrollment('tenant-b', 'course-1');
+    expect(myEnrA).not.toEqual(myEnrB);
   });
 });

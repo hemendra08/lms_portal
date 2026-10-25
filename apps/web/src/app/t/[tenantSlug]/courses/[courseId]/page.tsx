@@ -13,17 +13,21 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCourseDetails, useUpdateCourse } from '@/lib/catalog-query';
 import { useCourseCurriculum } from '@/lib/curriculum-query';
+import { useDropEnrollment, useMyEnrollment, useSelfEnroll } from '@/lib/enrollment-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
 import {
   AlertCircle,
   Archive,
   ArrowLeft,
   Calendar,
+  CheckCircle2,
   Edit,
   Layers,
   Loader2,
   PlayCircle,
   Send,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -41,7 +45,14 @@ export default function CourseDetailsPage() {
 
   const { data: course, isLoading, isError, error } = useCourseDetails(tenantSlug, courseId);
   const { data: curriculum } = useCourseCurriculum(tenantSlug, courseId);
+  const { data: myEnrollment } = useMyEnrollment(tenantSlug, course?.id || '');
   const updateCourseMutation = useUpdateCourse(tenantSlug, course?.id || '');
+  const selfEnrollMutation = useSelfEnroll(tenantSlug, course?.id || '');
+  const dropEnrollMutation = useDropEnrollment(tenantSlug, course?.id || '');
+  const [enrollError, setEnrollError] = React.useState<string | null>(null);
+
+  const isEnrolled = myEnrollment?.status === 'ACTIVE';
+  const isCompleted = myEnrollment?.status === 'COMPLETED';
 
   const canEdit = Boolean(
     course && (isOwnerOrAdmin || course.instructorMembershipId === currentOrg?.id),
@@ -50,6 +61,28 @@ export default function CourseDetailsPage() {
   const handleStatusChange = async (newStatus: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED') => {
     if (!course) return;
     await updateCourseMutation.mutateAsync({ status: newStatus });
+  };
+
+  const handleSelfEnroll = async () => {
+    try {
+      setEnrollError(null);
+      await selfEnrollMutation.mutateAsync();
+    } catch (err: any) {
+      setEnrollError(err.message || 'Failed to enroll in course');
+    }
+  };
+
+  const handleDropCourse = async () => {
+    if (!myEnrollment || !course) return;
+    if (!confirm('Are you sure you want to drop this course?')) return;
+    try {
+      await dropEnrollMutation.mutateAsync({
+        enrollmentId: myEnrollment.id,
+        data: {},
+      });
+    } catch (err: any) {
+      alert(err.message || 'Failed to drop course');
+    }
   };
 
   if (isLoading) {
@@ -107,17 +140,64 @@ export default function CourseDetailsPage() {
         </Button>
 
         <div className="flex items-center gap-2">
-          {curriculum?.modules && curriculum.modules.some((m) => m.lessons.length > 0) && (
-            <Button asChild size="sm" variant="default" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
-              <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
-                <PlayCircle className="h-4 w-4" />
-                <span>Start Learning</span>
-              </Link>
+          {/* Enrollment CTA for Learners */}
+          {course.status === 'PUBLISHED' && !isEnrolled && !isCompleted && (
+            <Button
+              size="sm"
+              onClick={handleSelfEnroll}
+              disabled={selfEnrollMutation.isPending}
+              className="gap-1.5 bg-primary text-primary-foreground"
+            >
+              {selfEnrollMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserCheck className="h-4 w-4" />
+              )}
+              <span>Enroll in Course</span>
             </Button>
           )}
 
+          {isEnrolled && (
+            <>
+              <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-xs py-1 px-2.5">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Enrolled</span>
+              </Badge>
+              <Button asChild size="sm" variant="default" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
+                  <PlayCircle className="h-4 w-4" />
+                  <span>Continue Learning</span>
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleDropCourse}
+                disabled={dropEnrollMutation.isPending}
+                className="text-xs text-muted-foreground hover:text-destructive"
+              >
+                Drop
+              </Button>
+            </>
+          )}
+
+          {isCompleted && (
+            <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs py-1 px-2.5">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>Completed</span>
+            </Badge>
+          )}
+
+          {/* Instructor & Admin Controls */}
           {canEdit && (
             <>
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/roster`}>
+                  <Users className="h-3.5 w-3.5 text-primary" />
+                  <span>Roster</span>
+                </Link>
+              </Button>
+
               {course.status === 'DRAFT' && (
                 <Button
                   size="sm"
@@ -176,6 +256,13 @@ export default function CourseDetailsPage() {
           )}
         </div>
       </div>
+
+      {enrollError && (
+        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-xs text-destructive flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{enrollError}</span>
+        </div>
+      )}
 
       {/* Course Overview Card */}
       <Card className="border-border shadow-sm">
@@ -243,6 +330,20 @@ export default function CourseDetailsPage() {
                 </p>
               </div>
             </div>
+
+            {course.capacity && (
+              <div className="flex items-center gap-3">
+                <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-muted-foreground shrink-0">
+                  <Users className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Class Capacity</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    {course.capacity} maximum enrolled students
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

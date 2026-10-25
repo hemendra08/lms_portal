@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
-import { BookOpen, GraduationCap, LayoutDashboard, Settings, Users } from 'lucide-react';
+import { BookOpen, BookmarkCheck, GraduationCap, LayoutDashboard, Settings, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -21,6 +21,12 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
       title: 'Dashboard',
       href: `/t/${tenantSlug}/dashboard`,
       icon: LayoutDashboard,
+      show: true,
+    },
+    {
+      title: 'My Learning',
+      href: `/t/${tenantSlug}/my-learning`,
+      icon: BookmarkCheck,
       show: true,
     },
     {

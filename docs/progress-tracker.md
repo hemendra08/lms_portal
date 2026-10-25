@@ -9,12 +9,12 @@
 ## Overall Program Completion
 
 ```text
-[==============------] 69% Complete (9 / 13 BUILD NOW Milestones Delivered)
+[===============-----] 77% Complete (10 / 13 BUILD NOW Milestones Delivered)
 ```
 
-- **BUILD NOW (Priority 0):** 9 / 13 Milestones Completed (69%)
+- **BUILD NOW (Priority 0):** 10 / 13 Milestones Completed (77%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
-  - *Phase 2: Core Educational LMS:* 2 / 6 Completed (Courses, Sections, Lessons & Curriculum Editor delivered)
+  - *Phase 2: Core Educational LMS:* 3 / 6 Completed (Courses, Curriculum, Content Resources & Course Enrollment delivered)
 - **BUILD NEXT (Priority 1):** 0 / 7 Milestones Completed (0%)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
@@ -113,13 +113,16 @@
 - [x] Implement Publish Readiness Gate validation (title, description, >=1 section, >=1 published lesson)
 - [x] Execute automated tests for curriculum authoring, atomic reordering, local file upload/download, unassigned instructor denial (403), and cross-tenant IDOR attack denial (404)
 
-#### [ ] Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
-- [ ] Define `course_enrollments` table with composite unique `(tenant_id, course_id, learner_membership_id)`
-- [ ] Implement student self-enrollment endpoint for published courses
-- [ ] Implement instructor/admin direct student assignment endpoint
-- [ ] Build Course Overview & Enrollment CTA and "My Learning" portal in `apps/web`
-- [ ] Build Course Enrollment Roster view for instructors
-- [ ] Verify duplicate enrollment returns `409 Conflict` and draft course enrollment is blocked
+#### [x] Milestone 10: Course Enrollment & Access Control (`M10-ENROLLMENT-ACCESS`)
+- [x] Define `course_enrollments` table with composite unique `(tenant_id, course_id, learner_membership_id)`
+- [x] Define `enrollment_history` table for immutable transition auditing
+- [x] Implement student self-enrollment endpoint for published courses (`POST /courses/:courseId/enroll`)
+- [x] Implement instructor/admin direct student assignment endpoint (`POST /courses/:courseId/assign`)
+- [x] Implement enrollment drop and status updates with reactivation support (`/drop`, `/status`)
+- [x] Enforce course availability (published gate), maximum class capacity, and prerequisite course completion
+- [x] Build Course Overview & Enrollment CTA and "My Learning" portal in `apps/web` (`/my-learning`)
+- [x] Build Course Enrollment Roster view for instructors in `apps/web` (`/courses/:courseId/roster`)
+- [x] Verify duplicate enrollment returns `409 Conflict`, draft course enrollment is blocked, capacity limit is enforced, and cross-tenant IDOR attacks return `404 Not Found`
 
 #### [ ] Milestone 11: Student Learning Player & Progress Tracking (`M11-STUDENT-PROGRESS`)
 - [ ] Define `lesson_progress` table with composite unique `(tenant_id, enrollment_id, lesson_id)`
