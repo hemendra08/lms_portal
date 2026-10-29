@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { db, sessions, users } from '@learnsphere/db';
+import { trackTestUser } from './test-cleanup';
 
 export interface TestUserSession {
   user: {
@@ -41,6 +42,8 @@ export async function createTestUser(params: {
     token,
     expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
   });
+
+  trackTestUser(createdUser.id);
 
   return {
     user: {
