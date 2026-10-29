@@ -25,6 +25,8 @@ import { enrollmentRoutes } from './modules/enrollment/routes/enrollment';
 import { progressRoutes } from './modules/enrollment/routes/progress';
 import { instructorDashboardRoutes } from './modules/instructor/routes/dashboard';
 import { analyticsRoutes } from './modules/tenancy/routes/analytics';
+import { discoveryRoutes } from './modules/tenancy/routes/discovery';
+import { membershipRequestRoutes } from './modules/tenancy/routes/requests';
 import { tenancyRoutes } from './modules/tenancy/routes/tenants';
 import { auth } from './plugins/auth';
 
@@ -190,6 +192,8 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Tenancy & Organization Module
   await app.register(tenancyRoutes, { prefix: '/api/v1' });
+  await app.register(discoveryRoutes, { prefix: '/api/v1' });
+  await app.register(membershipRequestRoutes, { prefix: '/api/v1' });
   await app.register(analyticsRoutes, { prefix: '/api/v1' });
 
   // Mount Course Catalog Module

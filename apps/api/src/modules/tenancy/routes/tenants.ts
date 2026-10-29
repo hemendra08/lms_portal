@@ -49,7 +49,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { name, slug, logo } = request.body;
+      const { name, slug, logo, description, isDiscoverable, membershipPolicy } = request.body;
 
       // Check slug uniqueness
       const [existingSlug] = await db
@@ -79,6 +79,9 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
               name,
               slug,
               logo: logo || null,
+              description: description || null,
+              isDiscoverable: isDiscoverable ?? true,
+              membershipPolicy: membershipPolicy || 'REQUEST_APPROVAL',
               status: 'ACTIVE',
             })
             .returning();
@@ -118,7 +121,10 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         name: newOrg.name,
         slug: newOrg.slug,
         logo: newOrg.logo,
+        description: newOrg.description,
         status: newOrg.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        isDiscoverable: newOrg.isDiscoverable,
+        membershipPolicy: newOrg.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
         createdAt: newOrg.createdAt.toISOString(),
       });
     },
@@ -156,6 +162,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           organizationName: organizations.name,
           organizationSlug: organizations.slug,
           logo: organizations.logo,
+          description: organizations.description,
           role: tenantMemberships.role,
           status: tenantMemberships.status,
         })
@@ -176,6 +183,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           organizationName: r.organizationName,
           organizationSlug: r.organizationSlug,
           logo: r.logo,
+          description: r.description,
           role: r.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
           status: r.status as 'ACTIVE' | 'SUSPENDED',
         })),
@@ -214,7 +222,10 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         name: tenant.name,
         slug: tenant.slug,
         logo: tenant.logo,
+        description: tenant.description,
         status: tenant.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        isDiscoverable: tenant.isDiscoverable,
+        membershipPolicy: tenant.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
         createdAt: tenant.createdAt.toISOString(),
       });
     },
@@ -260,13 +271,16 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { name, logo } = request.body;
+      const { name, logo, description, isDiscoverable, membershipPolicy } = request.body;
       const updateData: Partial<typeof organizations.$inferInsert> = {
         updatedAt: new Date(),
       };
 
       if (name !== undefined) updateData.name = name;
       if (logo !== undefined) updateData.logo = logo || null;
+      if (description !== undefined) updateData.description = description || null;
+      if (isDiscoverable !== undefined) updateData.isDiscoverable = isDiscoverable;
+      if (membershipPolicy !== undefined) updateData.membershipPolicy = membershipPolicy;
 
       const [updated] = await db
         .update(organizations)
@@ -295,7 +309,10 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         name: updated.name,
         slug: updated.slug,
         logo: updated.logo,
+        description: updated.description,
         status: updated.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        isDiscoverable: updated.isDiscoverable,
+        membershipPolicy: updated.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
         createdAt: updated.createdAt.toISOString(),
       });
     },

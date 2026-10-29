@@ -36,3 +36,11 @@ Thumbs.db
 # Testing & Coverage
 coverage/
 .turbo/
+
+# AI Agent & local scratch
+.gemini/
+
+# Local media & user uploads
+apps/api/uploads/
+uploads/
+

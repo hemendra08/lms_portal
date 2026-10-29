@@ -2,12 +2,18 @@
 
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApproveMembershipRequestInput,
+  CreateMembershipRequestInput,
   CreateOrganizationInput,
+  DiscoverOrganizationsResponse,
   InviteMemberInput,
   MemberResponse,
   OrganizationDashboardResponse,
   OrganizationResponse,
+  RejectMembershipRequestInput,
+  TenantMembershipRequestItem,
   UpdateOrganizationInput,
+  UserMembershipRequestResponse,
   UserOrganizationResponse,
 } from '@learnsphere/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +23,11 @@ export const TENANCY_QUERY_KEYS = {
   tenant: (slug: string) => ['tenant', slug] as const,
   members: (slug: string) => ['tenant', slug, 'members'] as const,
   dashboard: (slug: string) => ['tenant', slug, 'organization-dashboard'] as const,
+  discoverOrganizations: (q?: string, page?: number, limit?: number) =>
+    ['organizations', 'discover', q || '', page || 1, limit || 20] as const,
+  userMembershipRequests: ['user-membership-requests'] as const,
+  tenantMembershipRequests: (slug: string, status?: string) =>
+    ['tenant', slug, 'membership-requests', status || 'PENDING'] as const,
 };
 
 /**
@@ -122,7 +133,8 @@ export function useAcceptInvitation() {
 export function useOrganizationDashboard(slug: string, enabled = true) {
   return useQuery({
     queryKey: TENANCY_QUERY_KEYS.dashboard(slug),
-    queryFn: () => apiFetch<OrganizationDashboardResponse>(`/api/v1/t/${slug}/organization/dashboard`),
+    queryFn: () =>
+      apiFetch<OrganizationDashboardResponse>(`/api/v1/t/${slug}/organization/dashboard`),
     enabled: Boolean(slug) && enabled,
     staleTime: 30 * 1000,
   });
@@ -149,3 +161,156 @@ export function useUpdateOrganizationSettings(tenantSlug: string) {
   });
 }
 
+/**
+ * Discover publicly listed organizations
+ */
+export function useDiscoverOrganizations(params?: { q?: string; page?: number; limit?: number }) {
+  const queryParams = new URLSearchParams();
+  if (params?.q) queryParams.set('q', params.q);
+  if (params?.page) queryParams.set('page', params.page.toString());
+  if (params?.limit) queryParams.set('limit', params.limit.toString());
+  const queryString = queryParams.toString();
+
+  return useQuery({
+    queryKey: TENANCY_QUERY_KEYS.discoverOrganizations(params?.q, params?.page, params?.limit),
+    queryFn: () =>
+      apiFetch<DiscoverOrganizationsResponse>(
+        `/api/v1/organizations/discover${queryString ? `?${queryString}` : ''}`,
+      ),
+  });
+}
+
+/**
+ * Fetch current user's submitted membership requests
+ */
+export function useUserMembershipRequests() {
+  return useQuery({
+    queryKey: TENANCY_QUERY_KEYS.userMembershipRequests,
+    queryFn: () =>
+      apiFetch<UserMembershipRequestResponse[]>('/api/v1/users/me/membership-requests'),
+  });
+}
+
+/**
+ * Submit a join request to an organization
+ */
+export function useSubmitMembershipRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      data,
+    }: {
+      organizationId: string;
+      data: CreateMembershipRequestInput;
+    }) =>
+      apiFetch<{
+        message: string;
+        request?: UserMembershipRequestResponse;
+        organizationId: string;
+        role?: string;
+      }>(`/api/v1/organizations/${organizationId}/requests`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['organizations', 'discover'] });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.userMembershipRequests });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.userOrganizations });
+    },
+  });
+}
+
+/**
+ * Cancel a pending membership request
+ */
+export function useCancelMembershipRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (requestId: string) =>
+      apiFetch<{ message: string; requestId: string; status: 'CANCELLED' }>(
+        `/api/v1/users/me/membership-requests/${requestId}/cancel`,
+        {
+          method: 'POST',
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['organizations', 'discover'] });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.userMembershipRequests });
+    },
+  });
+}
+
+/**
+ * Fetch tenant membership requests queue (Tenant Admins & Owners)
+ */
+export function useTenantMembershipRequests(tenantSlug: string, status?: string) {
+  const queryString = status ? `?status=${encodeURIComponent(status)}` : '';
+
+  return useQuery({
+    queryKey: TENANCY_QUERY_KEYS.tenantMembershipRequests(tenantSlug, status),
+    queryFn: () =>
+      apiFetch<TenantMembershipRequestItem[]>(
+        `/api/v1/t/${tenantSlug}/membership-requests${queryString}`,
+      ),
+    enabled: Boolean(tenantSlug),
+  });
+}
+
+/**
+ * Approve a membership request (Tenant Admin & Owner)
+ */
+export function useApproveMembershipRequest(tenantSlug: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      data,
+    }: {
+      requestId: string;
+      data: ApproveMembershipRequestInput;
+    }) =>
+      apiFetch<{ message: string; requestId: string; role: string; status: 'APPROVED' }>(
+        `/api/v1/t/${tenantSlug}/membership-requests/${requestId}/approve`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenant', tenantSlug, 'membership-requests'] });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.members(tenantSlug) });
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.dashboard(tenantSlug) });
+    },
+  });
+}
+
+/**
+ * Reject a membership request (Tenant Admin & Owner)
+ */
+export function useRejectMembershipRequest(tenantSlug: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      data,
+    }: {
+      requestId: string;
+      data: RejectMembershipRequestInput;
+    }) =>
+      apiFetch<{ message: string; requestId: string; status: 'REJECTED' }>(
+        `/api/v1/t/${tenantSlug}/membership-requests/${requestId}/reject`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenant', tenantSlug, 'membership-requests'] });
+    },
+  });
+}

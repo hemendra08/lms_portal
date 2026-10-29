@@ -90,12 +90,12 @@ export default function AcceptInvitationPage() {
                 <p className="font-semibold text-emerald-700 dark:text-emerald-400">
                   {acceptSuccess.message}
                 </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Granted role:{' '}
+                <div className="text-xs text-muted-foreground mt-1 flex items-center justify-center gap-1.5">
+                  <span>Granted role:</span>
                   <Badge variant="outline" className="font-semibold uppercase text-[10px]">
                     {acceptSuccess.role}
                   </Badge>
-                </p>
+                </div>
               </div>
               <p className="text-xs text-muted-foreground">Redirecting to your organizations...</p>
             </div>

@@ -56,6 +56,8 @@
 | **F01** | Community | Course discussion forums, announcements, and instructor moderation | M5 | `PLANNED` |
 | **M01** | Governance | Cohort/Team manager role for scoped corporate team reporting | M5 | `PLANNED` |
 | **V02** | Media | Local filesystem storage adapter for course assets and downloadable lesson resources | M2 | `DONE` |
+| **T07** | Tenancy | Organization Discovery & Public Directory (search, public bio, policy inspection) | M21 | `DONE` |
+| **T08** | Identity | Self-service membership requests, applicant cancellation, and admin approval queue | M21 | `DONE` |
 
 ---
 

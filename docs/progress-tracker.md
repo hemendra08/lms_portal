@@ -15,7 +15,7 @@
 - **BUILD NOW (Priority 0):** 13 / 13 Milestones Completed (100%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
   - *Phase 2: Core Educational LMS:* 6 / 6 Completed (100% — Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress, Quiz Engine, Role Dashboards & Mobile UX delivered)
-- **BUILD NEXT (Priority 1):** 1 / 7 Milestones Completed (14% — M15 Assignments & Rubrics delivered)
+- **BUILD NEXT (Priority 1):** 2 / 8 Milestones Completed (25% — M15 Assignments & Rubrics, M21 Organization Discovery & Membership Requests delivered)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
@@ -165,6 +165,7 @@
 - [ ] **M18: Forums & Community** (Course discussion threads `F01`, announcements, instructor moderation)
 - [ ] **M19: Mentors & Cohorts** (Corporate cohort manager role `M01`, scoped team learning reports)
 - [ ] **M20: Tenant Custom Branding** (Custom logo upload, primary/accent color picker, custom theme override `T05`)
+- [x] **M21: Organization Discovery & Membership Requests** (Public directory `T07`, join requests, and admin approval queue `T08`)
 
 ---
 

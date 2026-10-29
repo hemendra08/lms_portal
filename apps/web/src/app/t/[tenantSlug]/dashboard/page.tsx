@@ -129,7 +129,7 @@ export default function TenantDashboardPage() {
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground flex items-center gap-1.5">
+          <div className="text-sm text-muted-foreground flex items-center gap-1.5">
             <span>Welcome back,</span>
             <span className="font-semibold text-foreground">
               {session?.user?.name || 'Student'}
@@ -139,7 +139,7 @@ export default function TenantDashboardPage() {
             <Badge variant="secondary" className="font-semibold text-[11px] uppercase">
               {userRole}
             </Badge>
-          </p>
+          </div>
         </div>
 
         {/* Action Controls & Role Switcher */}

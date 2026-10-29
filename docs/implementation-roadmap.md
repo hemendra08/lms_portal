@@ -35,6 +35,7 @@ flowchart TD
         M14 --> M15["M15: Assignments & Rubrics"]
         M15 --> M16["M16: Analytics & CSV Reports"]
         M16 --> M17["M17: Notifications & Certificates"]
+        M17 --> M21["M21: Org Discovery & Membership Requests"]
     end
 
     subgraph Phase4 ["LATER (P2) & FUTURE (P3) — Commercial SaaS & Infrastructure"]
@@ -265,6 +266,31 @@ These features are fully documented and planned for subsequent delivery after BU
 | **M18** | Forums & Community | BUILD NEXT | Course discussion threads (`F01`), announcements, instructor moderation |
 | **M19** | Mentors & Cohorts | BUILD NEXT | Corporate cohort manager role (`M01`), scoped team learning reports |
 | **M20** | Tenant Custom Branding | BUILD NEXT | Custom logo upload, primary/accent color picker, custom theme override (`T05`) |
+| **M21** | Organization Discovery & Requests | BUILD NEXT | Public directory search, policy enforcement (`T07`), self-service join requests, and admin approval queue (`T08`) |
+
+#### Milestone 21: Organization Discovery & Membership Requests (`M21-ORG-DISCOVERY-REQUESTS`)
+- **Capability IDs:** `T07` (Organization Discovery), `T08` (Membership Request Lifecycle).
+- **Scope:** **BUILD NEXT (Priority 1)**
+- **Database Schema:**
+  - Alter `organizations`: Add `is_discoverable` (boolean, default true), `membership_policy` (varchar(32), default 'REQUEST_APPROVAL'), `description` (text).
+  - Create `tenant_membership_requests`: `id` (text PK), `organization_id` (FK -> `organizations.id`), `user_id` (FK -> `users.id`), `status` (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`), `message` (text), `applied_role` (varchar(32)), `reviewed_by_user_id` (FK -> `users.id`), `reviewed_at` (timestamp), `review_notes` (text), `created_at`, `updated_at`.
+  - Partial Unique Index: `idx_pending_requests_org_user` on `(organization_id, user_id) WHERE status = 'PENDING'`.
+- **API Contracts:**
+  - `GET /api/v1/organizations/discover`: Public directory search and listing.
+  - `POST /api/v1/organizations/:organizationId/requests`: Submit join request.
+  - `GET /api/v1/users/me/membership-requests`: List caller's submitted requests.
+  - `POST /api/v1/users/me/membership-requests/:requestId/cancel`: Cancel pending request.
+  - `GET /api/v1/t/:tenantSlug/membership-requests`: Admin pending review queue.
+  - `POST /api/v1/t/:tenantSlug/membership-requests/:requestId/approve`: Approve applicant and create active membership.
+  - `POST /api/v1/t/:tenantSlug/membership-requests/:requestId/reject`: Reject applicant with feedback note.
+- **Frontend Screens (`apps/web`):**
+  - Personal Workspaces Hub / Discovery Tab (`/organizations` -> Discover tab).
+  - "My Requests" personal status tracking tab.
+  - Organization Admin Request Queue (`/t/[tenantSlug]/members` -> Requests tab).
+  - Join Request Modal with applicant message input.
+- **Verification:**
+  - 4-point isolation matrix: Cross-tenant IDOR returns 404, duplicate requests return 409, concurrency race condition returns 409.
+  - Zero course enrollment invariant: Approving membership creates zero course enrollments.
 
 ---
 

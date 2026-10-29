@@ -35,3 +35,27 @@ export function canRemoveMember(
 
   return false;
 }
+
+export function canReviewMembershipRequests(membership: TenantMembership): boolean {
+  return (
+    membership.status === 'ACTIVE' && (membership.role === 'OWNER' || membership.role === 'ADMIN')
+  );
+}
+
+export function canAssignRole(
+  actorMembership: TenantMembership,
+  roleToAssign: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN',
+): boolean {
+  if (actorMembership.status !== 'ACTIVE') return false;
+
+  if (actorMembership.role === 'OWNER') {
+    return ['STUDENT', 'INSTRUCTOR', 'ADMIN'].includes(roleToAssign);
+  }
+
+  if (actorMembership.role === 'ADMIN') {
+    // Admins can only assign STUDENT or INSTRUCTOR, cannot escalate to ADMIN
+    return ['STUDENT', 'INSTRUCTOR'].includes(roleToAssign);
+  }
+
+  return false;
+}

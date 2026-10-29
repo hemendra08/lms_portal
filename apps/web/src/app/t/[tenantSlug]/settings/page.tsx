@@ -12,22 +12,33 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useTenantProfile, useUpdateOrganizationSettings, useUserOrganizations } from '@/lib/tenancy-query';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  useTenantProfile,
+  useUpdateOrganizationSettings,
+  useUserOrganizations,
+} from '@/lib/tenancy-query';
 import {
   AlertCircle,
   Building,
   CheckCircle2,
+  Compass,
   Copy,
   Globe,
   ImageIcon,
-  Info,
   Loader2,
   Lock,
   RefreshCw,
   Save,
   Shield,
-  ShieldAlert,
 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
@@ -47,6 +58,12 @@ export default function TenantSettingsPage() {
   // Form states
   const [name, setName] = React.useState('');
   const [logo, setLogo] = React.useState('');
+  const [description, setDescription] = React.useState('');
+  const [isDiscoverable, setIsDiscoverable] = React.useState(true);
+  const [membershipPolicy, setMembershipPolicy] = React.useState<
+    'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN'
+  >('REQUEST_APPROVAL');
+
   const [isCopied, setIsCopied] = React.useState(false);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -56,6 +73,9 @@ export default function TenantSettingsPage() {
     if (tenant) {
       setName(tenant.name);
       setLogo(tenant.logo || '');
+      setDescription(tenant.description || '');
+      setIsDiscoverable(tenant.isDiscoverable ?? true);
+      setMembershipPolicy(tenant.membershipPolicy || 'REQUEST_APPROVAL');
     }
   }, [tenant]);
 
@@ -81,6 +101,9 @@ export default function TenantSettingsPage() {
       await updateSettingsMutation.mutateAsync({
         name: name.trim(),
         logo: logo.trim() ? logo.trim() : null,
+        description: description.trim() ? description.trim() : null,
+        isDiscoverable,
+        membershipPolicy,
       });
       setSuccessMessage('Organization settings updated successfully.');
     } catch (err) {
@@ -99,7 +122,7 @@ export default function TenantSettingsPage() {
           <Skeleton className="h-4 w-96" />
         </div>
         <Card className="border-border">
-          <CardHeader>
+          <CardHeader className="space-y-2">
             <Skeleton className="h-6 w-48" />
             <Skeleton className="h-4 w-72" />
           </CardHeader>
@@ -116,36 +139,38 @@ export default function TenantSettingsPage() {
   if (isError || !tenant) {
     return (
       <div className="max-w-4xl mx-auto py-12">
-        <Card className="border-destructive/20 bg-destructive/5 text-center p-8">
-          <CardHeader className="items-center pb-2">
-            <AlertCircle className="h-10 w-10 text-destructive mb-2" />
-            <CardTitle className="text-lg">Failed to Load Organization Settings</CardTitle>
+        <Card className="border-destructive/30 bg-destructive/5 text-center p-8">
+          <CardHeader className="space-y-2 items-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertCircle className="h-6 w-6" />
+            </div>
+            <CardTitle className="text-xl">Unable to Load Settings</CardTitle>
             <CardDescription>
-              {error instanceof Error ? error.message : 'Unable to retrieve workspace metadata.'}
+              {error instanceof Error ? error.message : 'Organization could not be loaded.'}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardFooter className="justify-center">
             <Button variant="outline" onClick={() => refetch()} className="gap-2">
               <RefreshCw className="h-4 w-4" />
-              Retry
+              <span>Retry</span>
             </Button>
-          </CardContent>
+          </CardFooter>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
+    <div className="space-y-8 max-w-4xl mx-auto pb-12">
+      {/* Header section */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
             <Building className="h-7 w-7 text-primary" />
-            Organization Settings
+            <span>Organization Settings</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage your workspace identity, branding, and immutable tenancy parameters.
+            Configure tenant branding, discoverability, and public joining policies
           </p>
         </div>
 
@@ -166,7 +191,8 @@ export default function TenantSettingsPage() {
           <div className="text-sm">
             <p className="font-semibold text-amber-800 dark:text-amber-300">View-Only Access</p>
             <p className="text-amber-700/90 dark:text-amber-400/90 mt-0.5">
-              Only the organization <strong>Owner</strong> can modify branding and workspace settings. You can view existing configurations below.
+              Only the organization <strong>Owner</strong> can modify branding and workspace settings.
+              You can view existing configurations below.
             </p>
           </div>
         </Card>
@@ -185,9 +211,7 @@ export default function TenantSettingsPage() {
       {errorMessage && (
         <Card className="border-destructive/30 bg-destructive/10 p-4 flex items-center gap-3">
           <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
-          <p className="text-sm font-medium text-destructive">
-            {errorMessage}
-          </p>
+          <p className="text-sm font-medium text-destructive">{errorMessage}</p>
         </Card>
       )}
 
@@ -200,7 +224,7 @@ export default function TenantSettingsPage() {
               General Information & Branding
             </CardTitle>
             <CardDescription>
-              Public organization name and visual identity displayed across dashboards, course certificates, and learner portals.
+              Public organization name, bio, and visual identity displayed in directories and learner portals.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -218,8 +242,25 @@ export default function TenantSettingsPage() {
                 required
                 className="max-w-md"
               />
+            </div>
+
+            {/* Description / Summary */}
+            <div className="space-y-2">
+              <Label htmlFor="org-description" className="text-sm font-semibold">
+                Organization Bio & Description
+              </Label>
+              <Textarea
+                id="org-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Brief summary of your educational programs, missions, or academy..."
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                rows={3}
+                maxLength={500}
+                className="max-w-xl"
+              />
               <p className="text-xs text-muted-foreground">
-                Appears on the app header, notifications, and student enrollments.
+                Displayed in the Public Organization Directory to prospective learners ({description.length}/500).
               </p>
             </div>
 
@@ -253,25 +294,93 @@ export default function TenantSettingsPage() {
                     <span className="text-xs text-muted-foreground">Preview</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-dashed border-border text-muted-foreground text-xs">
                     <ImageIcon className="h-4 w-4" />
                     <span>No logo configured</span>
                   </div>
                 )}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Discoverability & Membership Policies Card */}
+        <Card className="border-border shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Compass className="h-5 w-5 text-primary" />
+              Discoverability & Joining Policies
+            </CardTitle>
+            <CardDescription>
+              Control whether your organization appears in the public platform directory and how prospective members can join.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {/* Discoverability Toggle */}
+            <div className="flex items-center justify-between p-4 rounded-lg border border-border bg-muted/20">
+              <div className="space-y-0.5 max-w-lg">
+                <Label htmlFor="discoverable-toggle" className="font-semibold text-sm cursor-pointer">
+                  Public Directory Discoverability
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  When enabled, registered users can search for this organization by name and view its public bio in the Workspaces Hub.
+                </p>
+              </div>
+              <input
+                id="discoverable-toggle"
+                type="checkbox"
+                checked={isDiscoverable}
+                onChange={(e) => setIsDiscoverable(e.target.checked)}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Joining Policy */}
+            <div className="space-y-2">
+              <Label htmlFor="membership-policy" className="text-sm font-semibold">
+                Membership Joining Policy
+              </Label>
+              <Select
+                value={membershipPolicy}
+                onValueChange={(val) =>
+                  setMembershipPolicy(val as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN')
+                }
+                disabled={!isOwner || updateSettingsMutation.isPending}
+              >
+                <SelectTrigger id="membership-policy" className="max-w-md h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REQUEST_APPROVAL">
+                    Request Approval (Default — Admins review and approve join requests)
+                  </SelectItem>
+                  <SelectItem value="INVITE_ONLY">
+                    Invite Only (Restricted — Only invited users via token can join)
+                  </SelectItem>
+                  <SelectItem value="OPEN_JOIN">
+                    Open Join (Self-Service — Any authenticated user can join immediately)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
-                Provide a secure HTTPS image URL (PNG, SVG, or WebP). Recommended size: 256x256.
+                {membershipPolicy === 'REQUEST_APPROVAL' &&
+                  'Applicants submit join requests with an optional message. Owners and Admins review and assign roles.'}
+                {membershipPolicy === 'INVITE_ONLY' &&
+                  'Organization is locked. Users cannot request to join from discovery; invitations must be issued directly.'}
+                {membershipPolicy === 'OPEN_JOIN' &&
+                  'Any authenticated user can join immediately as a student without waiting for administrator review.'}
               </p>
             </div>
           </CardContent>
 
           {isOwner && (
-            <CardFooter className="border-t border-border/60 bg-muted/10 py-4 flex justify-between items-center">
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <Info className="h-3.5 w-3.5 text-primary" />
-                Changes take effect across the entire tenant workspace immediately.
-              </p>
-              <Button type="submit" disabled={updateSettingsMutation.isPending} className="gap-2 shadow-sm">
+            <CardFooter className="border-t border-border pt-4 flex justify-end">
+              <Button
+                type="submit"
+                disabled={updateSettingsMutation.isPending}
+                className="gap-2 min-w-[140px]"
+              >
                 {updateSettingsMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -359,44 +468,16 @@ export default function TenantSettingsPage() {
             {/* Status */}
             <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                Lifecycle State
+                Tenant Lifecycle Status
               </span>
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-xs font-semibold text-foreground">{tenant.status}</span>
+                <span className="text-xs font-bold text-foreground">{tenant.status}</span>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
-
-      {/* Danger Zone */}
-      {isOwner && (
-        <Card className="border-destructive/30 bg-destructive/5 shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base font-bold text-destructive flex items-center gap-2">
-              <ShieldAlert className="h-5 w-5" />
-              Danger Zone
-            </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground">
-              Destructive actions for this organization workspace.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-destructive/20 bg-background">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Archive Workspace</p>
-                <p className="text-xs text-muted-foreground">
-                  Prevent new student enrollments and lock editing across all courses.
-                </p>
-              </div>
-              <Button variant="outline" size="sm" className="text-destructive border-destructive/40 hover:bg-destructive/10 shrink-0">
-                Archive Workspace
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }
