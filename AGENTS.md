@@ -1,112 +1,138 @@
 # LearnSphere LMS — AI Coding Agent Guidelines
 
 > **Audience:** All AI coding agents, autonomous developers, and contributors  
-> **Source of Truth:** `LMS_AGENT_MASTER_BLUEPRINT.md` and `docs/`  
-> **Core Mandate:** Multi-tenancy is a **Day-1 architectural invariant**. Every change must maintain strict tenant isolation.
+> **Source of Truth:** `LMS_AGENT_MASTER_BLUEPRINT.md`, `docs/code-organization-guidelines.md`, and `docs/`  
+> **Core Mandate:** Multi-tenancy is a **Day-1 architectural invariant**. Every change must maintain strict tenant isolation and radical simplicity.
 
 ---
 
-## 1. Core Operating Directives (The 16 Rules)
+## 1. Core Operating Directives (The 10 Golden Rules)
 
-Every agent interacting with this codebase MUST abide by the following sixteen non-negotiable rules:
+Every agent interacting with this codebase MUST abide by the following ten non-negotiable rules:
 
-1. **Read Before Changing:** Inspect the repository, check existing schemas/routes, and read relevant files in `docs/` before modifying code.
-2. **Follow Approved Stack:** Stick strictly to the ratified TypeScript stack (Next.js 15 App Router, Fastify 5, PostgreSQL 16, Drizzle ORM, Better Auth, Tailwind CSS 3.4, shadcn/ui, TanStack Query, Zod). Do not introduce .NET, Prisma, Redux, tRPC, or unapproved frameworks.
-3. **Modular Monolith Architecture:** Keep code in a single monorepo (`apps/web`, `apps/api`, `packages/contracts`). Maintain clean boundaries between domain modules (`tenancy`, `catalog`, `enrollment`, `assessment`).
-4. **Tenant Isolation First:** Never trust `tenantId` from client payloads. Always resolve and verify tenant context server-side from session and URL slug. Return `404 Not Found` for cross-tenant resource lookups.
-5. **Zero Premature Abstraction & Bloat:** Avoid generic repositories, microservices, unnecessary wrappers, or complex caching layers until clearly required. Choose the simplest viable solution.
-6. **Plan Non-Trivial Work:** For features involving more than one file, produce a concise plan (entities, permissions, APIs, tests) and await confirmation before implementing.
-7. **Small, Testable Vertical Slices:** Deliver functionality in thin, end-to-end slices: Database migration → Domain policy → Fastify endpoint → Tests → Minimal interactive UI.
-8. **Consistent Naming & Structure:** Use kebab-case for files (`tenant-context.ts`), camelCase for TypeScript identifiers, PascalCase for components/types, and snake_case for database columns (`tenant_id`).
-9. **Validate at the Perimeter:** Validate every incoming request with Zod schemas in Fastify route definitions. Never process unvalidated external input.
-10. **Include Meaningful Tests:** Every feature must include positive, negative, and **cross-tenant isolation tests** (Tenant A attempting to read/mutate Tenant B resources).
-11. **Update Documentation Continuously:** When adding or updating entities, endpoints, or states, update `docs/feature-roadmap.md`, OpenAPI specs, and relevant ADRs.
-12. **Never Silently Change Architecture:** Never bypass multi-tenancy, swap the ORM, change auth flows, or alter folder boundaries without an approved Architecture Decision Record (ADR).
-13. **Ask Permission for Destructive Actions:** Always ask before dropping database tables, wiping test directories, or force-resetting git history.
-14. **Protect Secrets & PII:** Never hardcode API keys, passwords, or secrets. Use `.env.example` placeholders. Never log session tokens or passwords in Pino/Fastify logs.
-15. **Respect Scope Prioritization:** Strictly adhere to the scope tiers:
-    - **BUILD NOW (P0):** Core local multi-tenant prototype.
-    - **BUILD NEXT (P1):** Post-MVP educational and admin depth.
-    - **LATER (P2):** Commercial SaaS, payments, media CDN, SSO.
-    - **FUTURE (P3):** Cloud infra, Kubernetes, CI/CD, AI agents.
-    Never pull LATER/FUTURE features into current milestone tasks.
-16. **Fact-Based Quality (Never Fake Passing Tests):** Never claim a test passes, an API responds, or a migration succeeds without actually executing it and inspecting the output.
+1. **Simple & Consistent Naming:** Use clear, intuitive, and standard names across the entire stack.
+   - Files: kebab-case (`membership-requests.ts`, `tenant-context.ts`)
+   - TypeScript identifiers & functions: camelCase (`canReviewMembershipRequests`, `createTestUser`)
+   - Types, Interfaces & React components: PascalCase (`TenantMembershipRequest`, `JoinRequestModal`)
+   - Database tables & columns: snake_case (`tenant_membership_requests`, `tenant_id`)
+   - Avoid acronyms, cryptic abbreviations, or overly verbose abstractions. Use "Organization" for user-facing domain contexts and "Tenant" (`tenantId`, `tenantSlug`) for infrastructure isolation.
+
+2. **Strict Module Separation:** Maintain clean boundaries within our modular monolith.
+   - Domain modules (`tenancy`, `catalog`, `enrollment`, `assessment`) live under `apps/api/src/modules/`.
+   - Each module exclusively owns its business logic and policies.
+   - Cross-module communication must occur via exported TypeScript interfaces, domain services, or shared contracts (`packages/shared`), never by reaching into another module's internal implementation or running direct cross-table SQL mutations outside module boundaries.
+
+3. **Systematic Implementation:** Work deliberately in thin, testable, end-to-end vertical slices.
+   - Understand existing schemas, routes, and docs before touching code.
+   - Deliver one feature or small task at a time following the approved roadmap (`docs/implementation-roadmap.md`).
+   - Sequence: **Shared Contract (`packages/shared`) → Database Migration (`packages/db`) → Domain Policy → Fastify Route (`apps/api`) → Automated Tests → Next.js UI (`apps/web`)**.
+   - Verify the current task completely before starting another. Never touch unrelated features.
+
+4. **Clean Code & Radical Simplicity (Anti-Bloat):**
+   - Write small, single-responsibility functions. Keep route handlers thin by delegating authorization to pure domain policies (`policies/`).
+   - **Zero Generic Repositories:** Use Drizzle ORM queries directly within route handlers or domain services.
+   - Eliminate dead code, unused imports, commented-out blocks, and useless one-line wrappers.
+   - Strict TypeScript: Zero `any`, zero unvalidated `as unknown as T` casts.
+   - Validate every external input at the Fastify perimeter using Zod type providers.
+
+5. **Consistent Frontend Experience:**
+   - Adhere strictly to the established design system (Tailwind CSS 3.4 + shadcn/ui).
+   - Reusable UI primitives belong in `apps/web/src/components/ui/`; domain-specific components belong in `apps/web/src/components/<domain>/`.
+   - Every data-fetching screen and component MUST cleanly handle the **5 Mandatory UI States**:
+     1. *Loading:* Skeleton loader or spinner.
+     2. *Empty:* Descriptive message, illustration/icon, and clear primary call-to-action.
+     3. *Error:* Clear alert message with a retry mechanism.
+     4. *Success / Interactive:* Data displayed cleanly with accessible action triggers.
+     5. *Unauthorized:* Clear 403 screen explaining why access is denied and where to navigate.
+   - Ensure forms use React Hook Form + Zod contracts with inline validation errors.
+
+6. **Safe Feature Integration & Day-1 Multi-Tenancy:**
+   - **Never trust `tenantId` from client bodies or query params.** Always resolve tenant context server-side from session cookies and URL slugs via the Fastify `preHandler` hook (`tenant-context.ts`).
+   - **IDOR Defense:** Cross-tenant resource lookups or missing resources MUST return `404 Not Found` (never 200, never 403).
+   - Enforce database composite foreign keys `FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE CASCADE`.
+   - Preserve circular-dependency-free layering: `packages/shared` has zero internal workspace dependencies; `apps/web` never imports database schemas or backend modules.
+
+7. **Git Branch Discipline & Demo Feature Quarantine:**
+   - Respect the 3-tier branch model: `main` (production-ready stable LMS), `dev` (active integration), `demo` (isolated demo sandbox).
+   - **Strict Demo Quarantine:** NEVER merge demo-only behavior (such as displaying OTP codes in API responses, automated auth bypasses, or hardcoded mock credentials) into `dev` or `main`. The real application must always require authentic credentials and validation.
+   - Never commit secrets, private keys, or `.env` files.
+   - Never switch, merge, rebase, push, or delete branches without explicit user permission.
+
+8. **Feature Documentation Standards:**
+   For every new feature or significant modification, document:
+   - **What it does:** Clear user and system summary.
+   - **Why it exists:** Problem solved and business value.
+   - **Where its code lives:** Specific paths for contracts, schemas, routes, policies, and UI components.
+   - **Module interactions:** Cross-domain dependencies.
+   - **APIs & Database tables:** Endpoints, methods, DTOs, tables, and composite keys.
+   - **Business & Security rules:** Authorization invariants, roles, and edge cases.
+   - **Test verification:** Integration test matrix and verification evidence.
+
+9. **Clear Post-Task Reporting:**
+   After completing every task, provide a concise explanation covering:
+   - *What was changed*
+   - *Why it was changed*
+   - *Which files were affected (with clickable links)*
+   - *Whether other modules or consumers were affected*
+   - *Test execution status (real command outputs from `pnpm test` and `pnpm typecheck`)*
+   - *What remains pending or recommended next steps*
+
+10. **Zero Overengineering (YAGNI & Modular Monolith):**
+    - Prefer the simplest viable solution that satisfies architectural invariants.
+    - Stick strictly to the ratified stack: Next.js 15, Fastify 5, PostgreSQL 16, Drizzle ORM, Better Auth, TanStack Query, Tailwind CSS, shadcn/ui.
+    - Do NOT introduce microservices, event buses (Kafka, RabbitMQ), distributed caching (Redis), GraphQL, or unapproved npm packages.
+    - Respect scope tiers: Focus strictly on **BUILD NOW (P0)**. Defer P2 (Stripe, SSO, CDN) and P3 (K8s, CI/CD, AI agents) until formally prioritized.
 
 ---
 
-## 2. Reusable Agent Workflow Protocols
+## 2. Standard Vertical Slice Protocol
 
-### 2.1 Feature Planning Protocol
-Before writing application code for any non-trivial feature, present a brief specification:
-```markdown
-### Task: <Feature Name> (<Feature ID, e.g., C01>)
-- **Scope:** BUILD NOW | BUILD NEXT
-- **Target Roles:** Platform Admin | Tenant Admin | Instructor | Learner
-- **Tenant Context:** How tenant boundary is checked (e.g. `preHandler` slug check)
-- **Database Schema:** Tables modified/created, composite foreign keys `(tenant_id, ...)`
-- **API Contracts:** Route, method, input Zod schema, output DTO
-- **Authorization Invariant:** Specific domain policy (`canEditCourse`, etc.)
-- **Cross-Tenant Test Plan:** Explicit attack scenario to verify denial (404)
+Implement all feature tasks strictly in the following 6-step sequence:
+
+```mermaid
+flowchart LR
+    S1["1. Contracts\n(packages/shared)"] --> S2["2. Database\n(packages/db)"]
+    S2 --> S3["3. Domain Policy\n(apps/api/policies)"]
+    S3 --> S4["4. Fastify Route\n(apps/api/routes)"]
+    S4 --> S5["5. Automated Tests\n(apps/api/test)"]
+    S5 --> S6["6. Next.js UI\n(apps/web)"]
 ```
 
-### 2.2 Implementation Protocol (Vertical Slice)
-Implement strictly in the following sequence:
-1. **Contracts (`packages/contracts`):** Define input Zod schemas, output response DTOs, and route parameters.
-2. **Database (`apps/api/src/db`):** Define Drizzle table schema with composite foreign keys. Generate and run migration (`pnpm db:generate`, `pnpm db:migrate`).
-3. **Domain Policy (`apps/api/src/modules/<domain>/policies`):** Pure TypeScript functions checking resource ownership and roles.
-4. **API Route & Handler (`apps/api/src/modules/<domain>/routes`):** Fastify route with Zod type provider validation and tenant `preHandler`.
-5. **Automated Tests (`apps/api/test`):** Integration tests for success, unauthorized access, and cross-tenant leakage.
-6. **UI Integration (`apps/web`):** Next.js App Router page with TanStack Query mutation/query, form validation via React Hook Form, and all interactive states (loading, empty, error, success).
-
-### 2.3 Testing Protocol
-Every tenant-scoped feature must pass this minimal test matrix:
-- [ ] **Authorized Success:** Valid actor in Tenant A can perform allowed action on Tenant A resource.
-- [ ] **Role Denied:** Invalid actor (e.g., Learner attempting course publishing) receives `403 Forbidden`.
-- [ ] **Cross-Tenant Isolation (IDOR Attack):** Valid actor in Tenant B requesting Tenant A resource ID receives `404 Not Found` (never 200, never 403).
-- [ ] **Stale/Suspended Membership:** Inactive or suspended membership immediately fails authentication/authorization.
-
-### 2.4 Documentation Protocol
-After completing an implementation slice:
-1. Update `docs/feature-roadmap.md` changing status from `PLANNED` to `DONE`.
-2. Document new routes in Fastify route schemas (auto-reflected in Scalar OpenAPI viewer).
-3. If any architectural trade-off or deviation was made, create `docs/decisions/ADR-XXXX-<title>.md`.
-
-### 2.5 Approved Project Skills (`.agents/skills/`)
-Agents should activate the corresponding project-local skill under `.agents/skills/` during each phase of development:
-
-| Skill | Path | Description & Trigger |
-| :--- | :--- | :--- |
-| **Feature Planning** | `.agents/skills/feature-planning` | Formulate feature spec, contracts, domain policies, and test matrix before coding. |
-| **Backend Implementation** | `.agents/skills/backend-implementation` | Build Fastify 5 routes, domain policies, and Drizzle queries with tenant context. |
-| **Frontend Implementation** | `.agents/skills/frontend-implementation` | Build Next.js 15 views, shadcn/ui components, and TanStack Query with 5 UI states. |
-| **Multi-Tenant Security Review** | `.agents/skills/multi-tenant-security-review` | Audit code against cross-tenant IDOR attacks, leakages, and tenant context resolution. |
-| **Database Migration Review** | `.agents/skills/db-migration-review` | Validate Drizzle SQL migrations, composite foreign keys, and zero-downtime safety. |
-| **API Contract Documentation** | `.agents/skills/api-contract-documentation` | Ensure Zod contracts, Fastify route schemas, and Scalar OpenAPI specs are synchronized. |
-| **Testing & Verification** | `.agents/skills/testing-verification` | Run real automated integration tests with the mandatory 4-point isolation matrix. |
-| **Browser UI Verification** | `.agents/skills/browser-ui-verification` | Verify 5 UI states, accessibility, responsive viewports, and clean tenant switching. |
-| **Code Review & Refactoring** | `.agents/skills/code-review-refactoring` | Enforce radical simplicity, eliminate bloat/wrappers, and check strict TypeScript. |
-| **Documentation Synchronization** | `.agents/skills/docs-synchronization` | Keep roadmap status, ADRs, database diagrams, and specs updated after changes. |
+1. **Contracts (`packages/shared/src/<domain>.ts`):** Define input Zod schemas, output DTO types, and route parameters.
+2. **Database (`packages/db/src/schema/<domain>.ts`):** Define Drizzle table schema with composite foreign keys. Generate and run migration (`pnpm db:generate`, `pnpm db:migrate`).
+3. **Domain Policy (`apps/api/src/modules/<domain>/policies/<policy>.ts`):** Pure TypeScript functions checking resource ownership, roles, and business invariants.
+4. **API Route (`apps/api/src/modules/<domain>/routes/<route>.ts`):** Fastify route with Zod type provider validation and tenant `preHandler`.
+5. **Automated Tests (`apps/api/test/integration/<domain>/`):** Real Vitest integration tests covering the mandatory 4-point isolation matrix:
+   - [ ] Authorized success
+   - [ ] Role denied (`403 Forbidden`)
+   - [ ] Cross-tenant IDOR attack (`404 Not Found`)
+   - [ ] Inactive/suspended tenant or membership denial
+6. **UI Integration (`apps/web/src/app/...`):** Next.js App Router page with TanStack Query mutation/query, form validation via React Hook Form, and all 5 UI states.
 
 ---
 
 ## 3. Architecture Quick Reference
 
-- **Frontend:** Next.js 15 App Router (`apps/web`). Routes follow `/t/[tenantSlug]/...`. Uses Next.js proxy rewrites in `next.config.ts` mapping `/api/*` to `http://localhost:4000/api/*` (same-origin cookies).
-- **Backend:** Fastify 5 (`apps/api`). Port `4000`. Modular architecture under `src/modules/{tenancy,catalog,enrollment,assessment}`.
-- **Auth:** Better Auth (`apps/api/src/plugins/auth.ts`) using Drizzle adapter. Better Auth `organization` is mapped 1:1 to the domain `tenants` model.
-- **Tenant Context Hook:** Fastify `preHandler` (`apps/api/src/hooks/tenant-context.ts`) resolves `:tenantSlug`, checks active membership, and decorates `req.tenant` and `req.membership`.
-- **Database:** PostgreSQL 16. Shared tables with `tenant_id` and composite keys:
+- **Frontend:** Next.js 15 App Router (`apps/web`). Routes follow `/t/[tenantSlug]/...` for tenant workspaces and `/organizations` for global user discovery. Proxies `/api/*` to `http://localhost:4000/api/*` in local development (same-origin cookies).
+- **Backend:** Fastify 5 (`apps/api`). Port `4000`. Modular architecture under `src/modules/{tenancy,catalog,enrollment,assessment,instructor}`.
+- **Contracts:** `@learnsphere/shared` (`packages/shared`). Pure Zod schemas and DTO types. Zero external dependencies.
+- **Database:** PostgreSQL 16 via `@learnsphere/db` (`packages/db`). Shared tables with `tenant_id` and composite keys:
   ```sql
   FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE CASCADE;
   ```
+- **Auth:** Better Auth (`apps/api/src/plugins/auth.ts`) using Drizzle adapter. Better Auth `organization` maps 1:1 to the domain `organizations` model.
+- **Tenant Context Hook:** Fastify `preHandler` (`apps/api/src/hooks/tenant-context.ts`) resolves `:tenantSlug`, checks active membership, and decorates `req.tenant` and `req.membership`.
+- **Test Teardown Invariant:** Automated tests must clean up created test accounts/workspaces in `afterAll` via `cleanupTrackedArtifacts()` without deleting manual user data (`@gmail.com`, `hemsa-classes`).
 
 ---
 
 ## 4. Forbidden Actions
 
-- ❌ Do NOT install packages without checking `docs/tech-stack.md`.
-- ❌ Do NOT add Docker Compose for production, Kubernetes configs, Helm charts, or CI/CD pipelines in the current local phase.
-- ❌ Do NOT create microservices or separate backend processes.
-- ❌ Do NOT store session tokens in localStorage or client-accessible JavaScript.
-- ❌ Do NOT return `403 Forbidden` for missing cross-tenant resources (always return `404 Not Found`).
-- ❌ Do NOT skip tests or mark features `DONE` without verification.
+- ❌ **NEVER** install packages without checking `docs/tech-stack.md`.
+- ❌ **NEVER** add Docker Compose for production, Kubernetes configs, Helm charts, or CI/CD pipelines in the current local phase.
+- ❌ **NEVER** create microservices, separate backend processes, or external message queues.
+- ❌ **NEVER** store session tokens in localStorage or client-accessible JavaScript.
+- ❌ **NEVER** return `403 Forbidden` for missing cross-tenant resources (always return `404 Not Found`).
+- ❌ **NEVER** merge demo-only authentication bypasses, mock OTP disclosures, or backdoor credentials into `dev` or `main`.
+- ❌ **NEVER** claim a test passes without executing `pnpm test` and reporting the real output.
+- ❌ **NEVER** perform destructive database actions (dropping tables, truncating user data) without explicit confirmation.
