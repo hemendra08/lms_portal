@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RadioDrawerSelect } from '@/components/ui/radio-drawer-select';
 import { useTenantCourses } from '@/lib/catalog-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
 import type { CourseCategory, CourseStatus } from '@learnsphere/shared';
@@ -149,17 +150,17 @@ export default function CoursesPage() {
             </div>
 
             {isInstructorOrHigher && (
-              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="w-[130px] h-9 text-xs">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Statuses</SelectItem>
-                  <SelectItem value="PUBLISHED">Published</SelectItem>
-                  <SelectItem value="DRAFT">Drafts</SelectItem>
-                  <SelectItem value="ARCHIVED">Archived</SelectItem>
-                </SelectContent>
-              </Select>
+              <RadioDrawerSelect
+                name="course-status-filter"
+                value={selectedStatus}
+                onChange={setSelectedStatus}
+                options={[
+                  { value: 'ALL', label: 'All Statuses' },
+                  { value: 'PUBLISHED', label: 'Published' },
+                  { value: 'DRAFT', label: 'Drafts' },
+                  { value: 'ARCHIVED', label: 'Archived' },
+                ]}
+              />
             )}
           </div>
         </div>

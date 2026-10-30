@@ -11,14 +11,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RadioDrawerSelect } from '@/components/ui/radio-drawer-select';
 import { useDeleteQuiz, useQuizzes } from '@/lib/quiz-query';
 import type { QuizStatus } from '@learnsphere/shared';
 import {
@@ -94,21 +88,18 @@ export default function QuizzesListPage() {
             className="pl-9 bg-card"
           />
         </div>
-        <div className="w-full sm:w-48">
-          <Select
+        <div className="w-full sm:w-auto">
+          <RadioDrawerSelect
+            name="quiz-status-filter"
             value={statusFilter}
-            onValueChange={(val) => setStatusFilter(val as QuizStatus | 'ALL')}
-          >
-            <SelectTrigger className="bg-card">
-              <SelectValue placeholder="Filter by status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="DRAFT">Draft</SelectItem>
-              <SelectItem value="PUBLISHED">Published</SelectItem>
-              <SelectItem value="ARCHIVED">Archived</SelectItem>
-            </SelectContent>
-          </Select>
+            onChange={(val) => setStatusFilter(val as QuizStatus | 'ALL')}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'DRAFT', label: 'Draft' },
+              { value: 'PUBLISHED', label: 'Published' },
+              { value: 'ARCHIVED', label: 'Archived' },
+            ]}
+          />
         </div>
       </div>
 
