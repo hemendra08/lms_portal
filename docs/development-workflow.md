@@ -199,7 +199,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-The seed script loads the three standard test organizations defined in `docs/demo-data.md`:
+The seed script loads the three standard test organizations:
 - `Apex Institute of Technology` (`apex-institute`) — Higher Education
 - `Nexus Enterprise Learning` (`nexus-corp`) — Corporate Compliance
 - `Vertex Competitive Academy` (`vertex-prep`) — Test Preparation

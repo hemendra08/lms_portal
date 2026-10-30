@@ -95,7 +95,7 @@ export interface TestSession {
 }
 
 export function getTestSession(persona: 'apexAdmin' | 'apexInstructor' | 'apexStudent' | 'nexusAdmin' | 'nexusStudent'): TestSession {
-  // Returns deterministic pre-generated session cookie matching docs/demo-data.md
+  // Returns deterministic pre-generated session cookie matching the test personas
 }
 ```
 

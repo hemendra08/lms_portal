@@ -67,7 +67,7 @@ flowchart TD
 Every remaining BUILD NOW milestone represents a standalone, testable vertical slice that can be independently built and verified.
 
 #### Prerequisite Zero: Foundation Transaction Hardening (`PRE-M08`)
-- **Objective:** Remediate High-severity findings `H-01` and `H-02` from [`docs/foundation-audit.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/foundation-audit.md).
+- **Objective:** Remediate High-severity findings `H-01` and `H-02` (transaction boundaries for organization creation and invitation acceptance).
 - **Deliverables:**
   - Wrap organization creation and owner insert in `db.transaction()` in [`tenants.ts`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/apps/api/src/modules/tenancy/routes/tenants.ts).
   - Wrap invitation acceptance and status transition in `db.transaction()`.

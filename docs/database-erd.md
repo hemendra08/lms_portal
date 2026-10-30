@@ -1,254 +1,332 @@
-# LearnSphere LMS — Entity-Relationship Diagrams (ERD)
+# LearnSphere LMS — Complete Database Entity-Relationship Diagrams (ERD)
 
-> **Document Version:** 1.0  
-> **Status:** Ratified Database Schema Diagrams  
-> **Notation:** Mermaid ERD Specification  
+> **Document Status:** Ratified Architecture Specification  
+> **Persistence Engine:** PostgreSQL 16  
+> **ORM:** Drizzle ORM (`@learnsphere/db`)  
+> **Multi-Tenancy Model:** Shared Database, Discriminator Key (`tenant_id`), Composite Foreign Keys with `ON DELETE CASCADE`  
 
 ---
 
-## 1. Master System ERD (Core Prototype)
+## 1. Complete Relational ERD Specification (All 24 Tables)
 
 ```mermaid
 erDiagram
     %% ==========================================
-    %% GLOBAL IDENTITY & AUTHENTICATION
+    %% 1. GLOBAL IDENTITY & BETTER AUTH
     %% ==========================================
-    USER ||--o{ SESSION : has
-    USER ||--o{ ACCOUNT : credentials
-    USER ||--o{ MEMBER : joins
-    ORGANIZATION ||--o{ MEMBER : employs
-    ORGANIZATION ||--o{ INVITATION : issues
-    ORGANIZATION ||--|| TENANT_SETTINGS : configures
+    users ||--o{ sessions : "has"
+    users ||--o{ accounts : "authenticates via"
+    users ||--o{ tenant_memberships : "joins"
+    users ||--o{ tenant_membership_requests : "requests"
+    users ||--o{ audit_events : "acts as actor"
+    users ||--o{ tenant_invitations : "invited by"
 
     %% ==========================================
-    %% TENANT-SCOPED CATALOG & CONTENT
+    %% 2. TENANCY & GOVERNANCE
     %% ==========================================
-    ORGANIZATION ||--o{ COURSES : owns
-    COURSES ||--o{ COURSE_MODULES : contains
-    COURSE_MODULES ||--o{ LESSONS : contains
-    LESSONS ||--o{ CONTENT_RESOURCES : attaches
+    organizations ||--o{ tenant_memberships : "employs"
+    organizations ||--o{ tenant_membership_requests : "receives"
+    organizations ||--o{ tenant_invitations : "issues"
+    organizations ||--o{ audit_events : "scoped to"
+    organizations ||--o{ courses : "owns"
+    organizations ||--o{ quizzes : "owns"
+    organizations ||--o{ assignments : "owns"
+    organizations ||--o{ course_enrollments : "scopes"
 
     %% ==========================================
-    %% ENROLLMENT & PROGRESS TRACKING
+    %% 3. COURSE CATALOG & CONTENT HIERARCHY
     %% ==========================================
-    COURSES ||--o{ ENROLLMENTS : registers
-    MEMBER ||--o{ ENROLLMENTS : enrolls
-    ENROLLMENTS ||--o{ LESSON_PROGRESS : tracks
-    LESSONS ||--o{ LESSON_PROGRESS : logs
+    courses ||--o{ course_modules : "contains"
+    course_modules ||--o{ lessons : "contains"
+    courses ||--o{ lessons : "hierarchical link"
+    lessons ||--o{ content_resources : "attaches"
+    courses ||--o{ content_resources : "scopes"
+    tenant_memberships ||--o{ courses : "instructs"
 
     %% ==========================================
-    %% ASSESSMENT & EVALUATION ENGINE
+    %% 4. ENROLLMENT & LEARNING PROGRESS
     %% ==========================================
-    COURSES ||--o{ QUIZZES : contains
-    QUIZZES ||--o{ QUIZ_QUESTIONS : contains
-    QUIZ_QUESTIONS ||--o{ QUESTION_OPTIONS : provides
-    QUIZZES ||--o{ QUIZ_ATTEMPTS : receives
-    ENROLLMENTS ||--o{ QUIZ_ATTEMPTS : submits
-    QUIZ_ATTEMPTS ||--o{ ATTEMPT_ANSWERS : records
-    QUIZ_QUESTIONS ||--o{ ATTEMPT_ANSWERS : answers
-    QUESTION_OPTIONS ||--o{ ATTEMPT_ANSWERS : selects
+    courses ||--o{ course_enrollments : "registers"
+    tenant_memberships ||--o{ course_enrollments : "enrolled learner"
+    course_enrollments ||--o{ enrollment_history : "audits state"
+    course_enrollments ||--o{ lesson_progress : "tracks completion"
+    lessons ||--o{ lesson_progress : "completed lesson"
+    course_enrollments ||--o{ learning_history : "records telemetry"
+    lessons ||--o{ learning_history : "activity target"
 
     %% ==========================================
-    %% AUDIT TRAILS
+    %% 5. QUIZ ASSESSMENT ENGINE
     %% ==========================================
-    ORGANIZATION ||--o{ AUDIT_EVENTS : records
-    USER ||--o{ AUDIT_EVENTS : acts
+    courses ||--o{ quizzes : "evaluates"
+    lessons ||--o{ quizzes : "lesson quiz"
+    quizzes ||--o{ quiz_questions : "contains"
+    quiz_questions ||--o{ quiz_question_options : "provides"
+    quizzes ||--o{ quiz_attempts : "attempted by"
+    tenant_memberships ||--o{ quiz_attempts : "learner attempt"
+    quiz_attempts ||--o{ quiz_attempt_answers : "records"
+    quiz_questions ||--o{ quiz_attempt_answers : "evaluated question"
 
     %% ==========================================
-    %% ENTITY DEFINITIONS & ATTRIBUTES
+    %% 6. ASSIGNMENT ENGINE
     %% ==========================================
-    USER {
-        uuid id PK
-        varchar name
-        varchar email UK
+    courses ||--o{ assignments : "assigns"
+    assignments ||--o{ assignment_submissions : "receives"
+    course_enrollments ||--o{ assignment_submissions : "submitted under"
+    tenant_memberships ||--o{ assignment_submissions : "submitted by"
+    tenant_memberships ||--o{ assignment_submissions : "graded by"
+
+    %% ==========================================
+    %% TABLE DEFINITIONS
+    %% ==========================================
+
+    users {
+        text id PK
+        text name
+        text email UK
         boolean email_verified
-        varchar platform_role
-        varchar status
-        timestamptz created_at
+        text platform_role
+        timestamp created_at
     }
 
-    SESSION {
-        uuid id PK
-        uuid user_id FK
-        varchar token UK
-        uuid active_organization_id
-        timestamptz expires_at
+    sessions {
+        text id PK
+        text user_id FK
+        text token UK
+        text active_organization_id
+        timestamp expires_at
     }
 
-    ORGANIZATION {
-        uuid id PK
+    accounts {
+        text id PK
+        text user_id FK
+        text provider_id
+        text password
+    }
+
+    verifications {
+        text id PK
+        text identifier
+        text value
+        timestamp expires_at
+    }
+
+    organizations {
+        text id PK
         varchar name
         varchar slug UK
         varchar status
+        boolean is_discoverable
+        varchar membership_policy
         jsonb metadata
-        timestamptz created_at
     }
 
-    MEMBER {
-        uuid id PK
-        uuid organization_id FK
-        uuid user_id FK
+    tenant_memberships {
+        text id PK
+        text organization_id FK
+        text user_id FK
         varchar role
         varchar status
     }
 
-    COURSES {
-        uuid id PK
-        uuid tenant_id FK
+    tenant_membership_requests {
+        text id PK
+        text organization_id FK
+        text user_id FK
+        varchar status
+        text message
+        varchar applied_role
+        text reviewed_by_user_id FK
+    }
+
+    tenant_invitations {
+        text id PK
+        text organization_id FK
+        varchar email
+        varchar role
+        varchar token_hash UK
+        text invited_by_user_id FK
+    }
+
+    audit_events {
+        text id PK
+        text tenant_id FK
+        text actor_user_id FK
+        varchar action
+        varchar entity_type
+        jsonb metadata
+    }
+
+    courses {
+        text id PK
+        text tenant_id PK_FK
         varchar title
         varchar slug UK
         varchar status
-        uuid instructor_membership_id
+        text instructor_membership_id FK
     }
 
-    COURSE_MODULES {
-        uuid id PK
-        uuid tenant_id FK
-        uuid course_id FK
+    course_modules {
+        text id PK
+        text tenant_id PK_FK
+        text course_id FK
         varchar title
-        int sort_order
+        integer sort_order
     }
 
-    LESSONS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid module_id FK
+    lessons {
+        text id PK
+        text tenant_id PK_FK
+        text module_id FK
+        text course_id FK
         varchar title
         varchar content_type
-        text body
-        int sort_order
+        integer sort_order
     }
 
-    ENROLLMENTS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid course_id FK
-        uuid learner_membership_id FK
+    content_resources {
+        text id PK
+        text tenant_id PK_FK
+        text course_id FK
+        text lesson_id FK
+        varchar resource_type
+        text url
+    }
+
+    course_enrollments {
+        text id PK
+        text tenant_id PK_FK
+        text course_id FK
+        text learner_membership_id FK
         varchar status
-        timestamptz enrolled_at
+        varchar enrollment_type
     }
 
-    LESSON_PROGRESS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid enrollment_id FK
-        uuid lesson_id FK
-        timestamptz completed_at
+    enrollment_history {
+        text id PK
+        text tenant_id PK_FK
+        text enrollment_id FK
+        varchar from_status
+        varchar to_status
+        text actor_membership_id FK
     }
 
-    QUIZZES {
-        uuid id PK
-        uuid tenant_id FK
-        uuid course_id FK
+    lesson_progress {
+        text id PK
+        text tenant_id PK_FK
+        text enrollment_id FK
+        text lesson_id FK
+        boolean completed
+        timestamp completed_at
+    }
+
+    learning_history {
+        text id PK
+        text tenant_id PK_FK
+        text enrollment_id FK
+        text lesson_id FK
+        text action
+        timestamp created_at
+    }
+
+    quizzes {
+        text id PK
+        text tenant_id PK_FK
+        text course_id FK
         varchar title
-        int passing_score
-        int attempts_allowed
+        varchar slug UK
+        integer passing_score_percentage
         varchar status
     }
 
-    QUIZ_QUESTIONS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid quiz_id FK
-        text prompt
+    quiz_questions {
+        text id PK
+        text tenant_id PK_FK
+        text quiz_id FK
+        text question_text
         varchar question_type
-        int points
+        integer points
     }
 
-    QUESTION_OPTIONS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid question_id FK
+    quiz_question_options {
+        text id PK
+        text tenant_id PK_FK
+        text question_id FK
         text option_text
         boolean is_correct
     }
 
-    QUIZ_ATTEMPTS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid quiz_id FK
-        uuid enrollment_id FK
-        int attempt_number
+    quiz_attempts {
+        text id PK
+        text tenant_id PK_FK
+        text quiz_id FK
+        text learner_membership_id FK
+        integer attempt_number
         varchar status
-        decimal score_percentage
-        varchar result
+        integer score
+        boolean passed
     }
 
-    ATTEMPT_ANSWERS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid attempt_id FK
-        uuid question_id FK
-        uuid selected_option_id FK
+    quiz_attempt_answers {
+        text id PK
+        text tenant_id PK_FK
+        text attempt_id FK
+        text question_id FK
+        jsonb selected_option_ids
+        integer points_earned
         boolean is_correct
-        int points_awarded
     }
 
-    AUDIT_EVENTS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid actor_user_id FK
-        varchar action
-        varchar entity_type
-        uuid entity_id
-        jsonb metadata
-        timestamptz created_at
+    assignments {
+        text id PK
+        text tenant_id PK_FK
+        text course_id FK
+        varchar title
+        varchar slug UK
+        integer max_points
+        integer passing_points
+        varchar status
+    }
+
+    assignment_submissions {
+        text id PK
+        text tenant_id PK_FK
+        text assignment_id FK
+        text enrollment_id FK
+        text learner_membership_id FK
+        integer attempt_number
+        varchar status
+        integer grade_points
+        boolean passed
     }
 ```
 
 ---
 
-## 2. Deferred Entities ERD (BUILD NEXT / Phase 1)
+## 3. Database Schema Summary
 
-These entities represent future milestones and will extend the core prototype without breaking existing schemas:
-
-```mermaid
-erDiagram
-    COURSES ||--o{ ASSIGNMENTS : contains
-    ASSIGNMENTS ||--o{ ASSIGNMENT_SUBMISSIONS : receives
-    ENROLLMENTS ||--o{ ASSIGNMENT_SUBMISSIONS : submits
-    ENROLLMENTS ||--o| CERTIFICATES : awards
-    MEMBER ||--o{ NOTIFICATIONS : receives
-
-    ASSIGNMENTS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid course_id FK
-        varchar title
-        text instructions
-        int max_points
-        timestamptz due_date
-    }
-
-    ASSIGNMENT_SUBMISSIONS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid assignment_id FK
-        uuid enrollment_id FK
-        text submission_text
-        text attachment_url
-        varchar status
-        int grade
-        text feedback
-        uuid graded_by_membership_id
-    }
-
-    CERTIFICATES {
-        uuid id PK
-        uuid tenant_id FK
-        uuid enrollment_id FK
-        varchar certificate_code UK
-        timestamptz issued_at
-        text pdf_url
-    }
-
-    NOTIFICATIONS {
-        uuid id PK
-        uuid tenant_id FK
-        uuid recipient_membership_id FK
-        varchar title
-        text message
-        boolean is_read
-        timestamptz created_at
-    }
-```
+| # | Table Name | Cluster | Primary Key | Key Foreign Keys |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `users` | Identity | `id` | - |
+| 2 | `sessions` | Identity | `id` | `user_id -> users(id)` |
+| 3 | `accounts` | Identity | `id` | `user_id -> users(id)` |
+| 4 | `verifications` | Identity | `id` | - |
+| 5 | `organizations` | Tenancy | `id` | - |
+| 6 | `tenant_memberships` | Tenancy | `id` | `organization_id -> organizations(id)`, `user_id -> users(id)` |
+| 7 | `tenant_membership_requests` | Tenancy | `id` | `organization_id -> organizations(id)`, `user_id -> users(id)` |
+| 8 | `tenant_invitations` | Tenancy | `id` | `organization_id -> organizations(id)`, `invited_by_user_id -> users(id)` |
+| 9 | `audit_events` | Tenancy | `id` | `tenant_id -> organizations(id)`, `actor_user_id -> users(id)` |
+| 10 | `courses` | Catalog | `(tenant_id, id)` | `tenant_id -> organizations(id)`, `instructor_membership_id -> tenant_memberships(id)` |
+| 11 | `course_modules` | Catalog | `(tenant_id, id)` | `(tenant_id, course_id) -> courses(tenant_id, id)` |
+| 12 | `lessons` | Catalog | `(tenant_id, id)` | `(tenant_id, module_id) -> course_modules`, `(tenant_id, course_id) -> courses` |
+| 13 | `content_resources` | Catalog | `(tenant_id, id)` | `(tenant_id, lesson_id) -> lessons`, `(tenant_id, course_id) -> courses` |
+| 14 | `course_enrollments` | Enrollment | `(tenant_id, id)` | `(tenant_id, course_id) -> courses`, `learner_membership_id -> tenant_memberships(id)` |
+| 15 | `enrollment_history` | Enrollment | `(tenant_id, id)` | `(tenant_id, enrollment_id) -> course_enrollments` |
+| 16 | `lesson_progress` | Enrollment | `(tenant_id, id)` | `(tenant_id, enrollment_id) -> course_enrollments`, `(tenant_id, lesson_id) -> lessons` |
+| 17 | `learning_history` | Enrollment | `(tenant_id, id)` | `(tenant_id, enrollment_id) -> course_enrollments`, `(tenant_id, lesson_id) -> lessons` |
+| 18 | `quizzes` | Assessment | `(tenant_id, id)` | `(tenant_id, course_id) -> courses` |
+| 19 | `quiz_questions` | Assessment | `(tenant_id, id)` | `(tenant_id, quiz_id) -> quizzes` |
+| 20 | `quiz_question_options` | Assessment | `(tenant_id, id)` | `(tenant_id, question_id) -> quiz_questions` |
+| 21 | `quiz_attempts` | Assessment | `(tenant_id, id)` | `(tenant_id, quiz_id) -> quizzes`, `learner_membership_id -> tenant_memberships(id)` |
+| 22 | `quiz_attempt_answers` | Assessment | `(tenant_id, id)` | `(tenant_id, attempt_id) -> quiz_attempts`, `(tenant_id, question_id) -> quiz_questions` |
+| 23 | `assignments` | Assessment | `(tenant_id, id)` | `(tenant_id, course_id) -> courses` |
+| 24 | `assignment_submissions` | Assessment | `(tenant_id, id)` | `(tenant_id, assignment_id) -> assignments`, `(tenant_id, enrollment_id) -> course_enrollments` |

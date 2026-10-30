@@ -120,7 +120,7 @@ docs(roadmap): mark C01 Course Management as DONE
 
 ## 4. Pull Request & Code Review Process
 
-1. **Self-Review Checklist First:** Before requesting human or peer review, the author/agent must run the full test suite and verify `docs/code-review-checklist.md`.
+1. **Self-Review Checklist First:** Before requesting human or peer review, the author/agent must run the full test suite and verify `docs/definition-of-done.md`.
 2. **Atomic Commits:** Squash or rebase messy exploratory commits into clean, descriptive commits before merge.
 3. **Linear History:** Rebase onto `main` rather than creating merge bubbles. Fast-forward or squash merges are preferred.
 4. **Required Command Output:** PR descriptions must include the terminal output of `pnpm test` and `pnpm lint`.

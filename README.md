@@ -66,7 +66,6 @@ learnsphere/
 ├── pnpm-workspace.yaml            # Monorepo workspace configuration
 ├── docs/                          # Architecture, roadmaps, and decision records
 │   ├── architecture.md            # Detailed system & tenant isolation design
-│   ├── blueprint-review.md        # Comprehensive blueprint review & gap analysis
 │   ├── tech-stack.md              # Ratified stack, versions & integration design
 │   ├── feature-roadmap.md         # Phased feature breakdown (NOW/NEXT/LATER/FUTURE)
 │   ├── development-workflow.md    # Developer & agent implementation guide
@@ -102,9 +101,6 @@ learnsphere/
 - **UI Design System & Visual Specification:** [`docs/design-system.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/design-system.md)
 - **UI Component & Layout Guidelines:** [`docs/ui-component-guidelines.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/ui-component-guidelines.md)
 - **Responsive Design & Mobile Adaptability:** [`docs/responsive-design.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/responsive-design.md)
-- **Screen Inventory & View Specifications:** [`docs/screen-inventory.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/screen-inventory.md)
-- **User Journeys & Scenarios:** [`docs/user-journeys.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/user-journeys.md)
-- **Navigation Map & Route Architecture:** [`docs/navigation-map.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/navigation-map.md)
 - **Backend Architecture & Request Lifecycle:** [`docs/backend-architecture.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/backend-architecture.md)
 - **API Standards & Conventions:** [`docs/api-conventions.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/api-conventions.md)
 - **Domain Module Boundaries:** [`docs/module-boundaries.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/module-boundaries.md)
@@ -115,11 +111,8 @@ learnsphere/
 - **Feature Roadmap:** [`docs/feature-roadmap.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/feature-roadmap.md)
 - **Feature Specifications Index:** [`docs/features/README.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/features/README.md)
 - **Development Workflow:** [`docs/development-workflow.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/development-workflow.md)
-- **Demo Data Architecture & Personas:** [`docs/demo-data.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/demo-data.md)
-- **QA Verification & Test Scenarios:** [`docs/test-scenarios.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/test-scenarios.md)
 - **Definition of Done:** [`docs/definition-of-done.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/definition-of-done.md)
 - **Architecture Decisions:** [`docs/decisions/README.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/decisions/README.md)
-- **Blueprint Review:** [`docs/blueprint-review.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/blueprint-review.md)
 
 ---
 
