@@ -6,10 +6,12 @@ import type {
   CreateMembershipRequestInput,
   CreateOrganizationInput,
   DiscoverOrganizationsResponse,
+  DiscoverableOrgItem,
   InviteMemberInput,
   MemberResponse,
   OrganizationDashboardResponse,
   OrganizationResponse,
+  OrganizationType,
   RejectMembershipRequestInput,
   TenantMembershipRequestItem,
   UpdateOrganizationInput,
@@ -23,8 +25,9 @@ export const TENANCY_QUERY_KEYS = {
   tenant: (slug: string) => ['tenant', slug] as const,
   members: (slug: string) => ['tenant', slug, 'members'] as const,
   dashboard: (slug: string) => ['tenant', slug, 'organization-dashboard'] as const,
-  discoverOrganizations: (q?: string, page?: number, limit?: number) =>
-    ['organizations', 'discover', q || '', page || 1, limit || 20] as const,
+  discoverOrganizations: (q?: string, type?: string, page?: number, limit?: number) =>
+    ['organizations', 'discover', q || '', type || '', page || 1, limit || 20] as const,
+  publicProfile: (slug: string) => ['organizations', 'public-profile', slug] as const,
   userMembershipRequests: ['user-membership-requests'] as const,
   tenantMembershipRequests: (slug: string, status?: string) =>
     ['tenant', slug, 'membership-requests', status || 'PENDING'] as const,
@@ -164,19 +167,42 @@ export function useUpdateOrganizationSettings(tenantSlug: string) {
 /**
  * Discover publicly listed organizations
  */
-export function useDiscoverOrganizations(params?: { q?: string; page?: number; limit?: number }) {
+export function useDiscoverOrganizations(params?: {
+  q?: string | undefined;
+  type?: OrganizationType | undefined;
+  page?: number | undefined;
+  limit?: number | undefined;
+}) {
   const queryParams = new URLSearchParams();
   if (params?.q) queryParams.set('q', params.q);
+  if (params?.type) queryParams.set('type', params.type);
   if (params?.page) queryParams.set('page', params.page.toString());
   if (params?.limit) queryParams.set('limit', params.limit.toString());
   const queryString = queryParams.toString();
 
   return useQuery({
-    queryKey: TENANCY_QUERY_KEYS.discoverOrganizations(params?.q, params?.page, params?.limit),
+    queryKey: TENANCY_QUERY_KEYS.discoverOrganizations(
+      params?.q,
+      params?.type,
+      params?.page,
+      params?.limit,
+    ),
     queryFn: () =>
       apiFetch<DiscoverOrganizationsResponse>(
         `/api/v1/organizations/discover${queryString ? `?${queryString}` : ''}`,
       ),
+  });
+}
+
+/**
+ * Fetch public organization profile by slug
+ */
+export function usePublicOrganizationProfile(slug: string) {
+  return useQuery({
+    queryKey: TENANCY_QUERY_KEYS.publicProfile(slug),
+    queryFn: () => apiFetch<DiscoverableOrgItem>(`/api/v1/organizations/discover/${slug}`),
+    enabled: Boolean(slug),
+    retry: 1,
   });
 }
 

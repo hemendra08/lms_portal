@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { type Course, courses, db, tenantMemberships, users } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
+  type CourseCategory,
   CourseFilterQuerySchema,
   CourseResponseSchema,
+  type CourseStatus,
   CreateCourseSchema,
   UpdateCourseSchema,
 } from '@learnsphere/shared';
@@ -183,8 +185,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         slug: newCourse.slug,
         description: newCourse.description,
         thumbnailUrl: newCourse.thumbnailUrl,
-        category: newCourse.category as any,
-        status: newCourse.status as any,
+        category: newCourse.category as CourseCategory,
+        status: newCourse.status as CourseStatus,
         capacity: newCourse.capacity,
         prerequisiteCourseId: newCourse.prerequisiteCourseId,
         instructorMembershipId: newCourse.instructorMembershipId,
@@ -238,13 +240,14 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Search filter
       if (search) {
-        conditions.push(
-          or(
-            ilike(courses.title, `%${search}%`),
-            ilike(courses.slug, `%${search}%`),
-            ilike(courses.description, `%${search}%`),
-          )!,
+        const searchCond = or(
+          ilike(courses.title, `%${search}%`),
+          ilike(courses.slug, `%${search}%`),
+          ilike(courses.description, `%${search}%`),
         );
+        if (searchCond) {
+          conditions.push(searchCond);
+        }
       }
 
       // Role-based visibility scoping
@@ -257,21 +260,26 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
             conditions.push(eq(courses.status, 'PUBLISHED'));
           } else {
             // Can see own drafts/archived or specified status
-            conditions.push(
-              and(
-                eq(courses.status, status),
-                or(
-                  eq(courses.instructorMembershipId, membership.id),
-                  eq(courses.status, 'PUBLISHED'),
-                )!,
-              )!,
+            const instructorVisibility = or(
+              eq(courses.instructorMembershipId, membership.id),
+              eq(courses.status, 'PUBLISHED'),
             );
+            const statusCond = instructorVisibility
+              ? and(eq(courses.status, status), instructorVisibility)
+              : eq(courses.status, status);
+            if (statusCond) {
+              conditions.push(statusCond);
+            }
           }
         } else {
           // All published courses + own draft/archived courses
-          conditions.push(
-            or(eq(courses.status, 'PUBLISHED'), eq(courses.instructorMembershipId, membership.id))!,
+          const instructorOrPublished = or(
+            eq(courses.status, 'PUBLISHED'),
+            eq(courses.instructorMembershipId, membership.id),
           );
+          if (instructorOrPublished) {
+            conditions.push(instructorOrPublished);
+          }
         }
       } else {
         // OWNER and ADMIN can see all courses; apply status filter if provided
@@ -299,8 +307,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
           slug: r.course.slug,
           description: r.course.description,
           thumbnailUrl: r.course.thumbnailUrl,
-          category: r.course.category as any,
-          status: r.course.status as any,
+          category: r.course.category as CourseCategory,
+          status: r.course.status as CourseStatus,
           capacity: r.course.capacity,
           prerequisiteCourseId: r.course.prerequisiteCourseId,
           instructorMembershipId: r.course.instructorMembershipId,
@@ -383,8 +391,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         slug: result.course.slug,
         description: result.course.description,
         thumbnailUrl: result.course.thumbnailUrl,
-        category: result.course.category as any,
-        status: result.course.status as any,
+        category: result.course.category as CourseCategory,
+        status: result.course.status as CourseStatus,
         capacity: result.course.capacity,
         prerequisiteCourseId: result.course.prerequisiteCourseId,
         instructorMembershipId: result.course.instructorMembershipId,
@@ -527,7 +535,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
       if (category !== undefined) updateData.category = category;
       if (status !== undefined) updateData.status = status;
       if (capacity !== undefined) updateData.capacity = capacity;
-      if (prerequisiteCourseId !== undefined) updateData.prerequisiteCourseId = prerequisiteCourseId;
+      if (prerequisiteCourseId !== undefined)
+        updateData.prerequisiteCourseId = prerequisiteCourseId;
       if (instructorMembershipId !== undefined) {
         updateData.instructorMembershipId = targetInstructorId;
       }
@@ -564,8 +573,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         slug: updatedCourse.slug,
         description: updatedCourse.description,
         thumbnailUrl: updatedCourse.thumbnailUrl,
-        category: updatedCourse.category as any,
-        status: updatedCourse.status as any,
+        category: updatedCourse.category as CourseCategory,
+        status: updatedCourse.status as CourseStatus,
         capacity: updatedCourse.capacity,
         prerequisiteCourseId: updatedCourse.prerequisiteCourseId,
         instructorMembershipId: updatedCourse.instructorMembershipId,

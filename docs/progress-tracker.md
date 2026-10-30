@@ -15,7 +15,7 @@
 - **BUILD NOW (Priority 0):** 13 / 13 Milestones Completed (100%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
   - *Phase 2: Core Educational LMS:* 6 / 6 Completed (100% — Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress, Quiz Engine, Role Dashboards & Mobile UX delivered)
-- **BUILD NEXT (Priority 1):** 2 / 8 Milestones Completed (25% — M15 Assignments & Rubrics, M21 Organization Discovery & Membership Requests delivered)
+- **BUILD NEXT (Priority 1):** 3 / 8 Milestones Completed (37.5% — M14 Organization Configuration & Management, M15 Assignments & Rubrics, M21 Organization Discovery & Membership Requests delivered)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
@@ -158,7 +158,18 @@
 
 ### Tier 2: BUILD NEXT (Priority 1 — Post-MVP Enhancements)
 
-- [ ] **M14: Advanced Authoring & Media** (Tiptap rich text `C04`, dnd-kit curriculum drag-and-drop, prerequisite chains)
+#### [x] Milestone 14: Organization Configuration & Management (`M14-ORG-CONFIGURATION`)
+- [x] Support 8 Organization Types (`SCHOOL`, `COLLEGE`, `UNIVERSITY`, `COACHING_INSTITUTE`, `CORPORATE`, `ONLINE_ACADEMY`, `TRAINING_INSTITUTE`, `OTHER`) influencing domain labeling and configuration defaults without altering multi-tenancy invariants
+- [x] Implement extended tenant settings: Profile information, Organization type, Logo & branding (`primaryColor`), Default language, Timezone, Date preferences, Visibility (`PUBLIC`, `UNLISTED`, `PRIVATE`), Membership policies (`INVITE_ONLY`, `REQUEST_APPROVAL`, `OPEN_JOIN`)
+- [x] Implement searchable public organization directory with type filter pills and public profile pages (`/organizations/[slug]`)
+- [x] Implement public/private/unlisted visibility rules with IDOR defense (private organizations return 404)
+- [x] Preserve transaction-safe membership approval, cancellation, role assignment, and audit logging
+- [x] Design maintainable feature configuration allowlist (`quizzes`, `assignments`, `resources`, `selfEnrollment`, `progressTracking`)
+- [x] Enforce backend feature guards (`requireTenantFeature`) across Fastify routes
+- [x] Create multi-section organization settings UI (`apps/web/src/app/t/[tenantSlug]/settings`) with 5 UI states and role-based permissions
+- [x] Pass automated integration test suite (11 tests in `organization-configuration.test.ts`, 150 total API tests, 11 web tests)
+
+- [ ] **M14b: Advanced Authoring & Media** (Tiptap rich text `C04`, dnd-kit curriculum drag-and-drop, prerequisite chains)
 - [x] **M15: Assignments & Rubrics** (Student file submission `Q03`, instructor grading queue, rubric evaluation)
 - [ ] **M16: Analytics & Reporting** (Tenant completion analytics `R01`, CSV roster export, drop-off tracking)
 - [ ] **M17: Notifications & Certificates** (In-app notification feed `N01`, PDF certificates with verification IDs `B01`)

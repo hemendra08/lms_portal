@@ -52,11 +52,7 @@ export function useAssignmentDetail(tenantSlug: string, assignmentId: string) {
 /**
  * Fetch instructor submissions queue for grading
  */
-export function useAssignmentSubmissions(
-  tenantSlug: string,
-  assignmentId: string,
-  enabled = true,
-) {
+export function useAssignmentSubmissions(tenantSlug: string, assignmentId: string, enabled = true) {
   return useQuery<AssignmentSubmissionResponse[]>({
     queryKey: ASSIGNMENT_QUERY_KEYS.submissions(tenantSlug, assignmentId),
     queryFn: async () => {
@@ -95,22 +91,15 @@ export function useCreateAssignment(tenantSlug: string, courseId: string) {
 /**
  * Update an existing assignment (Edit or status toggle)
  */
-export function useUpdateAssignment(
-  tenantSlug: string,
-  assignmentId: string,
-  courseId?: string,
-) {
+export function useUpdateAssignment(tenantSlug: string, assignmentId: string, courseId?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (payload: UpdateAssignmentInput) => {
-      return apiFetch<AssignmentResponse>(
-        `/api/v1/t/${tenantSlug}/assignments/${assignmentId}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-        },
-      );
+      return apiFetch<AssignmentResponse>(`/api/v1/t/${tenantSlug}/assignments/${assignmentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -139,14 +128,11 @@ export function useSubmitAssignment(tenantSlug: string, assignmentId: string) {
         if (data.text) {
           formData.append('submissionText', data.text);
         }
-        const res = await fetch(
-          `/api/v1/t/${tenantSlug}/assignments/${assignmentId}/submissions`,
-          {
-            method: 'POST',
-            body: formData,
-            credentials: 'include',
-          },
-        );
+        const res = await fetch(`/api/v1/t/${tenantSlug}/assignments/${assignmentId}/submissions`, {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.message || 'Failed to submit assignment file');

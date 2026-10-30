@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError } from '@/lib/api-client';
+import type { ApiError } from '@/lib/api-client';
 import { useLessonDetails } from '@/lib/curriculum-query';
 import {
   useCoursePlayer,
@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 /**
  * Render Markdown content for students
@@ -54,31 +54,32 @@ function StudentMarkdownViewer({ content }: { content: string }) {
     <div className="space-y-4 prose prose-slate dark:prose-invert max-w-none text-foreground leading-relaxed text-sm">
       {lines.map((line, index) => {
         const trimmed = line.trim();
+        const lineKey = `line-${index}-${line.slice(0, 16)}`;
 
         if (trimmed.startsWith('# ')) {
           return (
-            <h1 key={index} className="text-2xl font-bold border-b pb-2 pt-3">
+            <h1 key={lineKey} className="text-2xl font-bold border-b pb-2 pt-3">
               {trimmed.substring(2)}
             </h1>
           );
         }
         if (trimmed.startsWith('## ')) {
           return (
-            <h2 key={index} className="text-xl font-semibold border-b pb-1 pt-2">
+            <h2 key={lineKey} className="text-xl font-semibold border-b pb-1 pt-2">
               {trimmed.substring(3)}
             </h2>
           );
         }
         if (trimmed.startsWith('### ')) {
           return (
-            <h3 key={index} className="text-lg font-medium pt-1">
+            <h3 key={lineKey} className="text-lg font-medium pt-1">
               {trimmed.substring(4)}
             </h3>
           );
         }
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
-            <li key={index} className="ml-5 list-disc leading-6">
+            <li key={lineKey} className="ml-5 list-disc leading-6">
               {trimmed.substring(2)}
             </li>
           );
@@ -86,7 +87,7 @@ function StudentMarkdownViewer({ content }: { content: string }) {
         if (trimmed.startsWith('> ')) {
           return (
             <blockquote
-              key={index}
+              key={lineKey}
               className="border-l-4 border-primary/50 pl-3 italic text-muted-foreground my-3"
             >
               {trimmed.substring(2)}
@@ -95,17 +96,17 @@ function StudentMarkdownViewer({ content }: { content: string }) {
         }
         if (trimmed.startsWith('```')) {
           return (
-            <div key={index} className="bg-muted/80 font-mono text-xs p-3 rounded-lg border my-2">
+            <div key={lineKey} className="bg-muted/80 font-mono text-xs p-3 rounded-lg border my-2">
               <code>{trimmed}</code>
             </div>
           );
         }
         if (!trimmed) {
-          return <div key={index} className="h-2" />;
+          return <div key={lineKey} className="h-2" />;
         }
 
         return (
-          <p key={index} className="leading-6">
+          <p key={lineKey} className="leading-6">
             {line}
           </p>
         );
@@ -166,11 +167,7 @@ function StudentDocumentViewer({ url }: { url: string }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
-        <iframe
-          src={url}
-          title="Document Reader"
-          className="w-full h-full border-0"
-        />
+        <iframe src={url} title="Document Reader" className="w-full h-full border-0" />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="truncate">Source Reference: {url}</span>
@@ -209,51 +206,59 @@ export default function StudentLearnPage() {
   const recordAccessMutation = useRecordLessonAccess(tenantSlug, courseId);
 
   // Flatten all available lessons for previous/next navigation and sidebar lookup
-  const allLessons: Array<{
-    id: string;
-    title: string;
-    moduleId: string;
-    moduleTitle: string;
-    contentType: string;
-    isCompleted: boolean;
-  }> = [];
+  const allLessons = useMemo(() => {
+    const list: Array<{
+      id: string;
+      title: string;
+      moduleId: string;
+      moduleTitle: string;
+      contentType: string;
+      isCompleted: boolean;
+    }> = [];
 
-  if (playerData?.modules) {
-    for (const mod of playerData.modules) {
-      for (const les of mod.lessons) {
-        allLessons.push({
-          id: les.id,
-          title: les.title,
-          moduleId: mod.id,
-          moduleTitle: mod.title,
-          contentType: les.contentType,
-          isCompleted: les.isCompleted,
-        });
+    if (playerData?.modules) {
+      for (const mod of playerData.modules) {
+        for (const les of mod.lessons) {
+          list.push({
+            id: les.id,
+            title: les.title,
+            moduleId: mod.id,
+            moduleTitle: mod.title,
+            contentType: les.contentType,
+            isCompleted: les.isCompleted,
+          });
+        }
       }
     }
-  }
+    return list;
+  }, [playerData?.modules]);
 
   // Automatically select initial lesson if none selected
   useEffect(() => {
     if (!activeLessonId && allLessons.length > 0) {
       // Resume at first incomplete lesson if available, else first lesson
       const firstIncomplete = allLessons.find((l) => !l.isCompleted);
-      setActiveLessonId(firstIncomplete ? firstIncomplete.id : allLessons[0].id);
+      const targetId = firstIncomplete?.id || allLessons[0]?.id;
+      if (targetId) {
+        setActiveLessonId(targetId);
+      }
     }
   }, [activeLessonId, allLessons]);
 
   // Record lesson access for resume learning
+  const recordAccess = recordAccessMutation.mutate;
   useEffect(() => {
     if (activeLessonId) {
-      recordAccessMutation.mutate(activeLessonId);
+      recordAccess(activeLessonId);
     }
-  }, [activeLessonId]);
+  }, [activeLessonId, recordAccess]);
 
   // Fetch full details of current active lesson
-  const {
-    data: activeLesson,
-    isLoading: isLessonLoading,
-  } = useLessonDetails(tenantSlug, courseId, activeLessonId);
+  const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
+    tenantSlug,
+    courseId,
+    activeLessonId,
+  );
 
   const currentIndex = allLessons.findIndex((l) => l.id === activeLessonId);
   const prevLesson = currentIndex > 0 ? allLessons[currentIndex - 1] : null;
@@ -295,9 +300,7 @@ export default function StudentLearnPage() {
   if (playerError) {
     const apiErr = playerError as ApiError;
     const isForbidden =
-      apiErr.status === 403 ||
-      apiErr.code === 'ENROLLMENT_REQUIRED' ||
-      apiErr.code === 'FORBIDDEN';
+      apiErr.status === 403 || apiErr.code === 'ENROLLMENT_REQUIRED' || apiErr.code === 'FORBIDDEN';
     const isNotFound = apiErr.status === 404 || apiErr.code === 'NOT_FOUND';
 
     if (isForbidden) {
@@ -445,8 +448,8 @@ export default function StudentLearnPage() {
               </span>
             </div>
             <span>
-              {progress.completedLessons} completed, {progress.remainingLessons} remaining (of {progress.totalLessons}{' '}
-              {progress.totalLessons === 1 ? 'lesson' : 'lessons'})
+              {progress.completedLessons} completed, {progress.remainingLessons} remaining (of{' '}
+              {progress.totalLessons} {progress.totalLessons === 1 ? 'lesson' : 'lessons'})
             </span>
           </div>
           <Progress value={progress.progressPercentage} className="h-2" />
@@ -528,9 +531,7 @@ export default function StudentLearnPage() {
                               {les.isCompleted ? (
                                 <CheckCircle2
                                   className={`h-4 w-4 shrink-0 ${
-                                    isActive
-                                      ? 'text-primary-foreground'
-                                      : 'text-emerald-500'
+                                    isActive ? 'text-primary-foreground' : 'text-emerald-500'
                                   }`}
                                 />
                               ) : (
@@ -737,9 +738,7 @@ export default function StudentLearnPage() {
                         className="gap-1.5 text-xs"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>
-                          {nextLesson ? 'Mark as Complete & Next' : 'Complete Lesson'}
-                        </span>
+                        <span>{nextLesson ? 'Mark as Complete & Next' : 'Complete Lesson'}</span>
                       </Button>
                     )}
                   </div>
@@ -760,9 +759,7 @@ export default function StudentLearnPage() {
                 <ChevronLeft className="h-4 w-4" />
                 <div className="text-left">
                   <p className="text-[10px] text-muted-foreground">Previous Lesson</p>
-                  <p className="text-xs font-medium truncate max-w-[160px]">
-                    {prevLesson.title}
-                  </p>
+                  <p className="text-xs font-medium truncate max-w-[160px]">{prevLesson.title}</p>
                 </div>
               </Button>
             ) : (
@@ -778,9 +775,7 @@ export default function StudentLearnPage() {
               >
                 <div className="text-right">
                   <p className="text-[10px] text-primary-foreground/70">Next Lesson</p>
-                  <p className="text-xs font-medium truncate max-w-[160px]">
-                    {nextLesson.title}
-                  </p>
+                  <p className="text-xs font-medium truncate max-w-[160px]">{nextLesson.title}</p>
                 </div>
                 <ChevronRight className="h-4 w-4" />
               </Button>

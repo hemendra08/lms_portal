@@ -39,10 +39,9 @@ export const assignments = pgTable(
     maxFileSizeMb: integer('max_file_size_mb').default(15).notNull(),
     allowedFileTypes: text('allowed_file_types').array(),
     status: varchar('status', { length: 32 }).default('DRAFT').notNull(), // 'DRAFT', 'PUBLISHED', 'ARCHIVED'
-    authorMembershipId: text('author_membership_id').references(
-      () => tenantMemberships.id,
-      { onDelete: 'set null' },
-    ),
+    authorMembershipId: text('author_membership_id').references(() => tenantMemberships.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -88,10 +87,9 @@ export const assignmentSubmissions = pgTable(
     gradePercentage: integer('grade_percentage'),
     passed: boolean('passed'),
     feedback: text('feedback'),
-    gradedByMembershipId: text('graded_by_membership_id').references(
-      () => tenantMemberships.id,
-      { onDelete: 'set null' },
-    ),
+    gradedByMembershipId: text('graded_by_membership_id').references(() => tenantMemberships.id, {
+      onDelete: 'set null',
+    }),
     gradedAt: timestamp('graded_at', { withTimezone: true }),
     submittedAt: timestamp('submitted_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),

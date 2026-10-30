@@ -82,10 +82,10 @@ export default function NewQuizPage() {
     const parseResult = CreateQuizInputSchema.safeParse(rawPayload);
     if (!parseResult.success) {
       const errors: Record<string, string> = {};
-      parseResult.error.errors.forEach((err) => {
+      for (const err of parseResult.error.errors) {
         const field = err.path[0]?.toString() || 'form';
         errors[field] = err.message;
-      });
+      }
       setFieldErrors(errors);
       return;
     }
@@ -142,9 +142,7 @@ export default function NewQuizPage() {
                 value={title}
                 onChange={handleTitleChange}
               />
-              {fieldErrors.title && (
-                <p className="text-xs text-destructive">{fieldErrors.title}</p>
-              )}
+              {fieldErrors.title && <p className="text-xs text-destructive">{fieldErrors.title}</p>}
             </div>
 
             {/* Slug */}
@@ -159,9 +157,7 @@ export default function NewQuizPage() {
                   setSlug(slugify(e.target.value));
                 }}
               />
-              {fieldErrors.slug && (
-                <p className="text-xs text-destructive">{fieldErrors.slug}</p>
-              )}
+              {fieldErrors.slug && <p className="text-xs text-destructive">{fieldErrors.slug}</p>}
             </div>
 
             {/* Associated Course */}
@@ -239,9 +235,7 @@ export default function NewQuizPage() {
                   onChange={(e) => setPassingScorePercentage(Number(e.target.value))}
                 />
                 {fieldErrors.passingScorePercentage && (
-                  <p className="text-xs text-destructive">
-                    {fieldErrors.passingScorePercentage}
-                  </p>
+                  <p className="text-xs text-destructive">{fieldErrors.passingScorePercentage}</p>
                 )}
               </div>
             </div>
@@ -291,9 +285,7 @@ export default function NewQuizPage() {
                 </Button>
               </Link>
               <Button type="submit" disabled={createQuizMutation.isPending}>
-                {createQuizMutation.isPending && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
+                {createQuizMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create & Continue to Questions
               </Button>
             </div>

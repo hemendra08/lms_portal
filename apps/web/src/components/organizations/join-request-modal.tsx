@@ -63,7 +63,9 @@ export function JoinRequestModal({
       }, 1500);
     } catch (err: unknown) {
       setError(
-        err instanceof Error ? err.message : 'Failed to submit membership request. Please try again.',
+        err instanceof Error
+          ? err.message
+          : 'Failed to submit membership request. Please try again.',
       );
     }
   };
@@ -82,8 +84,8 @@ export function JoinRequestModal({
               </span>
             ) : (
               <span>
-                Submit a request to join <strong>{organization.name}</strong>. Organization administrators
-                will review your application.
+                Submit a request to join <strong>{organization.name}</strong>. Organization
+                administrators will review your application.
               </span>
             )}
           </DialogDescription>
@@ -115,7 +117,8 @@ export function JoinRequestModal({
             {!isOpenJoin && (
               <div className="space-y-2">
                 <Label htmlFor="applicant-message">
-                  Message to Admins <span className="text-muted-foreground text-xs font-normal">(Optional)</span>
+                  Message to Admins{' '}
+                  <span className="text-muted-foreground text-xs font-normal">(Optional)</span>
                 </Label>
                 <Textarea
                   id="applicant-message"

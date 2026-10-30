@@ -68,8 +68,8 @@ export default function CourseDetailsPage() {
     try {
       setEnrollError(null);
       await selfEnrollMutation.mutateAsync();
-    } catch (err: any) {
-      setEnrollError(err.message || 'Failed to enroll in course');
+    } catch (err) {
+      setEnrollError(err instanceof Error ? err.message : 'Failed to enroll in course');
     }
   };
 
@@ -81,8 +81,8 @@ export default function CourseDetailsPage() {
         enrollmentId: myEnrollment.id,
         data: {},
       });
-    } catch (err: any) {
-      alert(err.message || 'Failed to drop course');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to drop course');
     }
   };
 
@@ -170,7 +170,12 @@ export default function CourseDetailsPage() {
                   <span>Assignments</span>
                 </Link>
               </Button>
-              <Button asChild size="sm" variant="default" className="gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+              <Button
+                asChild
+                size="sm"
+                variant="default"
+                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+              >
                 <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
                   <PlayCircle className="h-4 w-4" />
                   <span>Continue Learning</span>
@@ -370,7 +375,8 @@ export default function CourseDetailsPage() {
               <span>Curriculum & Lessons</span>
             </CardTitle>
             <CardDescription>
-              {curriculum?.modules.length ?? 0} {curriculum?.modules.length === 1 ? 'section' : 'sections'} organized in this course
+              {curriculum?.modules.length ?? 0}{' '}
+              {curriculum?.modules.length === 1 ? 'section' : 'sections'} organized in this course
             </CardDescription>
           </div>
 
@@ -396,7 +402,9 @@ export default function CourseDetailsPage() {
               </p>
               {canEdit && (
                 <Button asChild size="sm" className="mt-2">
-                  <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>Build Curriculum</Link>
+                  <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+                    Build Curriculum
+                  </Link>
                 </Button>
               )}
             </div>
@@ -421,7 +429,9 @@ export default function CourseDetailsPage() {
                           href={`/t/${tenantSlug}/courses/${course.id}/learn?lesson=${lesson.id}`}
                           className="flex items-center justify-between py-1 text-xs text-muted-foreground hover:text-foreground transition-colors group"
                         >
-                          <span className="group-hover:underline text-foreground">{lesson.title}</span>
+                          <span className="group-hover:underline text-foreground">
+                            {lesson.title}
+                          </span>
                           <Badge
                             variant={lesson.status === 'PUBLISHED' ? 'success' : 'secondary'}
                             className="text-[10px] h-4 px-1"
@@ -432,7 +442,9 @@ export default function CourseDetailsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground italic pl-3">No lessons in this section</p>
+                    <p className="text-xs text-muted-foreground italic pl-3">
+                      No lessons in this section
+                    </p>
                   )}
                 </div>
               ))}

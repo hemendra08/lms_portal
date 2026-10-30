@@ -35,6 +35,7 @@ The table below catalogs all 21 feature specifications, their domain module, pri
 | **FEAT-AUD-01** | Audit Logging & Compliance | `A01` | `audit` | **BUILD NOW (P0)** | [`21-audit-logging.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/features/21-audit-logging.md) |
 | **FEAT-ORG-02** | Organization Discovery & Directory | `T07` | `tenancy` | **BUILD NEXT (P1)** | [`organization-discovery.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/features/organization-discovery.md) |
 | **FEAT-MEM-02** | Membership Requests & Approval Queue | `T08` | `memberships` | **BUILD NEXT (P1)** | [`membership-requests.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/features/membership-requests.md) |
+| **FEAT-ORG-03** | Organization Configuration & Feature Management | `T01`, `T03`, `T05` | `tenancy` | **BUILD NEXT (P1)** | [`organization-configuration.md`](file:///c:/Users/hemen/OneDrive/Desktop/Resume-Project/LMS/docs/features/organization-configuration.md) |
 
 ---
 

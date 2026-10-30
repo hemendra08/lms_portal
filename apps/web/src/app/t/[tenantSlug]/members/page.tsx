@@ -21,15 +21,7 @@ import {
   useTenantMembershipRequests,
   useUserOrganizations,
 } from '@/lib/tenancy-query';
-import {
-  AlertCircle,
-  Clock,
-  Filter,
-  Lock,
-  RefreshCw,
-  Search,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, Clock, Filter, Lock, RefreshCw, Search, Users } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 
@@ -181,8 +173,8 @@ export default function MembersPage() {
                 </div>
                 <CardTitle className="text-xl">Access Restricted</CardTitle>
                 <CardDescription className="max-w-md mx-auto">
-                  You do not have permission to inspect the member directory. Only Instructors, Admins,
-                  and Owners have roster inspection access.
+                  You do not have permission to inspect the member directory. Only Instructors,
+                  Admins, and Owners have roster inspection access.
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -221,6 +213,7 @@ export default function MembersPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9 h-9 text-sm"
+                    aria-label="Search members by name or email"
                   />
                 </div>
 
@@ -302,7 +295,9 @@ export default function MembersPage() {
                                 </Avatar>
                                 <div>
                                   <div className="font-medium text-foreground">{member.name}</div>
-                                  <div className="text-xs text-muted-foreground">{member.email}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {member.email}
+                                  </div>
                                 </div>
                               </div>
                             </td>

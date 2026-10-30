@@ -84,7 +84,8 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
       if (org.membershipPolicy === 'INVITE_ONLY') {
         return reply.status(403).send({
           code: 'ORGANIZATION_INVITE_ONLY',
-          message: 'This organization is invite-only and does not accept public membership requests.',
+          message:
+            'This organization is invite-only and does not accept public membership requests.',
         });
       }
 

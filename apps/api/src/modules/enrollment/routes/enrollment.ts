@@ -14,6 +14,8 @@ import {
 import {
   ApiErrorResponseSchema,
   AssignEnrollmentSchema,
+  type CourseCategory,
+  type CourseStatus,
   DropEnrollmentSchema,
   EnrollmentFilterQuerySchema,
   EnrollmentHistoryEntrySchema,
@@ -28,6 +30,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
   canAssignEnrollment,
@@ -43,7 +46,10 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * Helper: Find course by ID or slug in active tenant
    */
-  async function findTenantCourse(tenantId: string, courseIdOrSlug: string): Promise<Course | null> {
+  async function findTenantCourse(
+    tenantId: string,
+    courseIdOrSlug: string,
+  ): Promise<Course | null> {
     const [course] = await db
       .select()
       .from(courses)
@@ -124,8 +130,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
             slug: row.course.slug,
             description: row.course.description,
             thumbnailUrl: row.course.thumbnailUrl,
-            category: row.course.category as any,
-            status: row.course.status as any,
+            category: row.course.category as CourseCategory,
+            status: row.course.status as CourseStatus,
             capacity: row.course.capacity,
             prerequisiteCourseId: row.course.prerequisiteCourseId,
             instructorMembershipId: row.course.instructorMembershipId,
@@ -207,7 +213,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/enroll',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('selfEnrollment')],
       schema: {
         summary: 'Self-enroll active tenant member into a course',
         tags: ['Enrollment'],
@@ -447,7 +453,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (!canAssignEnrollment(membership, course)) {
         return reply.status(403).send({
           code: 'FORBIDDEN',
-          message: 'Only Organization Admins or the assigned course Instructor can enroll students.',
+          message:
+            'Only Organization Admins or the assigned course Instructor can enroll students.',
         });
       }
 
@@ -640,7 +647,10 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       const tenant = request.tenant;
       const membership = request.membership;
       const { courseId } = request.params as { tenantSlug: string; courseId: string };
-      const { status, search } = request.query as { status?: 'ACTIVE' | 'COMPLETED' | 'DROPPED'; search?: string };
+      const { status, search } = request.query as {
+        status?: 'ACTIVE' | 'COMPLETED' | 'DROPPED';
+        search?: string;
+      };
 
       if (!tenant || !membership) {
         return reply.status(404).send({
@@ -660,7 +670,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (!canViewRoster(membership, course)) {
         return reply.status(403).send({
           code: 'FORBIDDEN',
-          message: 'Only Organization Admins or the assigned Course Instructor can view the course roster.',
+          message:
+            'Only Organization Admins or the assigned Course Instructor can view the course roster.',
         });
       }
 
@@ -674,9 +685,12 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         conditions.push(eq(courseEnrollments.status, status));
       }
 
-      if (search && search.trim()) {
+      if (search?.trim()) {
         const term = `%${search.trim()}%`;
-        conditions.push(or(ilike(users.name, term), ilike(users.email, term)) as any);
+        const searchCond = or(ilike(users.name, term), ilike(users.email, term));
+        if (searchCond) {
+          conditions.push(searchCond);
+        }
       }
 
       const rows = await db
@@ -701,7 +715,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         .orderBy(desc(courseEnrollments.enrolledAt));
 
       const activeCount = await getActiveEnrollmentCount(tenant.id, course.id);
-      const isFull = course.capacity !== null && course.capacity !== undefined && activeCount >= course.capacity;
+      const isFull =
+        course.capacity !== null && course.capacity !== undefined && activeCount >= course.capacity;
 
       let prerequisiteCourse: { id: string; title: string } | null = null;
       if (course.prerequisiteCourseId) {
@@ -826,7 +841,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
     {
       preHandler: [verifyTenantContext],
       schema: {
-        summary: "List all courses the current user is enrolled in within this organization",
+        summary: 'List all courses the current user is enrolled in within this organization',
         tags: ['Enrollment'],
         params: z.object({ tenantSlug: z.string() }),
         querystring: EnrollmentFilterQuerySchema,
@@ -997,10 +1012,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
           updatedAt: new Date(),
         })
         .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.id, enrollmentId),
-          ),
+          and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollmentId)),
         )
         .returning();
 
@@ -1087,7 +1099,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (!canManageEnrollment(membership, course)) {
         return reply.status(403).send({
           code: 'FORBIDDEN',
-          message: 'Only Organization Admins or the Course Instructor can update enrollment status.',
+          message:
+            'Only Organization Admins or the Course Instructor can update enrollment status.',
         });
       }
 
@@ -1129,10 +1142,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         .update(courseEnrollments)
         .set(updateData)
         .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.id, enrollmentId),
-          ),
+          and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollmentId)),
         )
         .returning();
 
@@ -1216,7 +1226,8 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       if (!canManageEnrollment(membership, course)) {
         return reply.status(403).send({
           code: 'FORBIDDEN',
-          message: 'Only Organization Admins or the Course Instructor can remove student enrollments.',
+          message:
+            'Only Organization Admins or the Course Instructor can remove student enrollments.',
         });
       }
 
@@ -1242,10 +1253,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
       await db
         .delete(courseEnrollments)
         .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.id, enrollmentId),
-          ),
+          and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollmentId)),
         );
 
       await logAuditEvent({

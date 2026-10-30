@@ -3,8 +3,8 @@
 > **Feature ID:** `FEAT-MEM-02`  
 > **Related Blueprint IDs:** `T08` (Self-Service Membership Requests & Admin Review)  
 > **Module:** `memberships`  
-> **Priority:** `BUILD NEXT (Priority 1 / Milestone M21)`  
-> **Status:** `PLANNED`  
+> **Priority:** `BUILD NEXT (Priority 1 / Milestone M14 & M21)`  
+> **Status:** `IMPLEMENTED`  
 
 ---
 
@@ -16,8 +16,8 @@
 
 ## 2. Priority & Phase
 - **Priority:** `BUILD NEXT (Priority 1)`
-- **Target Milestone:** `M21: Organization Discovery & Membership Requests`
-- **Implementation Status:** `PLANNED`
+- **Target Milestone:** `M14: Organization Configuration & Management`
+- **Implementation Status:** `IMPLEMENTED` (Verified with 16 integration tests)
 
 ---
 
@@ -342,13 +342,13 @@ export const TenantMembershipRequestItemSchema = z.object({
 ---
 
 ## 15. Acceptance Criteria
-- [ ] Schema `tenant_membership_requests` created with partial unique index on `(organization_id, user_id) WHERE status = 'PENDING'`.
-- [ ] Zod contracts and types added to `@learnsphere/shared`.
-- [ ] Pure domain policies `canReviewMembershipRequests` and `canAssignRole` implemented in `apps/api`.
-- [ ] Fastify routes for submission, cancellation, admin listing, approval, and rejection implemented.
-- [ ] Admin approval atomically creates `tenant_memberships` record and records audit log.
-- [ ] User "My Requests" tab and Admin "Requests Queue" tab implemented with 5 UI states.
-- [ ] 100% test pass rate across positive, negative, cross-tenant isolation, and concurrency scenarios.
+- [x] Schema `tenant_membership_requests` created with partial unique index on `(organization_id, user_id) WHERE status = 'PENDING'`.
+- [x] Zod contracts and types added to `@learnsphere/shared`.
+- [x] Pure domain policies `canReviewMembershipRequests` and `canAssignRole` implemented in `apps/api`.
+- [x] Fastify routes for submission, cancellation, admin listing, approval, and rejection implemented.
+- [x] Admin approval atomically creates `tenant_memberships` record and records audit log.
+- [x] User "My Requests" tab and Admin "Requests Queue" tab implemented with 5 UI states.
+- [x] 100% test pass rate across positive, negative, cross-tenant isolation, and concurrency scenarios.
 
 ---
 

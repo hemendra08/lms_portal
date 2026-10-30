@@ -343,10 +343,13 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
     });
 
     expect(resHist.statusCode).toBe(200);
-    const historyList = JSON.parse(resHist.payload);
+    const historyList = JSON.parse(resHist.payload) as Array<{
+      action: string;
+      lessonTitle?: string;
+    }>;
     expect(historyList.length).toBeGreaterThanOrEqual(2);
     // Recent actions should include ACCESSED, COMPLETED, or UNCOMPLETED
-    const actions = historyList.map((h: any) => h.action);
+    const actions = historyList.map((h) => h.action);
     expect(actions).toContain('ACCESSED');
     expect(historyList[0].lessonTitle).toBeDefined();
   });

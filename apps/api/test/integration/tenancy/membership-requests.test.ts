@@ -1,8 +1,4 @@
-import {
-  courseEnrollments,
-  db,
-  tenantMemberships,
-} from '@learnsphere/db';
+import { courseEnrollments, db, tenantMemberships } from '@learnsphere/db';
 import type {
   DiscoverOrganizationsResponse,
   TenantMembershipRequestItem,
@@ -44,9 +40,18 @@ describe('Tenancy - Organization Discovery & Membership Requests Lifecycle Suite
     adminA = await createTestUser({ email: `admina-${Date.now()}@alpha.com`, name: 'Admin Alpha' });
     ownerB = await createTestUser({ email: `ownerb-${Date.now()}@beta.com`, name: 'Owner Beta' });
     ownerC = await createTestUser({ email: `ownerc-${Date.now()}@gamma.com`, name: 'Owner Gamma' });
-    studentUser = await createTestUser({ email: `student-${Date.now()}@user.com`, name: 'Student Member' });
-    newApplicant1 = await createTestUser({ email: `applicant1-${Date.now()}@user.com`, name: 'Jane Applicant' });
-    newApplicant2 = await createTestUser({ email: `applicant2-${Date.now()}@user.com`, name: 'John Applicant' });
+    studentUser = await createTestUser({
+      email: `student-${Date.now()}@user.com`,
+      name: 'Student Member',
+    });
+    newApplicant1 = await createTestUser({
+      email: `applicant1-${Date.now()}@user.com`,
+      name: 'Jane Applicant',
+    });
+    newApplicant2 = await createTestUser({
+      email: `applicant2-${Date.now()}@user.com`,
+      name: 'John Applicant',
+    });
 
     // 2. Owner A creates Organization A (Discoverable, REQUEST_APPROVAL)
     const resA = await app.inject({
@@ -313,9 +318,10 @@ describe('Tenancy - Organization Discovery & Membership Requests Lifecycle Suite
     expect(res.statusCode).toBe(200);
     const requests = JSON.parse(res.payload) as TenantMembershipRequestItem[];
     expect(requests.some((r) => r.id === createdRequestId)).toBe(true);
-    const req = requests.find((r) => r.id === createdRequestId)!;
-    expect(req.userName).toBe(newApplicant1.user.name);
-    expect(req.userEmail).toBe(newApplicant1.user.email);
+    const req = requests.find((r) => r.id === createdRequestId);
+    expect(req).toBeDefined();
+    expect(req?.userName).toBe(newApplicant1.user.name);
+    expect(req?.userEmail).toBe(newApplicant1.user.email);
   });
 
   // 11. Role Escalation Prevention

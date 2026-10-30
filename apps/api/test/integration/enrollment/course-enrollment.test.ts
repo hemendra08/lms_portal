@@ -112,8 +112,8 @@ describe('Enrollment - Course Enrollment & Multi-Tenant Access Control', () => {
       url: `/api/v1/t/${slugA}/members`,
       headers: { authorization: ownerA.authHeader },
     });
-    const membersList = JSON.parse(membersRes.payload);
-    studentA2MembershipId = membersList.find((m: any) => m.email === studentA2.user.email)?.id;
+    const membersList = JSON.parse(membersRes.payload) as Array<{ id: string; email: string }>;
+    studentA2MembershipId = membersList.find((m) => m.email === studentA2.user.email)?.id ?? '';
 
     // 4. Add studentB to Tenant B
     const inviteSB = await app.inject({
@@ -381,9 +381,9 @@ describe('Enrollment - Course Enrollment & Multi-Tenant Access Control', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    const list = JSON.parse(res.payload);
+    const list = JSON.parse(res.payload) as Array<{ courseId: string }>;
     expect(list.length).toBeGreaterThanOrEqual(1);
-    const enrolledCourseIds = list.map((e: any) => e.courseId);
+    const enrolledCourseIds = list.map((e) => e.courseId);
     expect(enrolledCourseIds).toContain(publishedCourseId);
   });
 

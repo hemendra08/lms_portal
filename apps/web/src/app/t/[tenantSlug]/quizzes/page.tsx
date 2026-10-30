@@ -2,7 +2,14 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -135,7 +142,9 @@ export default function QuizzesListPage() {
           </div>
           <h3 className="text-lg font-semibold text-destructive">Failed to load quizzes</h3>
           <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            {error instanceof Error ? error.message : 'An error occurred while querying assessments.'}
+            {error instanceof Error
+              ? error.message
+              : 'An error occurred while querying assessments.'}
           </p>
           <Button variant="outline" className="mt-4" onClick={() => refetch()}>
             Try Again
@@ -193,8 +202,8 @@ export default function QuizzesListPage() {
                       quiz.status === 'PUBLISHED'
                         ? 'default'
                         : quiz.status === 'DRAFT'
-                        ? 'secondary'
-                        : 'outline'
+                          ? 'secondary'
+                          : 'outline'
                     }
                   >
                     {quiz.status}
@@ -208,9 +217,7 @@ export default function QuizzesListPage() {
                     <span className="text-xs text-muted-foreground">Untimed</span>
                   )}
                 </div>
-                <CardTitle className="text-xl font-semibold line-clamp-1">
-                  {quiz.title}
-                </CardTitle>
+                <CardTitle className="text-xl font-semibold line-clamp-1">{quiz.title}</CardTitle>
                 <CardDescription className="line-clamp-2 min-h-[40px]">
                   {quiz.description || 'No description provided.'}
                 </CardDescription>
@@ -243,20 +250,13 @@ export default function QuizzesListPage() {
               </CardContent>
 
               <CardFooter className="flex items-center justify-between border-t pt-4 gap-2">
-                <Link
-                  href={`/t/${tenantSlug}/quizzes/${quiz.id}`}
-                  className="flex-1"
-                >
+                <Link href={`/t/${tenantSlug}/quizzes/${quiz.id}`} className="flex-1">
                   <Button variant="default" className="w-full">
                     Take Quiz
                   </Button>
                 </Link>
-                <Link
-                  href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}
-                >
-                  <Button variant="outline">
-                    Edit
-                  </Button>
+                <Link href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}>
+                  <Button variant="outline">Edit</Button>
                 </Link>
                 <Button
                   variant="ghost"

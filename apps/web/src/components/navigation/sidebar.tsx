@@ -1,7 +1,16 @@
 'use client';
 
+import { useTenantProfile } from '@/lib/tenancy-query';
 import { cn } from '@/lib/utils';
-import { BookOpen, BookmarkCheck, FileQuestion, GraduationCap, LayoutDashboard, Settings, Users } from 'lucide-react';
+import {
+  BookOpen,
+  BookmarkCheck,
+  FileQuestion,
+  GraduationCap,
+  LayoutDashboard,
+  Settings,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -12,9 +21,11 @@ interface SidebarProps {
 
 export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
   const pathname = usePathname();
+  const { data: tenant } = useTenantProfile(tenantSlug);
 
   const isOwner = userRole === 'OWNER';
   const isInstructorOrHigher = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(userRole);
+  const isQuizzesEnabled = tenant?.features?.quizzes !== false;
 
   const navItems = [
     {
@@ -39,7 +50,7 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
       title: 'Quizzes & Tests',
       href: `/t/${tenantSlug}/quizzes`,
       icon: FileQuestion,
-      show: isInstructorOrHigher,
+      show: isInstructorOrHigher && isQuizzesEnabled,
     },
     {
       title: 'Members Roster',

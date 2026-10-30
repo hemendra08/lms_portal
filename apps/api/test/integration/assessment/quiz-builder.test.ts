@@ -22,7 +22,10 @@ describe('Assessment - Quiz Builder & Authoring Lifecycle', () => {
     app = await buildApp();
     await app.ready();
 
-    ownerA = await createTestUser({ email: `owner-quiz-a-${Date.now()}@test.com`, name: 'Owner A' });
+    ownerA = await createTestUser({
+      email: `owner-quiz-a-${Date.now()}@test.com`,
+      name: 'Owner A',
+    });
     instructorA = await createTestUser({
       email: `inst-quiz-a-${Date.now()}@test.com`,
       name: 'Instructor A',
@@ -31,7 +34,10 @@ describe('Assessment - Quiz Builder & Authoring Lifecycle', () => {
       email: `stud-quiz-a-${Date.now()}@test.com`,
       name: 'Student A',
     });
-    ownerB = await createTestUser({ email: `owner-quiz-b-${Date.now()}@test.com`, name: 'Owner B' });
+    ownerB = await createTestUser({
+      email: `owner-quiz-b-${Date.now()}@test.com`,
+      name: 'Owner B',
+    });
 
     // 1. Create Tenant A & Tenant B
     await app.inject({
@@ -188,7 +194,8 @@ describe('Assessment - Quiz Builder & Authoring Lifecycle', () => {
       url: `/api/v1/t/${slugA}/quizzes/${quizId}/questions`,
       headers: { authorization: instructorA.authHeader },
       payload: {
-        questionText: 'Which of the following are asymmetric encryption algorithms? (Choose all that apply)',
+        questionText:
+          'Which of the following are asymmetric encryption algorithms? (Choose all that apply)',
         questionType: 'MULTIPLE_CHOICE',
         points: 10,
         options: [

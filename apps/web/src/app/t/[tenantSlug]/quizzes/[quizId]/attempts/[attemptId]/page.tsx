@@ -6,13 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { useQuizAttempt } from '@/lib/quiz-query';
 import type { QuizAttemptAnswerResponse } from '@learnsphere/shared';
-import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  RotateCcw,
-  XCircle,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
@@ -22,11 +16,12 @@ export default function QuizResultsPage() {
   const quizId = params.quizId as string;
   const attemptId = params.attemptId as string;
 
-  const { data: attempt, isLoading, isError, error } = useQuizAttempt(
-    tenantSlug,
-    quizId,
-    attemptId,
-  );
+  const {
+    data: attempt,
+    isLoading,
+    isError,
+    error,
+  } = useQuizAttempt(tenantSlug, quizId, attemptId);
 
   if (isLoading) {
     return (
@@ -56,9 +51,9 @@ export default function QuizResultsPage() {
   }
 
   const answersMap = new Map<string, QuizAttemptAnswerResponse>();
-  attempt.answers.forEach((ans) => {
+  for (const ans of attempt.answers) {
     answersMap.set(ans.questionId, ans);
-  });
+  }
 
   return (
     <div className="container mx-auto max-w-4xl space-y-8 p-6">
@@ -127,9 +122,7 @@ export default function QuizResultsPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Status</p>
-              <p className="text-lg font-bold text-foreground mt-0.5">
-                {attempt.status}
-              </p>
+              <p className="text-lg font-bold text-foreground mt-0.5">{attempt.status}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Submitted At</p>

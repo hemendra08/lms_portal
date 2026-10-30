@@ -17,10 +17,12 @@ import {
   ApiErrorResponseSchema,
   CreateQuizInputSchema,
   CreateQuizQuestionInputSchema,
+  type QuestionType,
   QuizDetailResponseSchema,
   QuizFilterQuerySchema,
   QuizQuestionResponseSchema,
   QuizResponseSchema,
+  type QuizStatus,
   ReorderQuizQuestionsSchema,
   UpdateQuizInputSchema,
   UpdateQuizQuestionInputSchema,
@@ -30,6 +32,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
   canCreateQuiz,
@@ -111,7 +114,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Create a new draft quiz in the organization',
         tags: ['Assessment'],
@@ -229,7 +232,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         slug: newQuiz.slug,
         description: newQuiz.description,
         instructions: newQuiz.instructions,
-        status: newQuiz.status as any,
+        status: newQuiz.status as QuizStatus,
         timeLimitMinutes: newQuiz.timeLimitMinutes,
         passingScorePercentage: newQuiz.passingScorePercentage,
         maxAttempts: newQuiz.maxAttempts,
@@ -252,7 +255,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/quizzes',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'List quizzes in the organization with optional course and status filters',
         tags: ['Assessment'],
@@ -299,8 +302,14 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         .from(quizzes)
         .leftJoin(tenantMemberships, eq(quizzes.authorMembershipId, tenantMemberships.id))
         .leftJoin(users, eq(tenantMemberships.userId, users.id))
-        .leftJoin(courses, and(eq(quizzes.courseId, courses.id), eq(quizzes.tenantId, courses.tenantId)))
-        .leftJoin(lessons, and(eq(quizzes.lessonId, lessons.id), eq(quizzes.tenantId, lessons.tenantId)))
+        .leftJoin(
+          courses,
+          and(eq(quizzes.courseId, courses.id), eq(quizzes.tenantId, courses.tenantId)),
+        )
+        .leftJoin(
+          lessons,
+          and(eq(quizzes.lessonId, lessons.id), eq(quizzes.tenantId, lessons.tenantId)),
+        )
         .where(and(...conditions))
         .orderBy(desc(quizzes.createdAt));
 
@@ -337,7 +346,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
           slug: r.quiz.slug,
           description: r.quiz.description,
           instructions: r.quiz.instructions,
-          status: r.quiz.status as any,
+          status: r.quiz.status as QuizStatus,
           timeLimitMinutes: r.quiz.timeLimitMinutes,
           passingScorePercentage: r.quiz.passingScorePercentage,
           maxAttempts: r.quiz.maxAttempts,
@@ -361,7 +370,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/quizzes/:quizId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Get detailed quiz information including questions and answer options',
         tags: ['Assessment'],
@@ -432,7 +441,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         slug: quiz.slug,
         description: quiz.description,
         instructions: quiz.instructions,
-        status: quiz.status as any,
+        status: quiz.status as QuizStatus,
         timeLimitMinutes: quiz.timeLimitMinutes,
         passingScorePercentage: quiz.passingScorePercentage,
         maxAttempts: quiz.maxAttempts,
@@ -448,7 +457,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
           id: q.id,
           quizId: q.quizId,
           questionText: q.questionText,
-          questionType: q.questionType as any,
+          questionType: q.questionType as QuestionType,
           explanation: q.explanation,
           points: q.points,
           sortOrder: q.sortOrder,
@@ -472,7 +481,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.patch(
     '/t/:tenantSlug/quizzes/:quizId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Update quiz metadata, timing, and settings',
         tags: ['Assessment'],
@@ -563,7 +572,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         slug: updatedQuiz.slug,
         description: updatedQuiz.description,
         instructions: updatedQuiz.instructions,
-        status: updatedQuiz.status as any,
+        status: updatedQuiz.status as QuizStatus,
         timeLimitMinutes: updatedQuiz.timeLimitMinutes,
         passingScorePercentage: updatedQuiz.passingScorePercentage,
         maxAttempts: updatedQuiz.maxAttempts,
@@ -585,7 +594,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes/:quizId/publish',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Validate and publish a quiz',
         tags: ['Assessment'],
@@ -689,7 +698,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes/:quizId/archive',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Archive a quiz',
         tags: ['Assessment'],
@@ -771,7 +780,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.delete(
     '/t/:tenantSlug/quizzes/:quizId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Permanently remove a quiz and its questions',
         tags: ['Assessment'],
@@ -813,9 +822,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      await db
-        .delete(quizzes)
-        .where(and(eq(quizzes.tenantId, tenant.id), eq(quizzes.id, quiz.id)));
+      await db.delete(quizzes).where(and(eq(quizzes.tenantId, tenant.id), eq(quizzes.id, quiz.id)));
 
       await logAuditEvent({
         tenantId: tenant.id,
@@ -837,7 +844,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes/:quizId/questions',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Add a new question with answer options to a quiz',
         tags: ['Assessment'],
@@ -916,16 +923,13 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         sortOrder: opt.sortOrder ?? idx,
       }));
 
-      const createdOptions = await db
-        .insert(quizQuestionOptions)
-        .values(optionInserts)
-        .returning();
+      const createdOptions = await db.insert(quizQuestionOptions).values(optionInserts).returning();
 
       return reply.status(201).send({
         id: newQuestion.id,
         quizId: newQuestion.quizId,
         questionText: newQuestion.questionText,
-        questionType: newQuestion.questionType as any,
+        questionType: newQuestion.questionType as QuestionType,
         explanation: newQuestion.explanation,
         points: newQuestion.points,
         sortOrder: newQuestion.sortOrder,
@@ -948,7 +952,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.patch(
     '/t/:tenantSlug/quizzes/:quizId/questions/:questionId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Update an existing question and its options',
         tags: ['Assessment'],
@@ -1037,7 +1041,8 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         .set({
           questionText: data.questionText ?? existingQuestion.questionText,
           questionType: data.questionType ?? existingQuestion.questionType,
-          explanation: data.explanation !== undefined ? data.explanation : existingQuestion.explanation,
+          explanation:
+            data.explanation !== undefined ? data.explanation : existingQuestion.explanation,
           points: data.points ?? existingQuestion.points,
           sortOrder: data.sortOrder ?? existingQuestion.sortOrder,
           updatedAt: new Date(),
@@ -1067,10 +1072,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
           sortOrder: opt.sortOrder ?? idx,
         }));
 
-        updatedOptions = await db
-          .insert(quizQuestionOptions)
-          .values(optionInserts)
-          .returning();
+        updatedOptions = await db.insert(quizQuestionOptions).values(optionInserts).returning();
       } else {
         updatedOptions = await db
           .select()
@@ -1088,7 +1090,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         id: updatedQuestion.id,
         quizId: updatedQuestion.quizId,
         questionText: updatedQuestion.questionText,
-        questionType: updatedQuestion.questionType as any,
+        questionType: updatedQuestion.questionType as QuestionType,
         explanation: updatedQuestion.explanation,
         points: updatedQuestion.points,
         sortOrder: updatedQuestion.sortOrder,
@@ -1111,7 +1113,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.delete(
     '/t/:tenantSlug/quizzes/:quizId/questions/:questionId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Delete a question from a quiz',
         tags: ['Assessment'],
@@ -1181,7 +1183,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
   app.put(
     '/t/:tenantSlug/quizzes/:quizId/questions/reorder',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Reorder questions within a quiz',
         tags: ['Assessment'],

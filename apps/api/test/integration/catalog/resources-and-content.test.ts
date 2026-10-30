@@ -37,7 +37,10 @@ describe('Catalog - Lesson Learning Content & Resources Multi-Tenant Isolation',
       email: `student-res-a-${Date.now()}@edu.com`,
       name: 'Student A',
     });
-    ownerB = await createTestUser({ email: `owner-res-b-${Date.now()}@other.com`, name: 'Owner B' });
+    ownerB = await createTestUser({
+      email: `owner-res-b-${Date.now()}@other.com`,
+      name: 'Owner B',
+    });
 
     // 1. Create Tenant A
     await app.inject({

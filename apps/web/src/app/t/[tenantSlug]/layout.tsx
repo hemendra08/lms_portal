@@ -10,7 +10,7 @@ import { useTenantProfile, useUserOrganizations } from '@/lib/tenancy-query';
 import { Home, RefreshCw, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import * as React from 'react';
+import type * as React from 'react';
 
 export default function TenantLayout({ children }: { children: React.ReactNode }) {
   const params = useParams();
@@ -67,8 +67,13 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
   if (isTenantError || !tenant) {
     const isNotFoundOrForbidden =
       (tenantError instanceof ApiError &&
-        (tenantError.code === 'ORGANIZATION_NOT_FOUND' || tenantError.code === 'UNAUTHORIZED')) ||
-      (tenantError as any)?.status === 404;
+        (tenantError.code === 'ORGANIZATION_NOT_FOUND' ||
+          tenantError.code === 'UNAUTHORIZED' ||
+          tenantError.status === 404)) ||
+      (typeof tenantError === 'object' &&
+        tenantError !== null &&
+        'status' in tenantError &&
+        (tenantError as { status?: unknown }).status === 404);
 
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-secondary/30 p-4">

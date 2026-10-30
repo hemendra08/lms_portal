@@ -100,7 +100,10 @@ export const enrollmentHistory = pgTable(
       foreignColumns: [courseEnrollments.tenantId, courseEnrollments.id],
       name: 'fk_enrollment_history_enrollment_tenant',
     }).onDelete('cascade'),
-    enrollmentIdx: index('idx_enrollment_history_enrollment').on(table.tenantId, table.enrollmentId),
+    enrollmentIdx: index('idx_enrollment_history_enrollment').on(
+      table.tenantId,
+      table.enrollmentId,
+    ),
     createdIdx: index('idx_enrollment_history_created').on(table.tenantId, table.createdAt),
   }),
 );

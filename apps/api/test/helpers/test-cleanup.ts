@@ -46,9 +46,14 @@ export function trackTestUser(userId: string): void {
 }
 
 export function trackTestOrg(orgIdOrSlug: string): void {
-  if (orgIdOrSlug.startsWith('tenant-') || orgIdOrSlug.startsWith('discovery-') ||
-      orgIdOrSlug.startsWith('private-') || orgIdOrSlug.startsWith('open-') ||
-      orgIdOrSlug.startsWith('apex-') || orgIdOrSlug.startsWith('race-')) {
+  if (
+    orgIdOrSlug.startsWith('tenant-') ||
+    orgIdOrSlug.startsWith('discovery-') ||
+    orgIdOrSlug.startsWith('private-') ||
+    orgIdOrSlug.startsWith('open-') ||
+    orgIdOrSlug.startsWith('apex-') ||
+    orgIdOrSlug.startsWith('race-')
+  ) {
     testTracker.orgSlugs.add(orgIdOrSlug);
   } else {
     testTracker.orgIds.add(orgIdOrSlug);
@@ -64,12 +69,8 @@ export async function cleanupTrackedArtifacts(options?: {
   orgIds?: string[];
   orgSlugs?: string[];
 }): Promise<{ deletedUsers: number; deletedOrgs: number }> {
-  const targetUserIds = Array.from(
-    new Set([...testTracker.userIds, ...(options?.userIds || [])]),
-  );
-  const targetOrgIds = Array.from(
-    new Set([...testTracker.orgIds, ...(options?.orgIds || [])]),
-  );
+  const targetUserIds = Array.from(new Set([...testTracker.userIds, ...(options?.userIds || [])]));
+  const targetOrgIds = Array.from(new Set([...testTracker.orgIds, ...(options?.orgIds || [])]));
   const targetOrgSlugs = Array.from(
     new Set([...testTracker.orgSlugs, ...(options?.orgSlugs || [])]),
   );
@@ -91,9 +92,7 @@ export async function cleanupTrackedArtifacts(options?: {
       .from(users)
       .where(inArray(users.id, targetUserIds));
 
-    safeUserIds = candidateUsers
-      .filter((u) => !isProtectedEmail(u.email))
-      .map((u) => u.id);
+    safeUserIds = candidateUsers.filter((u) => !isProtectedEmail(u.email)).map((u) => u.id);
   }
 
   // 2. Discover organizations created by or linked to these test users
@@ -134,9 +133,7 @@ export async function cleanupTrackedArtifacts(options?: {
       .from(organizations)
       .where(inArray(organizations.id, Array.from(discoveredOrgIds)));
 
-    safeOrgIds = candidateOrgs
-      .filter((o) => !isProtectedSlug(o.slug))
-      .map((o) => o.id);
+    safeOrgIds = candidateOrgs.filter((o) => !isProtectedSlug(o.slug)).map((o) => o.id);
   }
 
   if (safeUserIds.length === 0 && safeOrgIds.length === 0) {
@@ -209,15 +206,13 @@ export async function purgeAllHistoricalTestArtifacts(): Promise<{
 }> {
   // Query all users
   const allUsers = await db.select({ id: users.id, email: users.email }).from(users);
-  const testUserIds = allUsers
-    .filter((u) => !isProtectedEmail(u.email))
-    .map((u) => u.id);
+  const testUserIds = allUsers.filter((u) => !isProtectedEmail(u.email)).map((u) => u.id);
 
   // Query all orgs
-  const allOrgs = await db.select({ id: organizations.id, slug: organizations.slug }).from(organizations);
-  const testOrgIds = allOrgs
-    .filter((o) => !isProtectedSlug(o.slug))
-    .map((o) => o.id);
+  const allOrgs = await db
+    .select({ id: organizations.id, slug: organizations.slug })
+    .from(organizations);
+  const testOrgIds = allOrgs.filter((o) => !isProtectedSlug(o.slug)).map((o) => o.id);
 
   return cleanupTrackedArtifacts({
     userIds: testUserIds,

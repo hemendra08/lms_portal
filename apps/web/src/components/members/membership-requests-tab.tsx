@@ -3,13 +3,7 @@
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -71,10 +65,13 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
   const rejectMutation = useRejectMembershipRequest(tenantSlug);
 
   // Per-request role assignment state (default STUDENT)
-  const [selectedRoles, setSelectedRoles] = React.useState<Record<string, 'STUDENT' | 'INSTRUCTOR' | 'ADMIN'>>({});
+  const [selectedRoles, setSelectedRoles] = React.useState<
+    Record<string, 'STUDENT' | 'INSTRUCTOR' | 'ADMIN'>
+  >({});
 
   // Reject dialog state
-  const [rejectingRequest, setRejectingRequest] = React.useState<TenantMembershipRequestItem | null>(null);
+  const [rejectingRequest, setRejectingRequest] =
+    React.useState<TenantMembershipRequestItem | null>(null);
   const [rejectNotes, setRejectNotes] = React.useState('');
   const [actionError, setActionError] = React.useState<string | null>(null);
 
@@ -205,7 +202,12 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                   {pendingError instanceof Error ? pendingError.message : 'Please try again'}
                 </CardDescription>
               </CardHeader>
-              <Button onClick={() => refetchPending()} variant="outline" size="sm" className="gap-2">
+              <Button
+                onClick={() => refetchPending()}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Retry</span>
               </Button>
@@ -224,8 +226,8 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                   </div>
                   <h3 className="font-semibold text-foreground text-base">All Caught Up!</h3>
                   <p className="text-xs text-muted-foreground max-w-sm">
-                    There are no pending membership requests waiting for review. New applications will
-                    appear here.
+                    There are no pending membership requests waiting for review. New applications
+                    will appear here.
                   </p>
                 </div>
               </Card>
@@ -240,7 +242,8 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                 {pendingRequests.map((req) => {
                   const assignedRole = selectedRoles[req.id] || 'STUDENT';
                   const isProcessing =
-                    (approveMutation.isPending && approveMutation.variables?.requestId === req.id) ||
+                    (approveMutation.isPending &&
+                      approveMutation.variables?.requestId === req.id) ||
                     (rejectMutation.isPending && rejectMutation.variables?.requestId === req.id);
 
                   const initials = req.userName
@@ -253,7 +256,10 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                     : 'U';
 
                   return (
-                    <Card key={req.id} className="border-border hover:border-border/80 transition-colors">
+                    <Card
+                      key={req.id}
+                      className="border-border hover:border-border/80 transition-colors"
+                    >
                       <CardHeader className="pb-3">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                           <div className="flex items-center gap-3">
@@ -264,7 +270,9 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                             </Avatar>
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-foreground text-sm">{req.userName}</span>
+                                <span className="font-bold text-foreground text-sm">
+                                  {req.userName}
+                                </span>
                                 <Badge variant="outline" className="text-[10px]">
                                   Applicant
                                 </Badge>
@@ -279,13 +287,19 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                           {/* Approval / Rejection Controls */}
                           <div className="flex items-center gap-2 self-end sm:self-center">
                             <div className="flex items-center gap-1.5">
-                              <Label htmlFor={`role-${req.id}`} className="text-xs text-muted-foreground sr-only">
+                              <Label
+                                htmlFor={`role-${req.id}`}
+                                className="text-xs text-muted-foreground sr-only"
+                              >
                                 Assign Role
                               </Label>
                               <Select
                                 value={assignedRole}
                                 onValueChange={(val) =>
-                                  handleRoleChange(req.id, val as 'STUDENT' | 'INSTRUCTOR' | 'ADMIN')
+                                  handleRoleChange(
+                                    req.id,
+                                    val as 'STUDENT' | 'INSTRUCTOR' | 'ADMIN',
+                                  )
                                 }
                                 disabled={isProcessing}
                               >
@@ -332,8 +346,12 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
                       {req.message && (
                         <CardContent className="pt-0 pb-3 border-t border-border/40 mt-2 pt-2.5">
                           <div className="rounded-md bg-muted/40 p-2.5 text-xs">
-                            <span className="font-semibold text-muted-foreground">Applicant note: </span>
-                            <span className="text-foreground italic">&ldquo;{req.message}&rdquo;</span>
+                            <span className="font-semibold text-muted-foreground">
+                              Applicant note:{' '}
+                            </span>
+                            <span className="text-foreground italic">
+                              &ldquo;{req.message}&rdquo;
+                            </span>
                           </div>
                         </CardContent>
                       )}
@@ -434,7 +452,10 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
       )}
 
       {/* Reject Modal */}
-      <Dialog open={Boolean(rejectingRequest)} onOpenChange={(open) => !open && setRejectingRequest(null)}>
+      <Dialog
+        open={Boolean(rejectingRequest)}
+        onOpenChange={(open) => !open && setRejectingRequest(null)}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-destructive flex items-center gap-2">
@@ -442,8 +463,9 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
               <span>Reject Membership Request</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Rejecting applicant <strong>{rejectingRequest?.userName}</strong> ({rejectingRequest?.userEmail}).
-              You may optionally provide a feedback note explaining the decision.
+              Rejecting applicant <strong>{rejectingRequest?.userName}</strong> (
+              {rejectingRequest?.userEmail}). You may optionally provide a feedback note explaining
+              the decision.
             </DialogDescription>
           </DialogHeader>
 

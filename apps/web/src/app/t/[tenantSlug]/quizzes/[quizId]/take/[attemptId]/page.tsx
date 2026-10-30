@@ -13,11 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  useQuizAttempt,
-  useSaveQuizAnswer,
-  useSubmitQuizAttempt,
-} from '@/lib/quiz-query';
+import { useQuizAttempt, useSaveQuizAnswer, useSubmitQuizAttempt } from '@/lib/quiz-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -39,11 +35,12 @@ export default function QuizRunnerPage() {
   const quizId = params.quizId as string;
   const attemptId = params.attemptId as string;
 
-  const { data: attempt, isLoading, isError, error } = useQuizAttempt(
-    tenantSlug,
-    quizId,
-    attemptId,
-  );
+  const {
+    data: attempt,
+    isLoading,
+    isError,
+    error,
+  } = useQuizAttempt(tenantSlug, quizId, attemptId);
 
   const saveAnswerMutation = useSaveQuizAnswer(tenantSlug, quizId, attemptId);
   const submitAttemptMutation = useSubmitQuizAttempt(tenantSlug, quizId, attemptId);
@@ -57,9 +54,9 @@ export default function QuizRunnerPage() {
   useEffect(() => {
     if (attempt?.answers) {
       const initial: Record<string, string[]> = {};
-      attempt.answers.forEach((ans) => {
+      for (const ans of attempt.answers) {
         initial[ans.questionId] = ans.selectedOptionIds;
-      });
+      }
       setSelectedAnswers(initial);
     }
   }, [attempt?.answers]);
@@ -107,7 +104,8 @@ export default function QuizRunnerPage() {
 
   const answeredCount = answeredQuestionIds.length;
   const totalQuestions = questions.length;
-  const progressPercentage = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+  const progressPercentage =
+    totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
   // Handle option selection
   const handleSelectOption = (optionId: string) => {
@@ -255,8 +253,8 @@ export default function QuizRunnerPage() {
                   isCurrent
                     ? 'ring-2 ring-primary ring-offset-2 bg-primary text-primary-foreground'
                     : isAnswered
-                    ? 'bg-muted font-bold text-foreground border border-primary/40'
-                    : 'bg-card text-muted-foreground border border-border hover:border-foreground/30'
+                      ? 'bg-muted font-bold text-foreground border border-primary/40'
+                      : 'bg-card text-muted-foreground border border-border hover:border-foreground/30'
                 }`}
               >
                 {idx + 1}
@@ -301,10 +299,11 @@ export default function QuizRunnerPage() {
           {currentQuestion.options.map((opt) => {
             const isSelected = currentSelected.includes(opt.id);
             return (
-              <div
+              <button
+                type="button"
                 key={opt.id}
                 onClick={() => handleSelectOption(opt.id)}
-                className={`flex items-center gap-3.5 rounded-lg border p-3.5 cursor-pointer transition-all ${
+                className={`w-full text-left flex items-center gap-3.5 rounded-lg border p-3.5 cursor-pointer transition-all ${
                   isSelected
                     ? 'border-primary bg-primary/5 text-foreground shadow-sm'
                     : 'border-border bg-card hover:bg-muted/50 text-foreground'
@@ -332,7 +331,7 @@ export default function QuizRunnerPage() {
                   )}
                 </div>
                 <span className="text-sm font-medium leading-relaxed">{opt.optionText}</span>
-              </div>
+              </button>
             );
           })}
         </CardContent>
@@ -398,11 +397,7 @@ export default function QuizRunnerPage() {
           </div>
 
           <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsSubmitModalOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsSubmitModalOpen(false)}>
               Keep Answering
             </Button>
             <Button
@@ -411,9 +406,7 @@ export default function QuizRunnerPage() {
               disabled={submitAttemptMutation.isPending}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              {submitAttemptMutation.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+              {submitAttemptMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Confirm Submission
             </Button>
           </DialogFooter>

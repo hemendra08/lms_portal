@@ -99,7 +99,7 @@ export function useDeleteCourse(tenantSlug: string) {
 
   return useMutation({
     mutationFn: (courseId: string) =>
-      apiFetch<{}>(`/api/v1/t/${tenantSlug}/courses/${courseId}`, {
+      apiFetch<Record<string, unknown>>(`/api/v1/t/${tenantSlug}/courses/${courseId}`, {
         method: 'DELETE',
       }),
     onSuccess: () => {

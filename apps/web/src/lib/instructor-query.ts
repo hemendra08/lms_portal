@@ -14,9 +14,7 @@ export function useInstructorDashboard(tenantSlug: string, enabled = true) {
   return useQuery<InstructorDashboardResponse>({
     queryKey: INSTRUCTOR_QUERY_KEYS.dashboard(tenantSlug),
     queryFn: async () => {
-      return apiFetch<InstructorDashboardResponse>(
-        `/api/v1/t/${tenantSlug}/instructor/dashboard`,
-      );
+      return apiFetch<InstructorDashboardResponse>(`/api/v1/t/${tenantSlug}/instructor/dashboard`);
     },
     enabled: Boolean(tenantSlug) && enabled,
     staleTime: 1000 * 30, // 30 seconds fresh

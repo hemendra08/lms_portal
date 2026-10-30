@@ -41,7 +41,10 @@ export const courses = pgTable(
     tenantSlugUnique: uniqueIndex('idx_courses_tenant_slug').on(table.tenantId, table.slug),
     tenantStatusIdx: index('idx_courses_tenant_status').on(table.tenantId, table.status),
     instructorIdx: index('idx_courses_instructor').on(table.tenantId, table.instructorMembershipId),
-    prerequisiteIdx: index('idx_courses_prerequisite').on(table.tenantId, table.prerequisiteCourseId),
+    prerequisiteIdx: index('idx_courses_prerequisite').on(
+      table.tenantId,
+      table.prerequisiteCourseId,
+    ),
   }),
 );
 

@@ -3,9 +3,9 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import fastifySwagger from '@fastify/swagger';
-import scalarFastifyApiReference from '@scalar/fastify-api-reference';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
+import scalarFastifyApiReference from '@scalar/fastify-api-reference';
 import { fromNodeHeaders } from 'better-auth/node';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import {
@@ -15,8 +15,8 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { authenticateSession } from './hooks/auth-context';
-import { attemptRoutes } from './modules/assessment/routes/attempts';
 import { assignmentRoutes } from './modules/assessment/routes/assignments';
+import { attemptRoutes } from './modules/assessment/routes/attempts';
 import { quizRoutes } from './modules/assessment/routes/quizzes';
 import { courseRoutes } from './modules/catalog/routes/courses';
 import { curriculumRoutes } from './modules/catalog/routes/curriculum';

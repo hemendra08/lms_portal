@@ -30,7 +30,10 @@ describe('Catalog - Interactive Curriculum Builder & Multi-Tenant Isolation', ()
     app = await buildApp();
     await app.ready();
 
-    ownerA = await createTestUser({ email: `owner-curric-a-${Date.now()}@edu.com`, name: 'Owner A' });
+    ownerA = await createTestUser({
+      email: `owner-curric-a-${Date.now()}@edu.com`,
+      name: 'Owner A',
+    });
     instructorA1 = await createTestUser({
       email: `inst-curric-a1-${Date.now()}@edu.com`,
       name: 'Instructor A1',
@@ -44,7 +47,10 @@ describe('Catalog - Interactive Curriculum Builder & Multi-Tenant Isolation', ()
       name: 'Student A',
     });
 
-    ownerB = await createTestUser({ email: `owner-curric-b-${Date.now()}@other.com`, name: 'Owner B' });
+    ownerB = await createTestUser({
+      email: `owner-curric-b-${Date.now()}@other.com`,
+      name: 'Owner B',
+    });
 
     // 1. Create Organization A
     await app.inject({
@@ -247,11 +253,12 @@ describe('Catalog - Interactive Curriculum Builder & Multi-Tenant Isolation', ()
     });
 
     const outline = JSON.parse(outlineRes.payload) as CourseCurriculumResponse;
-    const mod1 = outline.modules.find((m) => m.id === module1Id)!;
-    expect(mod1.lessons[0].id).toBe(lesson2Id);
-    expect(mod1.lessons[0].sortOrder).toBe(1);
-    expect(mod1.lessons[1].id).toBe(lesson1Id);
-    expect(mod1.lessons[1].sortOrder).toBe(2);
+    const mod1 = outline.modules.find((m) => m.id === module1Id);
+    expect(mod1).toBeDefined();
+    expect(mod1?.lessons[0]?.id).toBe(lesson2Id);
+    expect(mod1?.lessons[0]?.sortOrder).toBe(1);
+    expect(mod1?.lessons[1]?.id).toBe(lesson1Id);
+    expect(mod1?.lessons[1]?.sortOrder).toBe(2);
   });
 
   it('7. Authorization Invariant: Unassigned instructor A2 cannot mutate curriculum (403)', async () => {

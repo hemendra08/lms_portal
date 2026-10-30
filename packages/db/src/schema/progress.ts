@@ -47,10 +47,7 @@ export const lessonProgress = pgTable(
       table.enrollmentId,
       table.lessonId,
     ),
-    enrollmentIdx: index('idx_lesson_progress_enrollment').on(
-      table.tenantId,
-      table.enrollmentId,
-    ),
+    enrollmentIdx: index('idx_lesson_progress_enrollment').on(table.tenantId, table.enrollmentId),
     lessonIdx: index('idx_lesson_progress_lesson').on(table.tenantId, table.lessonId),
   }),
 );
@@ -87,14 +84,8 @@ export const learningHistory = pgTable(
       foreignColumns: [lessons.tenantId, lessons.id],
       name: 'fk_learning_history_lesson_tenant',
     }).onDelete('cascade'),
-    enrollmentIdx: index('idx_learning_history_enrollment').on(
-      table.tenantId,
-      table.enrollmentId,
-    ),
-    createdIdx: index('idx_learning_history_created').on(
-      table.tenantId,
-      table.createdAt,
-    ),
+    enrollmentIdx: index('idx_learning_history_enrollment').on(table.tenantId, table.enrollmentId),
+    createdIdx: index('idx_learning_history_created').on(table.tenantId, table.createdAt),
   }),
 );
 

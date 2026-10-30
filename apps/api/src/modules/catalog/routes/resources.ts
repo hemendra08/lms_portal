@@ -1,15 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
-import {
-  type Course,
-  type Lesson,
-  contentResources,
-  courses,
-  db,
-  lessons,
-} from '@learnsphere/db';
+import { type Course, type Lesson, contentResources, courses, db, lessons } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
   CreateResourceSchema,
@@ -20,6 +13,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { validateFileMagicBytes } from '../../../utils/file-signature';
+import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import { canManageCurriculum, canViewLesson } from '../policies/course-policy';
 
@@ -44,11 +39,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
       .from(courses)
       .innerJoin(lessons, and(eq(lessons.courseId, courses.id), eq(lessons.tenantId, tenantId)))
       .where(
-        and(
-          eq(courses.tenantId, tenantId),
-          eq(courses.id, courseId),
-          eq(lessons.id, lessonId),
-        ),
+        and(eq(courses.tenantId, tenantId), eq(courses.id, courseId), eq(lessons.id, lessonId)),
       )
       .limit(1);
 
@@ -61,7 +52,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/resources',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('resources')],
       schema: {
         summary: 'List resources and attachments for a lesson',
         tags: ['Resources'],
@@ -142,7 +133,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/resources',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('resources')],
       schema: {
         summary: 'Attach an external URL resource to a lesson',
         tags: ['Resources'],
@@ -244,7 +235,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/resources/upload',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('resources')],
     },
     async (request, reply) => {
       const tenant = request.tenant;
@@ -313,6 +304,15 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const buffer = await fileData.toBuffer();
+
+      // Validate file signature / magic bytes (SEC-004)
+      if (!validateFileMagicBytes(buffer, ext)) {
+        return reply.status(400).send({
+          code: 'INVALID_FILE_SIGNATURE',
+          message: `File content does not match the expected magic byte signature for extension ${ext}`,
+        });
+      }
+
       const resourceId = randomUUID();
       const tenantUploadDir = join(UPLOAD_ROOT_DIR, tenant.slug, pair.lesson.id);
 
@@ -359,7 +359,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/resources/:resourceId/download',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('resources')],
     },
     async (request, reply) => {
       const tenant = request.tenant;
@@ -446,7 +446,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   app.delete(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/resources/:resourceId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('resources')],
       schema: {
         summary: 'Delete a lesson resource',
         tags: ['Resources'],

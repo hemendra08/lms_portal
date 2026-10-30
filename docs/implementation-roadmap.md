@@ -31,7 +31,7 @@ flowchart TD
     end
 
     subgraph Phase3 ["BUILD NEXT (P1) — Post-MVP Educational Enhancements"]
-        M13 --> M14["M14: Advanced Authoring & Media"]
+        M13 --> M14["M14: Org Configuration & Management"]
         M14 --> M15["M15: Assignments & Rubrics"]
         M15 --> M16["M16: Analytics & CSV Reports"]
         M16 --> M17["M17: Notifications & Certificates"]
@@ -257,16 +257,40 @@ Every remaining BUILD NOW milestone represents a standalone, testable vertical s
 
 These features are fully documented and planned for subsequent delivery after BUILD NOW Phase 2 is complete:
 
-| Milestone ID | Title | Scope | Core Capabilities |
-| :--- | :--- | :--- | :--- |
-| **M14** | Advanced Authoring & Media | BUILD NEXT | Tiptap rich text (`C04`), dnd-kit curriculum drag-and-drop, prerequisite chains |
-| **M15** | Assignments & Rubrics | BUILD NEXT | Student file submission (`Q03`), instructor grading queue, rubric evaluation |
-| **M16** | Analytics & Reporting | BUILD NEXT | Tenant completion analytics (`R01`), CSV roster export, drop-off tracking |
-| **M17** | Notifications & Certificates | BUILD NEXT | In-app notification feed (`N01`), PDF certificates with verification IDs (`B01`) |
-| **M18** | Forums & Community | BUILD NEXT | Course discussion threads (`F01`), announcements, instructor moderation |
-| **M19** | Mentors & Cohorts | BUILD NEXT | Corporate cohort manager role (`M01`), scoped team learning reports |
-| **M20** | Tenant Custom Branding | BUILD NEXT | Custom logo upload, primary/accent color picker, custom theme override (`T05`) |
-| **M21** | Organization Discovery & Requests | BUILD NEXT | Public directory search, policy enforcement (`T07`), self-service join requests, and admin approval queue (`T08`) |
+| Milestone ID | Title | Scope | Core Capabilities | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **M14** | Org Configuration & Management | BUILD NEXT | 8 Org Types, institutional branding, feature guards, public profiles (`T01`, `T03`, `T05`) | `DONE` |
+| **M14b**| Advanced Authoring & Media | BUILD NEXT | Tiptap rich text (`C04`), dnd-kit curriculum drag-and-drop, prerequisite chains | `PLANNED` |
+| **M15** | Assignments & Rubrics | BUILD NEXT | Student file submission (`Q03`), instructor grading queue, rubric evaluation | `DONE` |
+| **M16** | Analytics & Reporting | BUILD NEXT | Tenant completion analytics (`R01`), CSV roster export, drop-off tracking | `PLANNED` |
+| **M17** | Notifications & Certificates | BUILD NEXT | In-app notification feed (`N01`), PDF certificates with verification IDs (`B01`) | `PLANNED` |
+| **M18** | Forums & Community | BUILD NEXT | Course discussion threads (`F01`), announcements, instructor moderation | `PLANNED` |
+| **M19** | Mentors & Cohorts | BUILD NEXT | Corporate cohort manager role (`M01`), scoped team learning reports | `PLANNED` |
+| **M20** | Tenant Custom Branding | BUILD NEXT | Custom logo upload, primary/accent color picker, custom theme override (`T05`) | `PLANNED` |
+| **M21** | Organization Discovery & Requests | BUILD NEXT | Public directory search, policy enforcement (`T07`), self-service join requests, and admin approval queue (`T08`) | `DONE` |
+
+#### Milestone 14: Organization Configuration & Management (`M14-ORG-CONFIGURATION`)
+- **Capability IDs:** `T01` (Tenant Lifecycle), `T03` (Tenant Settings), `T05` (Branding & Feature Toggles).
+- **Scope:** **BUILD NEXT (Priority 1)**
+- **Status:** **`DONE` (Verified Working)**
+- **Database Schema:**
+  - Added columns to `organizations`: `organization_type`, `visibility`, `default_language`, `timezone`, `date_format`, `primary_color`, `features` (jsonb).
+  - Added indexes: `idx_organizations_visibility`, `idx_organizations_type`.
+  - Migration: `0012_calm_sumo.sql`.
+- **API Contracts:**
+  - `PATCH /api/v1/t/:tenantSlug`: Organization settings mutation (Owner-only).
+  - `GET /api/v1/organizations/discover`: Public directory search with `type` filter.
+  - `GET /api/v1/organizations/discover/:slug`: Public organization profile with `PUBLIC`/`UNLISTED`/`PRIVATE` rules.
+- **Backend Policy & Feature Guards:**
+  - `apps/api/src/modules/tenancy/policies/features.ts`: `requireTenantFeature` hook checking tenant features (`quizzes`, `assignments`, `resources`, `selfEnrollment`, `progressTracking`).
+- **Frontend Screens (`apps/web`):**
+  - Institutional Type Selector on `/organizations/new`.
+  - 4-Panel Settings Workspace on `/t/[tenantSlug]/settings` (General Profile, Branding & Localization, Visibility & Joining Policies, Configurable Feature Modules).
+  - Public Organization Profile on `/organizations/[slug]`.
+  - Directory type filter pills on `/organizations`.
+- **Test Evidence:**
+  - 11 tests in `apps/api/test/integration/tenancy/organization-configuration.test.ts`.
+  - Total 165 automated tests passing monorepo-wide (150 API tests, 11 Web tests, 4 Shared tests).
 
 #### Milestone 21: Organization Discovery & Membership Requests (`M21-ORG-DISCOVERY-REQUESTS`)
 - **Capability IDs:** `T07` (Organization Discovery), `T08` (Membership Request Lifecycle).

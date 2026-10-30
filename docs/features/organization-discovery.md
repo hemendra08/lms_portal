@@ -3,8 +3,8 @@
 > **Feature ID:** `FEAT-ORG-02`  
 > **Related Blueprint IDs:** `T07` (Public Directory & Discoverability)  
 > **Module:** `tenancy`  
-> **Priority:** `BUILD NEXT (Priority 1 / Milestone M21)`  
-> **Status:** `PLANNED`  
+> **Priority:** `BUILD NEXT (Priority 1 / Milestone M14)`  
+> **Status:** `IMPLEMENTED`  
 
 ---
 
@@ -16,8 +16,8 @@
 
 ## 2. Priority & Phase
 - **Priority:** `BUILD NEXT (Priority 1)`
-- **Target Milestone:** `M21: Organization Discovery & Membership Requests`
-- **Implementation Status:** `PLANNED`
+- **Target Milestone:** `M14: Organization Configuration & Management`
+- **Implementation Status:** `IMPLEMENTED` (Verified with integration tests)
 
 ---
 
@@ -40,17 +40,20 @@
 ---
 
 ## 4. Functional Requirements
-1. **FR-DISC-01.1 (Directory Query):** The system must provide a paginated list of active, discoverable organizations (`status = 'ACTIVE' AND is_discoverable = true`).
+1. **FR-DISC-01.1 (Directory Query & Type Filtering):** The system must provide a paginated list of active, discoverable organizations (`status = 'ACTIVE' AND is_discoverable = true AND visibility = 'PUBLIC'`), with optional filtering by `type` (e.g. `SCHOOL`, `COLLEGE`, `UNIVERSITY`, `COACHING_INSTITUTE`, `CORPORATE`, `ONLINE_ACADEMY`, `TRAINING_INSTITUTE`, `OTHER`).
 2. **FR-DISC-01.2 (Search by Name):** The directory endpoint must support searching organizations by name using case-insensitive pattern matching (`ILIKE '%query%'`) with input sanitization and limit clamping.
-3. **FR-DISC-01.3 (Public Profile Projection):** Discovery endpoints must return **only** non-sensitive public metadata: `id`, `name`, `slug`, `logo`, `description`, `membershipPolicy`, and `createdAt`. Internal details such as student rosters, course contents, revenue, analytics, and member emails must be strictly excluded.
+3. **FR-DISC-01.3 (Public Profile Projection):** Discovery endpoints must return **only** non-sensitive public metadata: `id`, `name`, `slug`, `logo`, `description`, `organizationType`, `membershipPolicy`, `primaryColor`, and `createdAt`. Internal details such as student rosters, course contents, revenue, analytics, and member emails must be strictly excluded.
 4. **FR-DISC-01.4 (Relationship Context):** When an authenticated user queries the directory, each organization card should annotate the user's relationship with that organization:
    - `ACTIVE_MEMBER`: User is already an active member (with their role).
    - `REQUEST_PENDING`: User has an outstanding membership request awaiting review.
    - `CAN_REQUEST`: User can submit a request (`REQUEST_APPROVAL`).
    - `CAN_JOIN`: User can join immediately (`OPEN_JOIN`).
    - `INVITE_ONLY`: Organization does not accept public self-service requests.
-5. **FR-DISC-01.5 (Discoverability Invariant):** Organizations with `is_discoverable = false` or `status != 'ACTIVE'` must never appear in search results or public listings.
-6. **FR-DISC-01.6 (Perimeter IDOR Defense):** Directly querying a non-discoverable organization slug via public discovery endpoints must return `404 Not Found` (never `403 Forbidden`).
+5. **FR-DISC-01.5 (Visibility Invariants):**
+   - `PUBLIC`: Included in directory search results and public profile lookup.
+   - `UNLISTED`: Excluded from directory search queries, but directly accessible via slug at `/organizations/discover/:slug` and `/organizations/[slug]`.
+   - `PRIVATE`: Excluded from directory search and returns `404 Not Found` on public profile lookup.
+6. **FR-DISC-01.6 (Perimeter IDOR Defense):** Directly querying a non-discoverable or private organization slug via public discovery endpoints must return `404 Not Found` (never `403 Forbidden`).
 
 ---
 
@@ -119,11 +122,12 @@ export const organizations = pgTable('organizations', {
 
 ---
 
-## 9. Proposed APIs
+## 9. Implemented APIs
 ### 9.1 `GET /api/v1/organizations/discover`
 - **Auth:** Required (`requireAuth`).
 - **Query Parameters:**
   - `q` (string, optional): Search keyword.
+  - `type` (string, optional): Organization type filter (`SCHOOL`, `COLLEGE`, etc.).
   - `page` (number, optional, default: 1).
   - `limit` (number, optional, default: 20, max: 50).
 - **Response (200 OK):**
@@ -136,10 +140,11 @@ export const organizations = pgTable('organizations', {
         "slug": "apex-academy",
         "logo": "https://example.com/logo.png",
         "description": "Leading multi-tenant software engineering bootcamp.",
+        "organizationType": "ONLINE_ACADEMY",
         "membershipPolicy": "REQUEST_APPROVAL",
         "createdAt": "2026-10-24T10:00:00.000Z",
-        "membershipStatus": "NONE", // "ACTIVE_MEMBER" | "REQUEST_PENDING" | "NONE"
-        "memberRole": null // "STUDENT" | "INSTRUCTOR" | "ADMIN" | "OWNER" | null
+        "membershipStatus": "NONE",
+        "memberRole": null
       }
     ],
     "pagination": {
@@ -152,8 +157,8 @@ export const organizations = pgTable('organizations', {
 
 ### 9.2 `GET /api/v1/organizations/discover/:slug`
 - **Auth:** Required (`requireAuth`).
-- **Response (200 OK):** Public organization profile.
-- **Response (404 Not Found):** If organization does not exist, is suspended, or has `isDiscoverable = false`.
+- **Response (200 OK):** Public organization profile (accessible for `PUBLIC` and `UNLISTED` organizations).
+- **Response (404 Not Found):** If organization does not exist, is suspended, or is set to `PRIVATE`.
 
 ---
 
@@ -161,29 +166,22 @@ export const organizations = pgTable('organizations', {
 ```typescript
 export const DiscoverOrganizationsQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
+  type: z.enum(ORGANIZATION_TYPES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-export const DiscoverableOrganizationItemSchema = z.object({
+export const DiscoverableOrgItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
   logo: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
-  membershipPolicy: z.enum(['INVITE_ONLY', 'REQUEST_APPROVAL', 'OPEN_JOIN']),
-  createdAt: z.string().datetime(),
+  organizationType: z.enum(ORGANIZATION_TYPES).default('ONLINE_ACADEMY'),
+  membershipPolicy: z.enum(MEMBERSHIP_POLICIES),
+  createdAt: z.string().or(z.date()),
   membershipStatus: z.enum(['ACTIVE_MEMBER', 'REQUEST_PENDING', 'NONE']),
-  memberRole: z.enum(['OWNER', 'ADMIN', 'INSTRUCTOR', 'STUDENT']).nullable().optional(),
-});
-
-export const DiscoverOrganizationsResponseSchema = z.object({
-  items: z.array(DiscoverableOrganizationItemSchema),
-  pagination: z.object({
-    page: z.number(),
-    limit: z.number(),
-    total: z.number(),
-  }),
+  memberRole: z.enum(ORGANIZATION_ROLES).nullable().optional(),
 });
 ```
 
@@ -224,12 +222,13 @@ export const DiscoverOrganizationsResponseSchema = z.object({
 ---
 
 ## 15. Acceptance Criteria
-- [ ] Schema migration adds `is_discoverable`, `membership_policy`, and `description` to `organizations`.
-- [ ] `GET /api/v1/organizations/discover` returns sanitized public metadata with relationship annotations.
-- [ ] Search by name works accurately with debouncing on frontend.
-- [ ] Non-discoverable organizations return 404 on direct lookup and are omitted from listings.
-- [ ] No private member, course, or secret data is returned.
-- [ ] All automated tests pass with 100% verification.
+- [x] Schema migration adds `is_discoverable`, `membership_policy`, `description`, `organization_type`, and `visibility` to `organizations`.
+- [x] `GET /api/v1/organizations/discover` returns sanitized public metadata with relationship annotations and type filter.
+- [x] Search by name works accurately with debouncing on frontend.
+- [x] Non-discoverable/private organizations return 404 on direct lookup and are omitted from listings.
+- [x] Public organization profile page `/organizations/[slug]` allows viewing public details and submitting join requests.
+- [x] No private member, course, or secret data is returned.
+- [x] All automated tests pass with 100% verification.
 
 ---
 

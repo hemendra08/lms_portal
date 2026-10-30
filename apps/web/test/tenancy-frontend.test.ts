@@ -1,3 +1,5 @@
+import { RESERVED_SLUGS } from '@learnsphere/shared';
+import { describe, expect, it } from 'vitest';
 import { ApiError } from '../src/lib/api-client';
 import { CURRICULUM_QUERY_KEYS } from '../src/lib/curriculum-query';
 import { ENROLLMENT_QUERY_KEYS } from '../src/lib/enrollment-query';
@@ -5,8 +7,6 @@ import { PROGRESS_QUERY_KEYS } from '../src/lib/progress-query';
 import { QUIZ_QUERY_KEYS } from '../src/lib/quiz-query';
 import { RESOURCE_QUERY_KEYS } from '../src/lib/resources-query';
 import { TENANCY_QUERY_KEYS } from '../src/lib/tenancy-query';
-import { RESERVED_SLUGS } from '@learnsphere/shared';
-import { describe, expect, it } from 'vitest';
 
 describe('Frontend Multi-Tenancy Logic & Security', () => {
   it('correctly constructs tenant-isolated query keys', () => {

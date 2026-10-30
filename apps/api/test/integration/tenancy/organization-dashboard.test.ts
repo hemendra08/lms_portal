@@ -26,12 +26,27 @@ describe('Organization Dashboard - Real PostgreSQL Analytics & Security Matrix',
     app = await buildApp();
     await app.ready();
 
-    ownerA = await createTestUser({ email: `owner-org-a-${Date.now()}@test.com`, name: 'Org Owner A' });
-    adminA = await createTestUser({ email: `admin-org-a-${Date.now()}@test.com`, name: 'Org Admin A' });
-    instructorA = await createTestUser({ email: `inst-org-a-${Date.now()}@test.com`, name: 'Instructor A' });
-    studentA = await createTestUser({ email: `student-org-a-${Date.now()}@test.com`, name: 'Student A' });
+    ownerA = await createTestUser({
+      email: `owner-org-a-${Date.now()}@test.com`,
+      name: 'Org Owner A',
+    });
+    adminA = await createTestUser({
+      email: `admin-org-a-${Date.now()}@test.com`,
+      name: 'Org Admin A',
+    });
+    instructorA = await createTestUser({
+      email: `inst-org-a-${Date.now()}@test.com`,
+      name: 'Instructor A',
+    });
+    studentA = await createTestUser({
+      email: `student-org-a-${Date.now()}@test.com`,
+      name: 'Student A',
+    });
     ownerB = await createTestUser({ email: `owner-org-b-${Date.now()}@test.com`, name: 'Owner B' });
-    emptyOwner = await createTestUser({ email: `owner-org-empty-${Date.now()}@test.com`, name: 'Empty Owner' });
+    emptyOwner = await createTestUser({
+      email: `owner-org-empty-${Date.now()}@test.com`,
+      name: 'Empty Owner',
+    });
 
     // 1. Create Organization A
     await app.inject({
@@ -294,8 +309,8 @@ describe('Organization Dashboard - Real PostgreSQL Analytics & Security Matrix',
 
     // Course performance breakdown list
     expect(data.courses).toHaveLength(2);
-    expect(data.courses.some((c: any) => c.id === course2Id)).toBe(true);
-    const c1 = data.courses.find((c: any) => c.id === course1Id);
+    expect(data.courses.some((c: { id: string }) => c.id === course2Id)).toBe(true);
+    const c1 = data.courses.find((c: { id: string }) => c.id === course1Id);
     expect(c1).toBeDefined();
     expect(c1.title).toBe('Fullstack TypeScript Architecture');
     expect(c1.lessonsCount).toBe(1);

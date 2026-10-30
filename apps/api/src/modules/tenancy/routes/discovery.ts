@@ -1,16 +1,11 @@
-import {
-  db,
-  organizations,
-  tenantMembershipRequests,
-  tenantMemberships,
-} from '@learnsphere/db';
+import { db, organizations, tenantMembershipRequests, tenantMemberships } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
   DiscoverOrganizationsQuerySchema,
   DiscoverOrganizationsResponseSchema,
   DiscoverableOrgItemSchema,
 } from '@learnsphere/shared';
-import { and, count, eq, ilike, inArray } from 'drizzle-orm';
+import { and, count, eq, ilike, inArray, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -45,13 +40,19 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { q, page = 1, limit = 20 } = request.query;
+      const { q, type, page = 1, limit = 20 } = request.query;
 
-      // Base condition: Active and Discoverable
+      // Base condition: Active and Publicly Discoverable
       const conditions = [
         eq(organizations.status, 'ACTIVE'),
+        eq(organizations.visibility, 'PUBLIC'),
         eq(organizations.isDiscoverable, true),
       ];
+
+      // Optional organization type filter
+      if (type) {
+        conditions.push(eq(organizations.organizationType, type));
+      }
 
       // Optional name search filter
       if (q && q.trim().length > 0) {
@@ -96,7 +97,9 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
               inArray(tenantMemberships.organizationId, orgIds),
             ),
           );
-        userMemberships.forEach((m) => membershipsMap.set(m.orgId, m.role));
+        for (const m of userMemberships) {
+          membershipsMap.set(m.orgId, m.role);
+        }
 
         // Find existing pending join requests for caller
         const userPending = await db
@@ -109,7 +112,9 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
               inArray(tenantMembershipRequests.organizationId, orgIds),
             ),
           );
-        userPending.forEach((p) => pendingRequestsSet.add(p.orgId));
+        for (const p of userPending) {
+          pendingRequestsSet.add(p.orgId);
+        }
       }
 
       const items = orgs.map((o) => {
@@ -125,9 +130,13 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
           id: o.id,
           name: o.name,
           slug: o.slug,
+          organizationType: (o.organizationType || 'ONLINE_ACADEMY') as any,
           logo: o.logo,
           description: o.description,
+          visibility: (o.visibility || 'PUBLIC') as any,
           membershipPolicy: o.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
+          defaultLanguage: o.defaultLanguage || 'en',
+          timezone: o.timezone || 'UTC',
           createdAt: o.createdAt.toISOString(),
           membershipStatus,
           memberRole: (memberRole as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT') || null,
@@ -181,7 +190,10 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
           and(
             eq(organizations.slug, slug),
             eq(organizations.status, 'ACTIVE'),
-            eq(organizations.isDiscoverable, true),
+            or(
+              and(eq(organizations.visibility, 'PUBLIC'), eq(organizations.isDiscoverable, true)),
+              eq(organizations.visibility, 'UNLISTED'),
+            ),
           ),
         )
         .limit(1);
@@ -230,9 +242,13 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
         id: org.id,
         name: org.name,
         slug: org.slug,
+        organizationType: (org.organizationType || 'ONLINE_ACADEMY') as any,
         logo: org.logo,
         description: org.description,
+        visibility: (org.visibility || 'PUBLIC') as any,
         membershipPolicy: org.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
+        defaultLanguage: org.defaultLanguage || 'en',
+        timezone: org.timezone || 'UTC',
         createdAt: org.createdAt.toISOString(),
         membershipStatus,
         memberRole: (membership?.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT') || null,

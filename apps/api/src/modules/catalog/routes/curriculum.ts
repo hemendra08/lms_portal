@@ -38,7 +38,10 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * Helper: Find course by UUID or slug strictly scoped to tenant
    */
-  async function findTenantCourse(tenantId: string, courseIdOrSlug: string): Promise<Course | null> {
+  async function findTenantCourse(
+    tenantId: string,
+    courseIdOrSlug: string,
+  ): Promise<Course | null> {
     const [course] = await db
       .select()
       .from(courses)
@@ -838,7 +841,8 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
       if (body.contentType !== undefined) updateData.contentType = body.contentType;
       if (body.body !== undefined) updateData.body = body.body;
       if (body.videoUrl !== undefined) updateData.videoUrl = body.videoUrl ? body.videoUrl : null;
-      if (body.documentUrl !== undefined) updateData.documentUrl = body.documentUrl ? body.documentUrl : null;
+      if (body.documentUrl !== undefined)
+        updateData.documentUrl = body.documentUrl ? body.documentUrl : null;
       if (body.estimatedDurationMinutes !== undefined)
         updateData.estimatedDurationMinutes = body.estimatedDurationMinutes ?? null;
       if (body.status !== undefined) updateData.status = body.status;

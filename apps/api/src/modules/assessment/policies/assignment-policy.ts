@@ -10,10 +10,7 @@ import type {
  * Pure Domain Authorization & Validation Policies for Assignments
  */
 
-export function canCreateAssignment(
-  membership: TenantMembership,
-  course?: Course | null,
-): boolean {
+export function canCreateAssignment(membership: TenantMembership, course?: Course | null): boolean {
   if (membership.status !== 'ACTIVE') return false;
 
   if (['OWNER', 'ADMIN'].includes(membership.role)) {
@@ -21,7 +18,11 @@ export function canCreateAssignment(
   }
 
   if (membership.role === 'INSTRUCTOR') {
-    if (!course || !course.instructorMembershipId || course.instructorMembershipId === membership.id) {
+    if (
+      !course ||
+      !course.instructorMembershipId ||
+      course.instructorMembershipId === membership.id
+    ) {
       return true;
     }
   }
@@ -106,9 +107,7 @@ export function canSubmitAssignment(
   }
 
   // Check attempt limit
-  const submittedCount = existingSubmissions.filter(
-    (s) => s.status !== 'DRAFT',
-  ).length;
+  const submittedCount = existingSubmissions.filter((s) => s.status !== 'DRAFT').length;
 
   // If instructor requested resubmission, allow another attempt even if prior attempt exists
   const hasResubmissionRequest = existingSubmissions.some(

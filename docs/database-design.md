@@ -157,6 +157,16 @@ CREATE TABLE organization (
     name VARCHAR(255) NOT NULL,
     slug VARCHAR(64) NOT NULL UNIQUE,
     logo TEXT,
+    primary_color TEXT,
+    description TEXT,
+    organization_type TEXT NOT NULL DEFAULT 'ONLINE_ACADEMY',
+    visibility TEXT NOT NULL DEFAULT 'PUBLIC', -- 'PUBLIC', 'UNLISTED', 'PRIVATE'
+    default_language TEXT NOT NULL DEFAULT 'en',
+    timezone TEXT NOT NULL DEFAULT 'UTC',
+    date_format TEXT NOT NULL DEFAULT 'YYYY-MM-DD',
+    membership_policy TEXT NOT NULL DEFAULT 'REQUEST_APPROVAL', -- 'INVITE_ONLY', 'REQUEST_APPROVAL', 'OPEN_JOIN'
+    is_discoverable BOOLEAN NOT NULL DEFAULT TRUE,
+    features JSONB NOT NULL DEFAULT '{"quizzes": true, "assignments": true, "resources": true, "selfEnrollment": true, "progressTracking": true}'::JSONB,
     status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE', -- 'DRAFT', 'ACTIVE', 'SUSPENDED', 'ARCHIVED'
     metadata JSONB NOT NULL DEFAULT '{}'::JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -165,6 +175,8 @@ CREATE TABLE organization (
 
 CREATE INDEX idx_organization_slug ON organization(slug);
 CREATE INDEX idx_organization_status ON organization(status);
+CREATE INDEX idx_organizations_visibility ON organization(visibility);
+CREATE INDEX idx_organizations_type ON organization(organization_type);
 ```
 
 #### Table: `member` / `tenant_memberships` (Memberships)

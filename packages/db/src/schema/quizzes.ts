@@ -37,11 +37,12 @@ export const quizzes = pgTable(
     passingScorePercentage: integer('passing_score_percentage').default(70).notNull(),
     maxAttempts: integer('max_attempts'), // null = unlimited
     shuffleQuestions: boolean('shuffle_questions').default(false).notNull(),
-    showCorrectAnswersOnSubmission: boolean('show_correct_answers_on_submission').default(true).notNull(),
-    authorMembershipId: text('author_membership_id').references(
-      () => tenantMemberships.id,
-      { onDelete: 'set null' },
-    ),
+    showCorrectAnswersOnSubmission: boolean('show_correct_answers_on_submission')
+      .default(true)
+      .notNull(),
+    authorMembershipId: text('author_membership_id').references(() => tenantMemberships.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -128,7 +129,11 @@ export const quizQuestionOptions = pgTable(
       name: 'fk_quiz_options_question_tenant',
     }).onDelete('cascade'),
     questionIdx: index('idx_quiz_question_options_question').on(table.tenantId, table.questionId),
-    sortIdx: index('idx_quiz_question_options_sort').on(table.tenantId, table.questionId, table.sortOrder),
+    sortIdx: index('idx_quiz_question_options_sort').on(
+      table.tenantId,
+      table.questionId,
+      table.sortOrder,
+    ),
   }),
 );
 
@@ -171,10 +176,7 @@ export const quizAttempts = pgTable(
       name: 'fk_quiz_attempts_quiz_tenant',
     }).onDelete('cascade'),
     quizIdx: index('idx_quiz_attempts_quiz').on(table.tenantId, table.quizId),
-    learnerIdx: index('idx_quiz_attempts_learner').on(
-      table.tenantId,
-      table.learnerMembershipId,
-    ),
+    learnerIdx: index('idx_quiz_attempts_learner').on(table.tenantId, table.learnerMembershipId),
     statusIdx: index('idx_quiz_attempts_status').on(table.tenantId, table.status),
     uniqueAttempt: uniqueIndex('idx_quiz_attempts_unique').on(
       table.tenantId,
@@ -219,10 +221,7 @@ export const quizAttemptAnswers = pgTable(
       name: 'fk_quiz_attempt_answers_question_tenant',
     }).onDelete('cascade'),
     attemptIdx: index('idx_quiz_attempt_answers_attempt').on(table.tenantId, table.attemptId),
-    questionIdx: index('idx_quiz_attempt_answers_question').on(
-      table.tenantId,
-      table.questionId,
-    ),
+    questionIdx: index('idx_quiz_attempt_answers_question').on(table.tenantId, table.questionId),
     uniqueQuestionAnswer: uniqueIndex('idx_quiz_attempt_answers_unique').on(
       table.tenantId,
       table.attemptId,
@@ -233,4 +232,3 @@ export const quizAttemptAnswers = pgTable(
 
 export type QuizAttemptAnswer = typeof quizAttemptAnswers.$inferSelect;
 export type NewQuizAttemptAnswer = typeof quizAttemptAnswers.$inferInsert;
-

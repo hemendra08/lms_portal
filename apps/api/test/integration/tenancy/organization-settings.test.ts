@@ -18,11 +18,26 @@ describe('Organization Settings & Metadata Management (SCR-ORG-07)', () => {
     app = await buildApp();
     await app.ready();
 
-    ownerA = await createTestUser({ email: `owner-sett-a-${Date.now()}@test.com`, name: 'Owner A' });
-    adminA = await createTestUser({ email: `admin-sett-a-${Date.now()}@test.com`, name: 'Admin A' });
-    instructorA = await createTestUser({ email: `inst-sett-a-${Date.now()}@test.com`, name: 'Instructor A' });
-    studentA = await createTestUser({ email: `student-sett-a-${Date.now()}@test.com`, name: 'Student A' });
-    ownerB = await createTestUser({ email: `owner-sett-b-${Date.now()}@test.com`, name: 'Owner B' });
+    ownerA = await createTestUser({
+      email: `owner-sett-a-${Date.now()}@test.com`,
+      name: 'Owner A',
+    });
+    adminA = await createTestUser({
+      email: `admin-sett-a-${Date.now()}@test.com`,
+      name: 'Admin A',
+    });
+    instructorA = await createTestUser({
+      email: `inst-sett-a-${Date.now()}@test.com`,
+      name: 'Instructor A',
+    });
+    studentA = await createTestUser({
+      email: `student-sett-a-${Date.now()}@test.com`,
+      name: 'Student A',
+    });
+    ownerB = await createTestUser({
+      email: `owner-sett-b-${Date.now()}@test.com`,
+      name: 'Owner B',
+    });
 
     // 1. Create Tenant A
     await app.inject({

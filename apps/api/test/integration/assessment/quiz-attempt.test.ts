@@ -1,3 +1,4 @@
+import type { QuizAttemptDetailResponse } from '@learnsphere/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
@@ -334,17 +335,17 @@ describe('Assessment - Quiz Runner, Attempt Lifecycle & Server-Side Evaluation',
     });
 
     expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.payload);
+    const body = JSON.parse(res.payload) as QuizAttemptDetailResponse;
     expect(body.status).toBe('SUBMITTED');
 
     // Explanations and correctness are now exposed
     expect(body.questions[0].explanation).toBeDefined();
     expect(body.questions[0].options[0].isCorrect).toBe(true);
 
-    const ans1 = body.answers.find((a: any) => a.questionId === q1Id);
+    const ans1 = body.answers.find((a) => a.questionId === q1Id);
     expect(ans1).toBeDefined();
-    expect(ans1.isCorrect).toBe(true);
-    expect(ans1.pointsEarned).toBe(5);
+    expect(ans1?.isCorrect).toBe(true);
+    expect(ans1?.pointsEarned).toBe(5);
   });
 
   it('9. should allow second attempt and correctly grade partially correct answers', async () => {

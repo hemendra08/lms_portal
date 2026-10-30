@@ -2,13 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -75,10 +69,12 @@ import { useState } from 'react';
 
 export default function CourseRosterPage() {
   const params = useParams();
-  const tenantSlug = params.slug as string || params.tenantSlug as string;
+  const tenantSlug = (params.slug as string) || (params.tenantSlug as string);
   const courseId = params.courseId as string;
 
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'DROPPED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'DROPPED'>(
+    'ALL',
+  );
   const [search, setSearch] = useState('');
 
   // Assign Student Modal State
@@ -100,7 +96,11 @@ export default function CourseRosterPage() {
   const [progressStudentName, setProgressStudentName] = useState('');
 
   const filterStatusParam = statusFilter === 'ALL' ? undefined : statusFilter;
-  const { data: rosterData, isLoading, error } = useCourseRoster(tenantSlug, courseId, {
+  const {
+    data: rosterData,
+    isLoading,
+    error,
+  } = useCourseRoster(tenantSlug, courseId, {
     status: filterStatusParam,
     search: search ? search : undefined,
   });
@@ -159,7 +159,10 @@ export default function CourseRosterPage() {
     setDropEnrollmentId(null);
   };
 
-  const handleMarkStatus = async (enrollmentId: string, status: 'ACTIVE' | 'COMPLETED' | 'DROPPED') => {
+  const handleMarkStatus = async (
+    enrollmentId: string,
+    status: 'ACTIVE' | 'COMPLETED' | 'DROPPED',
+  ) => {
     await updateStatusMutation.mutateAsync({
       enrollmentId,
       data: { status },
@@ -208,7 +211,8 @@ export default function CourseRosterPage() {
                 <span>{course?.title || 'Course'} — Enrollment Roster</span>
               </CardTitle>
               <CardDescription>
-                Manage enrolled students, assign organization members, track completions, and inspect enrollment timelines.
+                Manage enrolled students, assign organization members, track completions, and
+                inspect enrollment timelines.
               </CardDescription>
             </div>
 
@@ -229,7 +233,9 @@ export default function CourseRosterPage() {
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-muted/40 text-xs">
                   <span className="text-muted-foreground font-medium">Capacity:</span>
                   <span className="font-semibold text-foreground">Unlimited</span>
-                  <span className="text-muted-foreground">({course?.activeEnrollmentCount || 0} active)</span>
+                  <span className="text-muted-foreground">
+                    ({course?.activeEnrollmentCount || 0} active)
+                  </span>
                 </div>
               )}
             </div>
@@ -238,8 +244,10 @@ export default function CourseRosterPage() {
 
         {course?.prerequisiteCourse && (
           <CardContent className="pt-0 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Prerequisite Requirement:</span> Learners must complete{' '}
-            <span className="font-semibold text-primary">{course.prerequisiteCourse.title}</span> before self-enrolling.
+            <span className="font-medium text-foreground">Prerequisite Requirement:</span> Learners
+            must complete{' '}
+            <span className="font-semibold text-primary">{course.prerequisiteCourse.title}</span>{' '}
+            before self-enrolling.
           </CardContent>
         )}
       </Card>
@@ -305,7 +313,9 @@ export default function CourseRosterPage() {
           <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
           <h3 className="mt-2 text-sm font-semibold text-destructive">Failed to load roster</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            {error instanceof Error ? error.message : 'You might not have permission to view this roster.'}
+            {error instanceof Error
+              ? error.message
+              : 'You might not have permission to view this roster.'}
           </p>
         </div>
       )}
@@ -377,7 +387,10 @@ export default function CourseRosterPage() {
                       </Badge>
                     )}
                     {e.status === 'DROPPED' && (
-                      <Badge variant="outline" className="border-destructive text-destructive text-[11px]">
+                      <Badge
+                        variant="outline"
+                        className="border-destructive text-destructive text-[11px]"
+                      >
                         Dropped
                       </Badge>
                     )}
@@ -548,12 +561,17 @@ export default function CourseRosterPage() {
       </Dialog>
 
       {/* Modal: Drop Student Confirmation */}
-      <Dialog open={Boolean(dropEnrollmentId)} onOpenChange={(open) => !open && setDropEnrollmentId(null)}>
+      <Dialog
+        open={Boolean(dropEnrollmentId)}
+        onOpenChange={(open) => !open && setDropEnrollmentId(null)}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Drop Student from Course</DialogTitle>
             <DialogDescription>
-              Are you sure you want to drop <span className="font-semibold text-foreground">{dropStudentName}</span> from this course? Their status will change to Dropped.
+              Are you sure you want to drop{' '}
+              <span className="font-semibold text-foreground">{dropStudentName}</span> from this
+              course? Their status will change to Dropped.
             </DialogDescription>
           </DialogHeader>
 
@@ -586,7 +604,10 @@ export default function CourseRosterPage() {
       </Dialog>
 
       {/* Dialog: Status History Timeline */}
-      <Dialog open={Boolean(historyEnrollmentId)} onOpenChange={(open) => !open && setHistoryEnrollmentId(null)}>
+      <Dialog
+        open={Boolean(historyEnrollmentId)}
+        onOpenChange={(open) => !open && setHistoryEnrollmentId(null)}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -626,10 +647,14 @@ export default function CourseRosterPage() {
                     </span>
                   </div>
                   {entry.reason && (
-                    <p className="text-muted-foreground italic">Note: &ldquo;{entry.reason}&rdquo;</p>
+                    <p className="text-muted-foreground italic">
+                      Note: &ldquo;{entry.reason}&rdquo;
+                    </p>
                   )}
                   {entry.actorName && (
-                    <p className="text-[11px] text-muted-foreground/80">Action by: {entry.actorName}</p>
+                    <p className="text-[11px] text-muted-foreground/80">
+                      Action by: {entry.actorName}
+                    </p>
                   )}
                 </div>
               ))}
@@ -697,9 +722,7 @@ export default function CourseRosterPage() {
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>
-                    Completed Lessons ({studentProgressData.completedLessonsList.length})
-                  </span>
+                  <span>Completed Lessons ({studentProgressData.completedLessonsList.length})</span>
                 </h4>
                 {studentProgressData.completedLessonsList.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic border rounded-lg p-3 text-center border-dashed">
@@ -778,11 +801,7 @@ export default function CourseRosterPage() {
           )}
 
           <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setProgressEnrollmentId(null)}
-            >
+            <Button type="button" variant="outline" onClick={() => setProgressEnrollmentId(null)}>
               Close
             </Button>
           </DialogFooter>

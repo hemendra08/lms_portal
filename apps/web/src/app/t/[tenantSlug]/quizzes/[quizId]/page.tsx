@@ -2,7 +2,14 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -12,11 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  useQuizAttempts,
-  useQuizDetail,
-  useStartQuizAttempt,
-} from '@/lib/quiz-query';
+import { useQuizAttempts, useQuizDetail, useStartQuizAttempt } from '@/lib/quiz-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -42,10 +45,12 @@ export default function QuizOverviewPage() {
 
   const [startError, setStartError] = useState<string | null>(null);
 
-  const { data: quiz, isLoading: isLoadingQuiz, isError: isQuizError, error: quizError } = useQuizDetail(
-    tenantSlug,
-    quizId,
-  );
+  const {
+    data: quiz,
+    isLoading: isLoadingQuiz,
+    isError: isQuizError,
+    error: quizError,
+  } = useQuizDetail(tenantSlug, quizId);
   const { data: attempts, isLoading: isLoadingAttempts } = useQuizAttempts(tenantSlug, quizId);
   const startAttemptMutation = useStartQuizAttempt(tenantSlug, quizId);
 
@@ -120,15 +125,13 @@ export default function QuizOverviewPage() {
                   quiz.status === 'PUBLISHED'
                     ? 'default'
                     : quiz.status === 'DRAFT'
-                    ? 'secondary'
-                    : 'outline'
+                      ? 'secondary'
+                      : 'outline'
                 }
               >
                 {quiz.status}
               </Badge>
-              {quiz.courseTitle && (
-                <Badge variant="outline">Course: {quiz.courseTitle}</Badge>
-              )}
+              {quiz.courseTitle && <Badge variant="outline">Course: {quiz.courseTitle}</Badge>}
             </div>
           </div>
           <CardTitle className="text-3xl font-bold">{quiz.title}</CardTitle>
@@ -250,17 +253,15 @@ export default function QuizOverviewPage() {
               <TableBody>
                 {attempts.map((att) => (
                   <TableRow key={att.id}>
-                    <TableCell className="font-semibold">
-                      Attempt #{att.attemptNumber}
-                    </TableCell>
+                    <TableCell className="font-semibold">Attempt #{att.attemptNumber}</TableCell>
                     <TableCell>
                       <Badge
                         variant={
                           att.status === 'SUBMITTED'
                             ? 'default'
                             : att.status === 'IN_PROGRESS'
-                            ? 'secondary'
-                            : 'outline'
+                              ? 'secondary'
+                              : 'outline'
                         }
                       >
                         {att.status}
@@ -303,9 +304,7 @@ export default function QuizOverviewPage() {
                           </Button>
                         </Link>
                       ) : (
-                        <Link
-                          href={`/t/${tenantSlug}/quizzes/${quizId}/attempts/${att.id}`}
-                        >
+                        <Link href={`/t/${tenantSlug}/quizzes/${quizId}/attempts/${att.id}`}>
                           <Button size="sm" variant="outline">
                             View Results
                           </Button>

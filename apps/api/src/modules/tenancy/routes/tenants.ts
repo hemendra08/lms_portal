@@ -6,6 +6,7 @@ import {
   CreateOrganizationSchema,
   InviteMemberSchema,
   MemberResponseSchema,
+  ORGANIZATION_TYPE_CONFIGS,
   OrganizationResponseSchema,
   UpdateOrganizationSchema,
   UserOrganizationResponseSchema,
@@ -49,7 +50,40 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { name, slug, logo, description, isDiscoverable, membershipPolicy } = request.body;
+      const {
+        name,
+        slug,
+        organizationType = 'ONLINE_ACADEMY',
+        logo,
+        description,
+        visibility,
+        isDiscoverable,
+        membershipPolicy = 'REQUEST_APPROVAL',
+        defaultLanguage = 'en',
+        timezone = 'UTC',
+        dateFormat = 'YYYY-MM-DD',
+        primaryColor,
+      } = request.body;
+
+      // Determine visibility and discoverability in sync:
+      let resolvedVisibility: 'PUBLIC' | 'UNLISTED' | 'PRIVATE' = 'PUBLIC';
+      if (visibility) {
+        resolvedVisibility = visibility;
+      } else if (isDiscoverable === false) {
+        resolvedVisibility = 'PRIVATE';
+      }
+      const resolvedDiscoverable =
+        isDiscoverable !== undefined ? isDiscoverable : resolvedVisibility === 'PUBLIC';
+
+      // Default features from organization type config if available
+      const typeConfig = ORGANIZATION_TYPE_CONFIGS[organizationType];
+      const initialFeatures = typeConfig?.defaultFeatures ?? {
+        quizzes: true,
+        assignments: true,
+        resources: true,
+        selfEnrollment: true,
+        progressTracking: true,
+      };
 
       // Check slug uniqueness
       const [existingSlug] = await db
@@ -78,11 +112,18 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
               id: orgId,
               name,
               slug,
+              organizationType,
               logo: logo || null,
               description: description || null,
-              isDiscoverable: isDiscoverable ?? true,
-              membershipPolicy: membershipPolicy || 'REQUEST_APPROVAL',
               status: 'ACTIVE',
+              visibility: resolvedVisibility,
+              isDiscoverable: resolvedDiscoverable,
+              membershipPolicy,
+              defaultLanguage,
+              timezone,
+              dateFormat,
+              primaryColor: primaryColor || null,
+              features: initialFeatures,
             })
             .returning();
 
@@ -113,18 +154,28 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         action: 'ORG_CREATED',
         entityType: 'ORGANIZATION',
         entityId: orgId,
-        metadata: { name, slug },
+        metadata: { name, slug, organizationType },
       });
 
       return reply.status(201).send({
         id: newOrg.id,
         name: newOrg.name,
         slug: newOrg.slug,
+        organizationType: (newOrg.organizationType || 'ONLINE_ACADEMY') as any,
         logo: newOrg.logo,
         description: newOrg.description,
         status: newOrg.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        visibility: (newOrg.visibility || (newOrg.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
         isDiscoverable: newOrg.isDiscoverable,
-        membershipPolicy: newOrg.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
+        membershipPolicy: newOrg.membershipPolicy as
+          | 'INVITE_ONLY'
+          | 'REQUEST_APPROVAL'
+          | 'OPEN_JOIN',
+        defaultLanguage: newOrg.defaultLanguage || 'en',
+        timezone: newOrg.timezone || 'UTC',
+        dateFormat: newOrg.dateFormat || 'YYYY-MM-DD',
+        primaryColor: newOrg.primaryColor,
+        features: (newOrg.features as any) || initialFeatures,
         createdAt: newOrg.createdAt.toISOString(),
       });
     },
@@ -161,6 +212,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           organizationId: organizations.id,
           organizationName: organizations.name,
           organizationSlug: organizations.slug,
+          organizationType: organizations.organizationType,
           logo: organizations.logo,
           description: organizations.description,
           role: tenantMemberships.role,
@@ -182,6 +234,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           organizationId: r.organizationId,
           organizationName: r.organizationName,
           organizationSlug: r.organizationSlug,
+          organizationType: (r.organizationType || 'ONLINE_ACADEMY') as any,
           logo: r.logo,
           description: r.description,
           role: r.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
@@ -221,11 +274,27 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         id: tenant.id,
         name: tenant.name,
         slug: tenant.slug,
+        organizationType: (tenant.organizationType || 'ONLINE_ACADEMY') as any,
         logo: tenant.logo,
         description: tenant.description,
         status: tenant.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        visibility: (tenant.visibility || (tenant.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
         isDiscoverable: tenant.isDiscoverable,
-        membershipPolicy: tenant.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
+        membershipPolicy: tenant.membershipPolicy as
+          | 'INVITE_ONLY'
+          | 'REQUEST_APPROVAL'
+          | 'OPEN_JOIN',
+        defaultLanguage: tenant.defaultLanguage || 'en',
+        timezone: tenant.timezone || 'UTC',
+        dateFormat: tenant.dateFormat || 'YYYY-MM-DD',
+        primaryColor: tenant.primaryColor,
+        features: (tenant.features as any) || {
+          quizzes: true,
+          assignments: true,
+          resources: true,
+          selfEnrollment: true,
+          progressTracking: true,
+        },
         createdAt: tenant.createdAt.toISOString(),
       });
     },
@@ -271,16 +340,53 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const { name, logo, description, isDiscoverable, membershipPolicy } = request.body;
+      const {
+        name,
+        organizationType,
+        logo,
+        description,
+        visibility,
+        isDiscoverable,
+        membershipPolicy,
+        defaultLanguage,
+        timezone,
+        dateFormat,
+        primaryColor,
+        features,
+      } = request.body;
       const updateData: Partial<typeof organizations.$inferInsert> = {
         updatedAt: new Date(),
       };
 
       if (name !== undefined) updateData.name = name;
+      if (organizationType !== undefined) updateData.organizationType = organizationType;
       if (logo !== undefined) updateData.logo = logo || null;
       if (description !== undefined) updateData.description = description || null;
-      if (isDiscoverable !== undefined) updateData.isDiscoverable = isDiscoverable;
+      if (visibility !== undefined) {
+        updateData.visibility = visibility;
+        updateData.isDiscoverable = visibility === 'PUBLIC';
+      } else if (isDiscoverable !== undefined) {
+        updateData.isDiscoverable = isDiscoverable;
+        updateData.visibility = isDiscoverable ? 'PUBLIC' : 'PRIVATE';
+      }
       if (membershipPolicy !== undefined) updateData.membershipPolicy = membershipPolicy;
+      if (defaultLanguage !== undefined) updateData.defaultLanguage = defaultLanguage;
+      if (timezone !== undefined) updateData.timezone = timezone;
+      if (dateFormat !== undefined) updateData.dateFormat = dateFormat;
+      if (primaryColor !== undefined) updateData.primaryColor = primaryColor || null;
+      if (features !== undefined) {
+        const existingFeatures = (tenant.features as Record<string, boolean>) || {
+          quizzes: true,
+          assignments: true,
+          resources: true,
+          selfEnrollment: true,
+          progressTracking: true,
+        };
+        updateData.features = {
+          ...existingFeatures,
+          ...features,
+        } as any;
+      }
 
       const [updated] = await db
         .update(organizations)
@@ -308,11 +414,27 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         id: updated.id,
         name: updated.name,
         slug: updated.slug,
+        organizationType: (updated.organizationType || 'ONLINE_ACADEMY') as any,
         logo: updated.logo,
         description: updated.description,
         status: updated.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
+        visibility: (updated.visibility || (updated.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
         isDiscoverable: updated.isDiscoverable,
-        membershipPolicy: updated.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
+        membershipPolicy: updated.membershipPolicy as
+          | 'INVITE_ONLY'
+          | 'REQUEST_APPROVAL'
+          | 'OPEN_JOIN',
+        defaultLanguage: updated.defaultLanguage || 'en',
+        timezone: updated.timezone || 'UTC',
+        dateFormat: updated.dateFormat || 'YYYY-MM-DD',
+        primaryColor: updated.primaryColor,
+        features: (updated.features as any) || {
+          quizzes: true,
+          assignments: true,
+          resources: true,
+          selfEnrollment: true,
+          progressTracking: true,
+        },
         createdAt: updated.createdAt.toISOString(),
       });
     },

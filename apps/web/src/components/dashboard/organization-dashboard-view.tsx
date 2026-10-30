@@ -2,13 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -97,7 +91,9 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           <AlertCircle className="h-10 w-10 text-destructive mb-2" />
           <CardTitle className="text-lg">Failed to Load Organization Dashboard</CardTitle>
           <CardDescription>
-            {error instanceof Error ? error.message : 'An error occurred while loading organization records.'}
+            {error instanceof Error
+              ? error.message
+              : 'An error occurred while loading organization records.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -139,7 +135,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{tenant.name}</h1>
-            <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
+            <Badge
+              variant="outline"
+              className="text-xs bg-primary/10 text-primary border-primary/20"
+            >
               {tenant.status}
             </Badge>
           </div>
@@ -190,8 +189,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           <CardContent>
             <div className="text-2xl font-bold text-foreground">{memberStats.totalMembers}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              <span className="text-foreground font-medium">{memberStats.activeStudents}</span> students ·{' '}
-              <span className="text-foreground font-medium">{memberStats.activeInstructors}</span> instructors
+              <span className="text-foreground font-medium">{memberStats.activeStudents}</span>{' '}
+              students ·{' '}
+              <span className="text-foreground font-medium">{memberStats.activeInstructors}</span>{' '}
+              instructors
             </p>
           </CardContent>
         </Card>
@@ -207,7 +208,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           <CardContent>
             <div className="text-2xl font-bold text-foreground">{courseStats.totalCourses}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">{courseStats.publishedCourses}</span> published ·{' '}
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                {courseStats.publishedCourses}
+              </span>{' '}
+              published ·{' '}
               <span className="text-muted-foreground">{courseStats.draftCourses} draft</span>
             </p>
           </CardContent>
@@ -223,7 +227,9 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-foreground">{enrollmentStats.overallCompletionRate}%</span>
+              <span className="text-2xl font-bold text-foreground">
+                {enrollmentStats.overallCompletionRate}%
+              </span>
               <span className="text-xs text-muted-foreground">
                 {enrollmentStats.completedEnrollments}/{enrollmentStats.totalEnrollments} finished
               </span>
@@ -241,9 +247,12 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
             <Award className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{quizStats.passRatePercentage}%</div>
+            <div className="text-2xl font-bold text-foreground">
+              {quizStats.passRatePercentage}%
+            </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {quizStats.passedAttempts} passed / {quizStats.totalAttempts} attempts · {quizStats.averageScorePercentage}% avg
+              {quizStats.passedAttempts} passed / {quizStats.totalAttempts} attempts ·{' '}
+              {quizStats.averageScorePercentage}% avg
             </p>
           </CardContent>
         </Card>
@@ -257,7 +266,9 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
             <TrendingUp className="h-4 w-4 text-violet-600 dark:text-violet-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{engagementStats.completedLessons}</div>
+            <div className="text-2xl font-bold text-foreground">
+              {engagementStats.completedLessons}
+            </div>
             <p className="text-xs text-muted-foreground mt-1">
               lessons completed across {engagementStats.totalLessons} total lessons
             </p>
@@ -274,7 +285,8 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
               Course Performance Breakdown
             </CardTitle>
             <CardDescription>
-              Detailed roster, lesson count, completion rate, and quiz scores for all tenant courses.
+              Detailed roster, lesson count, completion rate, and quiz scores for all tenant
+              courses.
             </CardDescription>
           </div>
 
@@ -294,6 +306,7 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
             <div className="flex items-center rounded-md border border-input p-0.5 bg-muted/20">
               {(['ALL', 'PUBLISHED', 'DRAFT', 'ARCHIVED'] as const).map((status) => (
                 <button
+                  type="button"
                   key={status}
                   onClick={() => setStatusFilter(status)}
                   className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
@@ -313,9 +326,12 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           {courses.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center border rounded-lg border-dashed border-border bg-muted/5">
               <BookOpen className="h-10 w-10 text-muted-foreground mb-3" />
-              <h3 className="text-base font-semibold text-foreground">No courses found in organization</h3>
+              <h3 className="text-base font-semibold text-foreground">
+                No courses found in organization
+              </h3>
               <p className="text-sm text-muted-foreground max-w-sm mt-1 mb-4">
-                Get started by creating your first course and adding curriculum modules for your students.
+                Get started by creating your first course and adding curriculum modules for your
+                students.
               </p>
               <Button asChild size="sm" className="gap-2">
                 <Link href={`/t/${tenantSlug}/courses/new`}>
@@ -365,8 +381,8 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
                             course.status === 'PUBLISHED'
                               ? 'default'
                               : course.status === 'DRAFT'
-                              ? 'secondary'
-                              : 'outline'
+                                ? 'secondary'
+                                : 'outline'
                           }
                           className="text-xs"
                         >
@@ -380,14 +396,21 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
                         {course.lessonsCount}
                       </TableCell>
                       <TableCell className="text-center text-sm">
-                        <span className="font-semibold text-foreground">{course.activeEnrolled}</span>
-                        <span className="text-muted-foreground text-xs"> / {course.totalEnrolled}</span>
+                        <span className="font-semibold text-foreground">
+                          {course.activeEnrolled}
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                          {' '}
+                          / {course.totalEnrolled}
+                        </span>
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-semibold">{course.completionRate}%</span>
-                            <span className="text-muted-foreground">({course.completedEnrolled} done)</span>
+                            <span className="text-muted-foreground">
+                              ({course.completedEnrolled} done)
+                            </span>
                           </div>
                           <Progress value={course.completionRate} className="h-1.5" />
                         </div>
@@ -398,7 +421,8 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
                         ) : (
                           <div>
                             <span className="font-medium">{course.quizzesCount} quiz</span>
-                            {course.averageQuizScore !== null && course.averageQuizScore !== undefined ? (
+                            {course.averageQuizScore !== null &&
+                            course.averageQuizScore !== undefined ? (
                               <div className="text-xs text-muted-foreground">
                                 {course.averageQuizScore}% avg
                               </div>
@@ -446,7 +470,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
             ) : (
               <div className="divide-y divide-border rounded-md border border-border">
                 {recentActivity.map((activity) => (
-                  <div key={activity.id} className="p-3 flex items-center justify-between text-sm hover:bg-muted/30 transition-colors">
+                  <div
+                    key={activity.id}
+                    className="p-3 flex items-center justify-between text-sm hover:bg-muted/30 transition-colors"
+                  >
                     <div className="flex items-center gap-3">
                       {activity.action === 'COMPLETED' ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -454,11 +481,15 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
                         <BookOpen className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
                       )}
                       <div>
-                        <span className="font-semibold text-foreground">{activity.learnerName}</span>{' '}
+                        <span className="font-semibold text-foreground">
+                          {activity.learnerName}
+                        </span>{' '}
                         <span className="text-muted-foreground">
                           {activity.action === 'COMPLETED' ? 'completed' : 'accessed'}
                         </span>{' '}
-                        <span className="font-medium text-foreground">{activity.lessonTitle || 'a lesson'}</span>
+                        <span className="font-medium text-foreground">
+                          {activity.lessonTitle || 'a lesson'}
+                        </span>
                         {activity.courseTitle && (
                           <span className="text-xs text-muted-foreground block">
                             Course: {activity.courseTitle}
@@ -488,9 +519,7 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
               <Shield className="h-4 w-4 text-primary" />
               Workspace Composition
             </CardTitle>
-            <CardDescription>
-              Role breakdown and access distribution.
-            </CardDescription>
+            <CardDescription>Role breakdown and access distribution.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
@@ -506,7 +535,9 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
                   <GraduationCap className="h-4 w-4 text-emerald-600" />
                   Instructors
                 </span>
-                <span className="font-semibold text-foreground">{memberStats.activeInstructors}</span>
+                <span className="font-semibold text-foreground">
+                  {memberStats.activeInstructors}
+                </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-2 text-muted-foreground">

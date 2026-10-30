@@ -77,13 +77,10 @@ export function useUpdateModule(tenantSlug: string, courseId: string) {
 
   return useMutation({
     mutationFn: ({ moduleId, data }: { moduleId: string; data: UpdateModuleInput }) =>
-      apiFetch<ModuleResponse>(
-        `/api/v1/t/${tenantSlug}/courses/${courseId}/modules/${moduleId}`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify(data),
-        },
-      ),
+      apiFetch<ModuleResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/modules/${moduleId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: CURRICULUM_QUERY_KEYS.curriculum(tenantSlug, courseId),

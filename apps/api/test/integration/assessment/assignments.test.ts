@@ -125,8 +125,9 @@ describe('Assessment - Assignments, Submissions & Instructor Grading Workflows',
       url: `/api/v1/t/${slugA}/members`,
       headers: { authorization: ownerA.authHeader },
     });
-    const membersList = JSON.parse(resMembers.payload);
-    const mInstA = membersList.find((m: any) => m.userId === instructorA.user.id);
+    const membersList = JSON.parse(resMembers.payload) as Array<{ id: string; userId: string }>;
+    const mInstA = membersList.find((m) => m.userId === instructorA.user.id);
+    if (!mInstA) throw new Error('Instructor A membership not found');
 
     // 3. Create course in Tenant A assigned to Instructor A
     const resCourse = await app.inject({
@@ -232,7 +233,8 @@ describe('Assessment - Assignments, Submissions & Instructor Grading Workflows',
       url: `/api/v1/t/${slugA}/assignments/${assignment1Id}/submissions`,
       headers: { authorization: studentA1.authHeader },
       payload: {
-        submissionText: 'Here is the step-by-step derivation: let r be the period such that a^r = 1 mod N...',
+        submissionText:
+          'Here is the step-by-step derivation: let r be the period such that a^r = 1 mod N...',
       },
     });
 
@@ -300,7 +302,8 @@ describe('Assessment - Assignments, Submissions & Instructor Grading Workflows',
       url: `/api/v1/t/${slugA}/assignments/${assignment1Id}/submissions`,
       headers: { authorization: studentA1.authHeader },
       payload: {
-        submissionText: 'Revised derivation with expanded continued fractions algorithm convergence proof.',
+        submissionText:
+          'Revised derivation with expanded continued fractions algorithm convergence proof.',
       },
     });
 

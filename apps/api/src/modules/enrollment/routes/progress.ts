@@ -27,10 +27,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
 import { logAuditEvent } from '../../tenancy/services/audit';
-import {
-  canAccessLearningPlayer,
-  canViewStudentProgress,
-} from '../policies/enrollment-policy';
+import { canAccessLearningPlayer, canViewStudentProgress } from '../policies/enrollment-policy';
 
 export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -38,7 +35,10 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * Helper: Find course by ID or slug in active tenant
    */
-  async function findTenantCourse(tenantId: string, courseIdOrSlug: string): Promise<Course | null> {
+  async function findTenantCourse(
+    tenantId: string,
+    courseIdOrSlug: string,
+  ): Promise<Course | null> {
     const [course] = await db
       .select()
       .from(courses)
@@ -428,10 +428,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           updatedAt: now,
         })
         .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.id, enrollment.id),
-          ),
+          and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollment.id)),
         );
 
       // Record access in learning history
@@ -568,10 +565,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
             updatedAt: now,
           })
           .where(
-            and(
-              eq(lessonProgress.tenantId, tenant.id),
-              eq(lessonProgress.id, existingProgress.id),
-            ),
+            and(eq(lessonProgress.tenantId, tenant.id), eq(lessonProgress.id, existingProgress.id)),
           );
       } else {
         await db.insert(lessonProgress).values({
@@ -603,10 +597,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           updatedAt: now,
         })
         .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.id, enrollment.id),
-          ),
+          and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollment.id)),
         );
 
       // Recalculate course progress
@@ -651,10 +642,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
             updatedAt: now,
           })
           .where(
-            and(
-              eq(courseEnrollments.tenantId, tenant.id),
-              eq(courseEnrollments.id, enrollment.id),
-            ),
+            and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollment.id)),
           );
 
         await db.insert(enrollmentHistory).values({
@@ -688,10 +676,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
             updatedAt: now,
           })
           .where(
-            and(
-              eq(courseEnrollments.tenantId, tenant.id),
-              eq(courseEnrollments.id, enrollment.id),
-            ),
+            and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollment.id)),
           );
 
         await db.insert(enrollmentHistory).values({

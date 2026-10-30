@@ -2,13 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -51,9 +45,9 @@ export function InstructorDashboardView({
   const { data, isLoading, isError, error, refetch } = useInstructorDashboard(tenantSlug);
 
   const [courseSearch, setCourseSearch] = React.useState('');
-  const [courseStatusFilter, setCourseStatusFilter] = React.useState<
-    'ALL' | 'PUBLISHED' | 'DRAFT'
-  >('ALL');
+  const [courseStatusFilter, setCourseStatusFilter] = React.useState<'ALL' | 'PUBLISHED' | 'DRAFT'>(
+    'ALL',
+  );
 
   // Loading state
   if (isLoading) {
@@ -97,7 +91,9 @@ export function InstructorDashboardView({
           <AlertCircle className="h-10 w-10 text-destructive mb-2" />
           <CardTitle className="text-lg">Failed to Load Instructor Dashboard</CardTitle>
           <CardDescription>
-            {error instanceof Error ? error.message : 'An error occurred while loading instructor records.'}
+            {error instanceof Error
+              ? error.message
+              : 'An error occurred while loading instructor records.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-2">
@@ -110,13 +106,11 @@ export function InstructorDashboardView({
     );
   }
 
-  const { stats, assignedCourses, recentEnrollments, recentQuizSubmissions, recentActivity } =
-    data;
+  const { stats, assignedCourses, recentEnrollments, recentQuizSubmissions, recentActivity } = data;
 
   // Filter assigned courses
   const filteredCourses = assignedCourses.filter((course) => {
-    const matchesStatus =
-      courseStatusFilter === 'ALL' || course.status === courseStatusFilter;
+    const matchesStatus = courseStatusFilter === 'ALL' || course.status === courseStatusFilter;
     const matchesSearch =
       !courseSearch.trim() ||
       course.title.toLowerCase().includes(courseSearch.toLowerCase()) ||
@@ -173,7 +167,9 @@ export function InstructorDashboardView({
             <CardTitle className="text-2xl font-bold">{stats.totalCourses}</CardTitle>
           </CardHeader>
           <CardContent className="pt-0 text-xs text-muted-foreground flex items-center gap-2">
-            <span className="text-emerald-600 font-semibold">{stats.publishedCourses} published</span>
+            <span className="text-emerald-600 font-semibold">
+              {stats.publishedCourses} published
+            </span>
             <span>•</span>
             <span>{stats.draftCourses} draft</span>
           </CardContent>
@@ -191,7 +187,9 @@ export function InstructorDashboardView({
           <CardContent className="pt-0 text-xs text-muted-foreground flex items-center gap-2">
             <span className="text-blue-600 font-semibold">{stats.activeEnrollments} active</span>
             <span>•</span>
-            <span className="text-emerald-600 font-semibold">{stats.completedEnrollments} completed</span>
+            <span className="text-emerald-600 font-semibold">
+              {stats.completedEnrollments} completed
+            </span>
           </CardContent>
         </Card>
 
@@ -318,9 +316,7 @@ export function InstructorDashboardView({
                           >
                             {c.title}
                           </Link>
-                          <div className="text-[11px] text-muted-foreground">
-                            {c.category}
-                          </div>
+                          <div className="text-[11px] text-muted-foreground">{c.category}</div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -335,9 +331,7 @@ export function InstructorDashboardView({
                           {c.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-center font-medium">
-                        {c.lessonsCount}
-                      </TableCell>
+                      <TableCell className="text-center font-medium">{c.lessonsCount}</TableCell>
                       <TableCell className="text-center font-medium">
                         <Link
                           href={`/t/${tenantSlug}/courses/${c.id}/roster`}
@@ -346,24 +340,37 @@ export function InstructorDashboardView({
                           {c.enrolledCount}
                         </Link>
                       </TableCell>
-                      <TableCell className="text-center font-medium">
-                        {c.quizzesCount}
-                      </TableCell>
+                      <TableCell className="text-center font-medium">{c.quizzesCount}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Button asChild size="sm" variant="outline" className="h-7 text-[11px] px-2.5">
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px] px-2.5"
+                          >
                             <Link href={`/t/${tenantSlug}/courses/${c.id}/builder`}>
                               <Layers className="h-3 w-3 mr-1 text-primary" />
                               Builder
                             </Link>
                           </Button>
-                          <Button asChild size="sm" variant="outline" className="h-7 text-[11px] px-2.5">
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px] px-2.5"
+                          >
                             <Link href={`/t/${tenantSlug}/courses/${c.id}/roster`}>
                               <Users className="h-3 w-3 mr-1 text-blue-600" />
                               Roster
                             </Link>
                           </Button>
-                          <Button asChild size="sm" variant="ghost" className="h-7 text-[11px] px-2">
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-[11px] px-2"
+                          >
                             <Link href={`/t/${tenantSlug}/courses/${c.id}/edit`}>
                               <PenSquare className="h-3 w-3" />
                             </Link>
@@ -404,7 +411,9 @@ export function InstructorDashboardView({
               <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
                 <Users className="h-6 w-6 mx-auto mb-1 opacity-50" />
                 <p className="font-semibold text-foreground">No student enrollments yet</p>
-                <p className="text-[11px] mt-0.5">Students who enroll in your courses will appear here.</p>
+                <p className="text-[11px] mt-0.5">
+                  Students who enroll in your courses will appear here.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -416,7 +425,9 @@ export function InstructorDashboardView({
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-semibold text-foreground truncate">{e.learnerName}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">{e.learnerEmail}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {e.learnerEmail}
+                        </p>
                       </div>
                       <Badge
                         variant="outline"
@@ -471,7 +482,9 @@ export function InstructorDashboardView({
               <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
                 <FileQuestion className="h-6 w-6 mx-auto mb-1 opacity-50" />
                 <p className="font-semibold text-foreground">No quiz submissions yet</p>
-                <p className="text-[11px] mt-0.5">Quiz submissions will automatically appear here once taken.</p>
+                <p className="text-[11px] mt-0.5">
+                  Quiz submissions will automatically appear here once taken.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -497,7 +510,10 @@ export function InstructorDashboardView({
                       <p className="text-[11px] text-muted-foreground truncate">{sub.quizTitle}</p>
                       <p className="text-[10px] text-muted-foreground">
                         {new Date(sub.submittedAt).toLocaleDateString()} at{' '}
-                        {new Date(sub.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(sub.submittedAt).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
                       </p>
                     </div>
 
@@ -533,12 +549,17 @@ export function InstructorDashboardView({
             <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
               <Clock className="h-6 w-6 mx-auto mb-1 opacity-50" />
               <p className="font-semibold text-foreground">No recent learning activity</p>
-              <p className="text-[11px] mt-0.5">Lesson and course events will appear as learners progress.</p>
+              <p className="text-[11px] mt-0.5">
+                Lesson and course events will appear as learners progress.
+              </p>
             </div>
           ) : (
             <div className="divide-y divide-border">
               {recentActivity.slice(0, 6).map((act) => (
-                <div key={act.id} className="py-2.5 flex items-center justify-between text-xs gap-3">
+                <div
+                  key={act.id}
+                  className="py-2.5 flex items-center justify-between text-xs gap-3"
+                >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     <div className="truncate">

@@ -113,8 +113,8 @@ export default function CourseAssignmentsPage() {
       setPassingPoints(70);
       setDueDate('');
       setAllowedAttempts(1);
-    } catch (err: any) {
-      setCreateError(err.message || 'Failed to create assignment');
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : 'Failed to create assignment');
     }
   };
 
@@ -129,14 +129,21 @@ export default function CourseAssignmentsPage() {
       {/* 1. Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
         <div className="space-y-1">
-          <Button variant="ghost" size="sm" asChild className="p-0 h-auto text-xs text-muted-foreground gap-1.5 hover:text-foreground mb-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            asChild
+            className="p-0 h-auto text-xs text-muted-foreground gap-1.5 hover:text-foreground mb-1"
+          >
             <Link href={`/t/${tenantSlug}/courses/${courseId}`}>
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to {course?.title || 'Course'}</span>
             </Link>
           </Button>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Course Assignments</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              Course Assignments
+            </h1>
             <Badge variant="outline" className="text-xs">
               {assignments?.length ?? 0} {assignments?.length === 1 ? 'Task' : 'Tasks'}
             </Badge>
@@ -367,7 +374,9 @@ export default function CourseAssignmentsPage() {
             <AlertCircle className="h-8 w-8 text-destructive mb-1" />
             <CardTitle className="text-sm font-semibold">Failed to Load Assignments</CardTitle>
             <CardDescription className="text-xs">
-              {error instanceof Error ? error.message : 'An error occurred loading course assignments.'}
+              {error instanceof Error
+                ? error.message
+                : 'An error occurred loading course assignments.'}
             </CardDescription>
           </CardHeader>
           <CardFooter className="justify-center pt-2">
@@ -402,7 +411,10 @@ export default function CourseAssignmentsPage() {
       {!isLoading && !isError && filteredAssignments.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredAssignments.map((asg) => (
-            <Card key={asg.id} className="border-border hover:shadow-xs transition-shadow flex flex-col justify-between">
+            <Card
+              key={asg.id}
+              className="border-border hover:shadow-xs transition-shadow flex flex-col justify-between"
+            >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="space-y-1">
@@ -463,7 +475,9 @@ export default function CourseAssignmentsPage() {
               <CardFooter className="pt-3 border-t mt-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <Clock className="h-3.5 w-3.5" />
-                  <span>{asg.allowedAttempts} {asg.allowedAttempts === 1 ? 'attempt' : 'attempts'}</span>
+                  <span>
+                    {asg.allowedAttempts} {asg.allowedAttempts === 1 ? 'attempt' : 'attempts'}
+                  </span>
                 </div>
 
                 <Button asChild size="sm" variant="outline" className="h-7 text-xs">

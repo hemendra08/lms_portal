@@ -11,9 +11,22 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api-client';
 import { useCreateOrganization } from '@/lib/tenancy-query';
-import { RESERVED_SLUGS } from '@learnsphere/shared';
+import {
+  ORGANIZATION_TYPE_CONFIGS,
+  ORGANIZATION_TYPES,
+  type OrganizationType,
+  RESERVED_SLUGS,
+} from '@learnsphere/shared';
 import { AlertCircle, ArrowLeft, Building2, Check, Globe, Loader2, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,6 +45,8 @@ export default function NewOrganizationPage() {
   const router = useRouter();
   const [name, setName] = React.useState('');
   const [slug, setSlug] = React.useState('');
+  const [organizationType, setOrganizationType] = React.useState<OrganizationType>('ONLINE_ACADEMY');
+  const [description, setDescription] = React.useState('');
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = React.useState(false);
   const [logo, setLogo] = React.useState('');
   const [clientError, setClientError] = React.useState<string | null>(null);
@@ -78,6 +93,8 @@ export default function NewOrganizationPage() {
       const newOrg = await createOrgMutation.mutateAsync({
         name: name.trim(),
         slug: slug.trim(),
+        organizationType,
+        description: description.trim() ? description.trim() : undefined,
         logo: logo.trim() ? logo.trim() : undefined,
       });
 
@@ -122,6 +139,35 @@ export default function NewOrganizationPage() {
                   <span>{clientError}</span>
                 </div>
               )}
+
+              <div className="space-y-2">
+                <Label htmlFor="org-type">Organization Type</Label>
+                <Select
+                  value={organizationType}
+                  onValueChange={(val) => setOrganizationType(val as OrganizationType)}
+                  disabled={createOrgMutation.isPending}
+                >
+                  <SelectTrigger id="org-type" className="w-full">
+                    <SelectValue placeholder="Select type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ORGANIZATION_TYPES.map((typeKey) => {
+                      const cfg = ORGANIZATION_TYPE_CONFIGS[typeKey];
+                      return (
+                        <SelectItem key={typeKey} value={typeKey}>
+                          <span className="font-medium">{cfg.label}</span>
+                          <span className="text-muted-foreground text-xs ml-2">
+                            ({cfg.studentLabel}s / {cfg.instructorLabel}s)
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {ORGANIZATION_TYPE_CONFIGS[organizationType]?.description}
+                </p>
+              </div>
 
               <div className="space-y-2">
                 <Label htmlFor="org-name">Organization Name</Label>
@@ -178,6 +224,22 @@ export default function NewOrganizationPage() {
                     This slug is a reserved system keyword. Please pick a different one.
                   </p>
                 )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="org-desc">
+                  Description / Bio{' '}
+                  <span className="text-muted-foreground text-xs font-normal">(Optional)</span>
+                </Label>
+                <Textarea
+                  id="org-desc"
+                  placeholder="Tell learners about your organization, mission, and programs..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  maxLength={500}
+                  rows={2}
+                  disabled={createOrgMutation.isPending}
+                />
               </div>
 
               <div className="space-y-2">

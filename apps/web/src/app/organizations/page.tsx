@@ -20,7 +20,12 @@ import {
   useUserMembershipRequests,
   useUserOrganizations,
 } from '@/lib/tenancy-query';
-import type { DiscoverableOrgItem } from '@learnsphere/shared';
+import {
+  type DiscoverableOrgItem,
+  ORGANIZATION_TYPE_CONFIGS,
+  ORGANIZATION_TYPES,
+  type OrganizationType,
+} from '@learnsphere/shared';
 import {
   AlertCircle,
   ArrowRight,
@@ -52,9 +57,12 @@ export default function OrganizationsPage() {
   // Active Tab state
   const [activeTab, setActiveTab] = React.useState<HubTab>('workspaces');
 
-  // Search state for Discovery
+  // Search & Type filter state for Discovery
   const [searchQuery, setSearchQuery] = React.useState('');
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
+  const [selectedTypeFilter, setSelectedTypeFilter] = React.useState<OrganizationType | undefined>(
+    undefined,
+  );
 
   // Selected org for Join Request Modal
   const [selectedOrgForJoin, setSelectedOrgForJoin] = React.useState<DiscoverableOrgItem | null>(
@@ -77,7 +85,7 @@ export default function OrganizationsPage() {
     isError: isDiscoverError,
     error: discoverError,
     refetch: refetchDiscover,
-  } = useDiscoverOrganizations({ q: debouncedQuery });
+  } = useDiscoverOrganizations({ q: debouncedQuery, type: selectedTypeFilter });
 
   const {
     data: userRequests,
@@ -136,8 +144,7 @@ export default function OrganizationsPage() {
     }
   };
 
-  const pendingRequestsCount =
-    userRequests?.filter((r) => r.status === 'PENDING').length || 0;
+  const pendingRequestsCount = userRequests?.filter((r) => r.status === 'PENDING').length || 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
@@ -183,7 +190,8 @@ export default function OrganizationsPage() {
               {session?.user?.name ? `Welcome, ${session.user.name}` : 'Workspaces Hub'}
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              Access your enrolled organizations, discover new institutions, or create your own tenant
+              Access your enrolled organizations, discover new institutions, or create your own
+              tenant
             </p>
           </div>
 
@@ -280,7 +288,9 @@ export default function OrganizationsPage() {
                   </div>
                   <CardTitle className="text-xl">Failed to Load Organizations</CardTitle>
                   <CardDescription>
-                    {orgsError instanceof Error ? orgsError.message : 'Unable to connect to the directory'}
+                    {orgsError instanceof Error
+                      ? orgsError.message
+                      : 'Unable to connect to the directory'}
                   </CardDescription>
                 </CardHeader>
                 <CardFooter className="justify-center pt-2">
@@ -301,12 +311,16 @@ export default function OrganizationsPage() {
                   </div>
                   <CardTitle className="text-xl font-bold">No Active Workspaces Yet</CardTitle>
                   <CardDescription className="max-w-md mx-auto">
-                    You are not currently enrolled in any organization. Discover publicly listed institutions
-                    or create your own workspace to get started.
+                    You are not currently enrolled in any organization. Discover publicly listed
+                    institutions or create your own workspace to get started.
                   </CardDescription>
                 </CardHeader>
                 <CardFooter className="flex justify-center gap-3 pt-2">
-                  <Button onClick={() => setActiveTab('discover')} variant="default" className="gap-2">
+                  <Button
+                    onClick={() => setActiveTab('discover')}
+                    variant="default"
+                    className="gap-2"
+                  >
                     <Compass className="h-4 w-4" />
                     <span>Discover Organizations</span>
                   </Button>
@@ -373,25 +387,54 @@ export default function OrganizationsPage() {
         {/* TAB 2: DISCOVER ORGANIZATIONS */}
         {activeTab === 'discover' && (
           <div className="space-y-6">
-            {/* Search Bar */}
-            <div className="relative">
-              <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Search organizations by name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 h-10 bg-card border-border shadow-sm"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-3 text-xs text-muted-foreground hover:text-foreground"
+            {/* Search Bar & Filter Pills */}
+            <div className="space-y-3">
+              <div className="relative">
+                <Search className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Search organizations by name..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 h-10 bg-card border-border shadow-sm"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-3 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {/* Organization Type Filter Pills */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <Button
+                  variant={selectedTypeFilter === undefined ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedTypeFilter(undefined)}
+                  className="h-7 text-xs shrink-0 rounded-full px-3"
                 >
-                  Clear
-                </button>
-              )}
+                  All Types
+                </Button>
+                {ORGANIZATION_TYPES.map((typeKey) => {
+                  const isSelected = selectedTypeFilter === typeKey;
+                  const cfg = ORGANIZATION_TYPE_CONFIGS[typeKey];
+                  return (
+                    <Button
+                      key={typeKey}
+                      variant={isSelected ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setSelectedTypeFilter(isSelected ? undefined : typeKey)}
+                      className="h-7 text-xs shrink-0 rounded-full px-3"
+                    >
+                      {cfg.label}
+                    </Button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Loading */}
@@ -422,7 +465,9 @@ export default function OrganizationsPage() {
                   </div>
                   <CardTitle className="text-xl">Failed to Load Discovery Directory</CardTitle>
                   <CardDescription>
-                    {discoverError instanceof Error ? discoverError.message : 'Please check your connection'}
+                    {discoverError instanceof Error
+                      ? discoverError.message
+                      : 'Please check your connection'}
                   </CardDescription>
                 </CardHeader>
                 <CardFooter className="justify-center pt-2">
@@ -478,7 +523,10 @@ export default function OrganizationsPage() {
                             </div>
                             <div className="flex flex-col items-end gap-1">
                               {isMember && (
-                                <Badge variant="secondary" className="text-[10px] uppercase font-bold">
+                                <Badge
+                                  variant="secondary"
+                                  className="text-[10px] uppercase font-bold"
+                                >
                                   Member ({org.memberRole || 'STUDENT'})
                                 </Badge>
                               )}
@@ -505,9 +553,15 @@ export default function OrganizationsPage() {
                             <CardTitle className="text-lg font-bold text-foreground">
                               {org.name}
                             </CardTitle>
-                            <CardDescription className="font-mono text-xs text-muted-foreground mt-0.5">
-                              /t/{org.slug}
-                            </CardDescription>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="font-mono text-xs text-muted-foreground">
+                                /t/{org.slug}
+                              </span>
+                              <Badge variant="secondary" className="text-[10px] font-medium">
+                                {ORGANIZATION_TYPE_CONFIGS[org.organizationType]?.label ||
+                                  org.organizationType}
+                              </Badge>
+                            </div>
                             <p className="text-xs text-muted-foreground line-clamp-3 mt-2 min-h-[3rem]">
                               {org.description || 'No description provided by organization.'}
                             </p>
@@ -515,38 +569,54 @@ export default function OrganizationsPage() {
                         </CardHeader>
 
                         <CardFooter className="border-t border-border/50 pt-4">
-                          {isMember ? (
-                            <Button asChild className="w-full gap-2" size="sm" variant="outline">
-                              <Link href={`/t/${org.slug}/dashboard`}>
-                                <span>Enter Workspace</span>
+                          <div className="w-full space-y-2">
+                            {isMember ? (
+                              <Button asChild className="w-full gap-2" size="sm" variant="outline">
+                                <Link href={`/t/${org.slug}/dashboard`}>
+                                  <span>Enter Workspace</span>
+                                  <ArrowRight className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                            ) : isPending ? (
+                              <Button
+                                onClick={() => setActiveTab('requests')}
+                                variant="secondary"
+                                className="w-full gap-2 text-xs"
+                                size="sm"
+                              >
+                                <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                                <span>View Pending Request</span>
+                              </Button>
+                            ) : isInviteOnly ? (
+                              <Button
+                                variant="ghost"
+                                disabled
+                                className="w-full text-xs text-muted-foreground"
+                                size="sm"
+                              >
+                                Invitation Only
+                              </Button>
+                            ) : (
+                              <Button
+                                onClick={() => handleOpenJoinModal(org)}
+                                className="w-full gap-2"
+                                size="sm"
+                                variant={isOpenJoin ? 'default' : 'secondary'}
+                              >
+                                <span>{isOpenJoin ? 'Join Organization' : 'Request to Join'}</span>
                                 <ArrowRight className="h-4 w-4" />
+                              </Button>
+                            )}
+
+                            <div className="flex justify-center">
+                              <Link
+                                href={`/organizations/${org.slug}`}
+                                className="text-[11px] text-muted-foreground hover:text-primary transition-colors underline"
+                              >
+                                View Organization Profile
                               </Link>
-                            </Button>
-                          ) : isPending ? (
-                            <Button
-                              onClick={() => setActiveTab('requests')}
-                              variant="secondary"
-                              className="w-full gap-2 text-xs"
-                              size="sm"
-                            >
-                              <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                              <span>View Pending Request</span>
-                            </Button>
-                          ) : isInviteOnly ? (
-                            <Button variant="ghost" disabled className="w-full text-xs text-muted-foreground" size="sm">
-                              Invitation Only
-                            </Button>
-                          ) : (
-                            <Button
-                              onClick={() => handleOpenJoinModal(org)}
-                              className="w-full gap-2"
-                              size="sm"
-                              variant={isOpenJoin ? 'default' : 'secondary'}
-                            >
-                              <span>{isOpenJoin ? 'Join Organization' : 'Request to Join'}</span>
-                              <ArrowRight className="h-4 w-4" />
-                            </Button>
-                          )}
+                            </div>
+                          </div>
                         </CardFooter>
                       </Card>
                     );
@@ -606,8 +676,8 @@ export default function OrganizationsPage() {
                     </div>
                     <CardTitle className="text-xl font-bold">No Membership Requests</CardTitle>
                     <CardDescription className="max-w-md mx-auto">
-                      You haven&apos;t submitted any join requests yet. Browse the Discover tab to find
-                      institutions and academies.
+                      You haven&apos;t submitted any join requests yet. Browse the Discover tab to
+                      find institutions and academies.
                     </CardDescription>
                   </CardHeader>
                   <CardFooter className="justify-center pt-2">
@@ -620,109 +690,115 @@ export default function OrganizationsPage() {
               )}
 
             {/* Populated Requests List */}
-            {!isRequestsLoading &&
-              !isRequestsError &&
-              userRequests &&
-              userRequests.length > 0 && (
-                <div className="space-y-4">
-                  {userRequests.map((req) => {
-                    const isPending = req.status === 'PENDING';
-                    const isApproved = req.status === 'APPROVED';
-                    const isRejected = req.status === 'REJECTED';
-                    const isCancelled = req.status === 'CANCELLED';
+            {!isRequestsLoading && !isRequestsError && userRequests && userRequests.length > 0 && (
+              <div className="space-y-4">
+                {userRequests.map((req) => {
+                  const isPending = req.status === 'PENDING';
+                  const isApproved = req.status === 'APPROVED';
+                  const isRejected = req.status === 'REJECTED';
+                  const isCancelled = req.status === 'CANCELLED';
 
-                    return (
-                      <Card key={req.id} className="border-border">
-                        <CardHeader className="pb-3">
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <CardTitle className="text-base font-bold text-foreground">
-                                  {req.organizationName}
-                                </CardTitle>
-                                <span className="text-xs font-mono text-muted-foreground">
-                                  /t/{req.organizationSlug}
-                                </span>
-                              </div>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                Submitted on {new Date(req.createdAt).toLocaleDateString()}
-                              </p>
-                            </div>
-
+                  return (
+                    <Card key={req.id} className="border-border">
+                      <CardHeader className="pb-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <div>
                             <div className="flex items-center gap-2">
-                              {isPending && (
-                                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 text-xs">
-                                  <Clock className="h-3 w-3" />
-                                  <span>Pending Review</span>
-                                </Badge>
-                              )}
-                              {isApproved && (
-                                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-xs">
-                                  <CheckCircle2 className="h-3 w-3" />
-                                  <span>Approved ({req.appliedRole})</span>
-                                </Badge>
-                              )}
-                              {isRejected && (
-                                <Badge className="bg-destructive/15 text-destructive border-destructive/30 gap-1 text-xs">
-                                  <XCircle className="h-3 w-3" />
-                                  <span>Rejected</span>
-                                </Badge>
-                              )}
-                              {isCancelled && (
-                                <Badge variant="secondary" className="gap-1 text-xs text-muted-foreground">
-                                  <span>Cancelled</span>
-                                </Badge>
-                              )}
-
-                              {isPending && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleCancelRequest(req.id)}
-                                  disabled={cancelMutation.isPending}
-                                  className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
-                                >
-                                  {cancelMutation.isPending ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    'Cancel'
-                                  )}
-                                </Button>
-                              )}
-
-                              {isApproved && (
-                                <Button asChild size="sm" className="gap-1.5 text-xs">
-                                  <Link href={`/t/${req.organizationSlug}/dashboard`}>
-                                    <span>Enter</span>
-                                    <ArrowRight className="h-3 w-3" />
-                                  </Link>
-                                </Button>
-                              )}
+                              <CardTitle className="text-base font-bold text-foreground">
+                                {req.organizationName}
+                              </CardTitle>
+                              <span className="text-xs font-mono text-muted-foreground">
+                                /t/{req.organizationSlug}
+                              </span>
                             </div>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Submitted on {new Date(req.createdAt).toLocaleDateString()}
+                            </p>
                           </div>
-                        </CardHeader>
 
-                        {(req.message || req.reviewNotes) && (
-                          <CardContent className="pt-0 pb-4 text-xs space-y-2 border-t border-border/40 mt-3 pt-3">
-                            {req.message && (
-                              <div>
-                                <span className="font-semibold text-muted-foreground">Your message: </span>
-                                <span className="text-foreground italic">&ldquo;{req.message}&rdquo;</span>
-                              </div>
+                          <div className="flex items-center gap-2">
+                            {isPending && (
+                              <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 gap-1 text-xs">
+                                <Clock className="h-3 w-3" />
+                                <span>Pending Review</span>
+                              </Badge>
                             )}
-                            {req.reviewNotes && (
-                              <div className="rounded-md bg-secondary/50 p-2.5 border border-border/60">
-                                <span className="font-semibold text-muted-foreground">Reviewer note: </span>
-                                <span className="text-foreground">{req.reviewNotes}</span>
-                              </div>
+                            {isApproved && (
+                              <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 gap-1 text-xs">
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>Approved ({req.appliedRole})</span>
+                              </Badge>
                             )}
-                          </CardContent>
-                        )}
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
+                            {isRejected && (
+                              <Badge className="bg-destructive/15 text-destructive border-destructive/30 gap-1 text-xs">
+                                <XCircle className="h-3 w-3" />
+                                <span>Rejected</span>
+                              </Badge>
+                            )}
+                            {isCancelled && (
+                              <Badge
+                                variant="secondary"
+                                className="gap-1 text-xs text-muted-foreground"
+                              >
+                                <span>Cancelled</span>
+                              </Badge>
+                            )}
+
+                            {isPending && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleCancelRequest(req.id)}
+                                disabled={cancelMutation.isPending}
+                                className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
+                              >
+                                {cancelMutation.isPending ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  'Cancel'
+                                )}
+                              </Button>
+                            )}
+
+                            {isApproved && (
+                              <Button asChild size="sm" className="gap-1.5 text-xs">
+                                <Link href={`/t/${req.organizationSlug}/dashboard`}>
+                                  <span>Enter</span>
+                                  <ArrowRight className="h-3 w-3" />
+                                </Link>
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </CardHeader>
+
+                      {(req.message || req.reviewNotes) && (
+                        <CardContent className="pt-0 pb-4 text-xs space-y-2 border-t border-border/40 mt-3 pt-3">
+                          {req.message && (
+                            <div>
+                              <span className="font-semibold text-muted-foreground">
+                                Your message:{' '}
+                              </span>
+                              <span className="text-foreground italic">
+                                &ldquo;{req.message}&rdquo;
+                              </span>
+                            </div>
+                          )}
+                          {req.reviewNotes && (
+                            <div className="rounded-md bg-secondary/50 p-2.5 border border-border/60">
+                              <span className="font-semibold text-muted-foreground">
+                                Reviewer note:{' '}
+                              </span>
+                              <span className="text-foreground">{req.reviewNotes}</span>
+                            </div>
+                          )}
+                        </CardContent>
+                      )}
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>

@@ -84,7 +84,10 @@ export const CreateQuizInputSchema = z.object({
     .string()
     .min(1, 'Slug is required')
     .max(255)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must consist of lowercase alphanumeric characters and hyphens'),
+    .regex(
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+      'Slug must consist of lowercase alphanumeric characters and hyphens',
+    ),
   description: z.string().nullable().optional(),
   instructions: z.string().nullable().optional(),
   courseId: z.string().nullable().optional(),
@@ -214,4 +217,3 @@ export const QuizAttemptDetailResponseSchema = QuizAttemptResponseSchema.extend(
   answers: z.array(QuizAttemptAnswerResponseSchema),
 });
 export type QuizAttemptDetailResponse = z.infer<typeof QuizAttemptDetailResponseSchema>;
-

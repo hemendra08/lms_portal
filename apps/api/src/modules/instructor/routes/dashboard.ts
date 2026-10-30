@@ -13,6 +13,8 @@ import {
 } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
+  type CourseCategory,
+  type CourseStatus,
   InstructorDashboardResponseSchema,
 } from '@learnsphere/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -69,10 +71,7 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
       // 1. Scoped courses: Admins see all courses in tenant; Instructors see assigned courses
       const courseFilter = isOwnerOrAdmin
         ? eq(courses.tenantId, tenant.id)
-        : and(
-            eq(courses.tenantId, tenant.id),
-            eq(courses.instructorMembershipId, membership.id),
-          );
+        : and(eq(courses.tenantId, tenant.id), eq(courses.instructorMembershipId, membership.id));
 
       const scopedCourses: Course[] = await db
         .select()
@@ -111,9 +110,7 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
           count: sql<number>`count(*)::int`,
         })
         .from(lessons)
-        .where(
-          and(eq(lessons.tenantId, tenant.id), inArray(lessons.courseId, courseIds)),
-        )
+        .where(and(eq(lessons.tenantId, tenant.id), inArray(lessons.courseId, courseIds)))
         .groupBy(lessons.courseId);
 
       const enrollmentCounts = await db
@@ -136,12 +133,7 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
           count: sql<number>`count(*)::int`,
         })
         .from(quizzes)
-        .where(
-          and(
-            eq(quizzes.tenantId, tenant.id),
-            inArray(quizzes.courseId, courseIds),
-          ),
-        )
+        .where(and(eq(quizzes.tenantId, tenant.id), inArray(quizzes.courseId, courseIds)))
         .groupBy(quizzes.courseId);
 
       const lessonCountMap = new Map(lessonCounts.map((l) => [l.courseId, l.count]));
@@ -152,8 +144,8 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
         id: c.id,
         title: c.title,
         slug: c.slug,
-        status: c.status as any,
-        category: c.category as any,
+        status: c.status as CourseStatus,
+        category: c.category as CourseCategory,
         lessonsCount: lessonCountMap.get(c.id) ?? 0,
         enrolledCount: enrollmentCountMap.get(c.id) ?? 0,
         quizzesCount: quizCountMap.get(c.id) ?? 0,
@@ -184,12 +176,7 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
       const scopedQuizzes = await db
         .select()
         .from(quizzes)
-        .where(
-          and(
-            eq(quizzes.tenantId, tenant.id),
-            inArray(quizzes.courseId, courseIds),
-          ),
-        );
+        .where(and(eq(quizzes.tenantId, tenant.id), inArray(quizzes.courseId, courseIds)));
       const quizIds = scopedQuizzes.map((q) => q.id);
 
       let totalQuizAttempts = 0;
@@ -205,17 +192,13 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
             submittedCount: sql<number>`count(case when ${quizAttempts.status} = 'SUBMITTED' then 1 end)::int`,
           })
           .from(quizAttempts)
-          .where(
-            and(
-              eq(quizAttempts.tenantId, tenant.id),
-              inArray(quizAttempts.quizId, quizIds),
-            ),
-          );
+          .where(and(eq(quizAttempts.tenantId, tenant.id), inArray(quizAttempts.quizId, quizIds)));
 
         totalQuizAttempts = quizStats?.totalAttempts ?? 0;
         averageQuizScore = quizStats?.avgScore ?? 0;
         const submitted = quizStats?.submittedCount ?? 0;
-        quizPassRate = submitted > 0 ? Math.round(((quizStats?.passedCount ?? 0) / submitted) * 100) : 0;
+        quizPassRate =
+          submitted > 0 ? Math.round(((quizStats?.passedCount ?? 0) / submitted) * 100) : 0;
       }
 
       // 4. Query recent enrollments (up to 8)
@@ -227,8 +210,17 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
           userEmail: users.email,
         })
         .from(courseEnrollments)
-        .innerJoin(courses, and(eq(courseEnrollments.tenantId, courses.tenantId), eq(courseEnrollments.courseId, courses.id)))
-        .innerJoin(tenantMemberships, eq(courseEnrollments.learnerMembershipId, tenantMemberships.id))
+        .innerJoin(
+          courses,
+          and(
+            eq(courseEnrollments.tenantId, courses.tenantId),
+            eq(courseEnrollments.courseId, courses.id),
+          ),
+        )
+        .innerJoin(
+          tenantMemberships,
+          eq(courseEnrollments.learnerMembershipId, tenantMemberships.id),
+        )
         .innerJoin(users, eq(tenantMemberships.userId, users.id))
         .where(
           and(
@@ -305,7 +297,10 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
             userName: users.name,
           })
           .from(quizAttempts)
-          .innerJoin(quizzes, and(eq(quizAttempts.tenantId, quizzes.tenantId), eq(quizAttempts.quizId, quizzes.id)))
+          .innerJoin(
+            quizzes,
+            and(eq(quizAttempts.tenantId, quizzes.tenantId), eq(quizAttempts.quizId, quizzes.id)),
+          )
           .leftJoin(
             courses,
             and(eq(quizzes.tenantId, courses.tenantId), eq(quizzes.courseId, courses.id)),
@@ -348,7 +343,13 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
           userName: users.name,
         })
         .from(learningHistory)
-        .innerJoin(courseEnrollments, and(eq(learningHistory.tenantId, courseEnrollments.tenantId), eq(learningHistory.enrollmentId, courseEnrollments.id)))
+        .innerJoin(
+          courseEnrollments,
+          and(
+            eq(learningHistory.tenantId, courseEnrollments.tenantId),
+            eq(learningHistory.enrollmentId, courseEnrollments.id),
+          ),
+        )
         .innerJoin(
           courses,
           and(
@@ -363,7 +364,10 @@ export const instructorDashboardRoutes: FastifyPluginAsync = async (fastify) => 
             eq(learningHistory.lessonId, lessons.id),
           ),
         )
-        .innerJoin(tenantMemberships, eq(courseEnrollments.learnerMembershipId, tenantMemberships.id))
+        .innerJoin(
+          tenantMemberships,
+          eq(courseEnrollments.learnerMembershipId, tenantMemberships.id),
+        )
         .innerJoin(users, eq(tenantMemberships.userId, users.id))
         .where(
           and(

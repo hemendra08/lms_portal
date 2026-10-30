@@ -16,6 +16,166 @@ export const RESERVED_SLUGS = [
 export const MEMBERSHIP_POLICIES = ['INVITE_ONLY', 'REQUEST_APPROVAL', 'OPEN_JOIN'] as const;
 export type MembershipPolicy = (typeof MEMBERSHIP_POLICIES)[number];
 
+export const ORGANIZATION_TYPES = [
+  'SCHOOL',
+  'COLLEGE',
+  'UNIVERSITY',
+  'COACHING_INSTITUTE',
+  'CORPORATE',
+  'ONLINE_ACADEMY',
+  'TRAINING_INSTITUTE',
+  'OTHER',
+] as const;
+export type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
+
+export const ORGANIZATION_VISIBILITIES = ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const;
+export type OrganizationVisibility = (typeof ORGANIZATION_VISIBILITIES)[number];
+
+/**
+ * Organization Configurable Features Schema
+ */
+export const OrganizationFeaturesSchema = z.object({
+  quizzes: z.boolean().default(true),
+  assignments: z.boolean().default(true),
+  resources: z.boolean().default(true),
+  selfEnrollment: z.boolean().default(true),
+  progressTracking: z.boolean().default(true),
+});
+export type OrganizationFeatures = z.infer<typeof OrganizationFeaturesSchema>;
+
+export interface OrganizationTypeConfig {
+  type: OrganizationType;
+  label: string;
+  description: string;
+  studentLabel: string;
+  instructorLabel: string;
+  courseLabel: string;
+  defaultFeatures: OrganizationFeatures;
+}
+
+export const ORGANIZATION_TYPE_CONFIGS: Record<OrganizationType, OrganizationTypeConfig> = {
+  SCHOOL: {
+    type: 'SCHOOL',
+    label: 'School (K-12)',
+    description: 'Primary, secondary, and high school educational institutions.',
+    studentLabel: 'Student',
+    instructorLabel: 'Teacher',
+    courseLabel: 'Class',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: false,
+      progressTracking: true,
+    },
+  },
+  COLLEGE: {
+    type: 'COLLEGE',
+    label: 'College',
+    description: 'Undergraduate colleges and higher education institutions.',
+    studentLabel: 'Student',
+    instructorLabel: 'Professor',
+    courseLabel: 'Course',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+  UNIVERSITY: {
+    type: 'UNIVERSITY',
+    label: 'University',
+    description: 'Multi-department universities and academic faculties.',
+    studentLabel: 'Student',
+    instructorLabel: 'Faculty / Professor',
+    courseLabel: 'Course',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+  COACHING_INSTITUTE: {
+    type: 'COACHING_INSTITUTE',
+    label: 'Coaching Institute',
+    description: 'Test preparation, tutoring, and competitive exam centers.',
+    studentLabel: 'Student',
+    instructorLabel: 'Tutor / Mentor',
+    courseLabel: 'Batch',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: false,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+  CORPORATE: {
+    type: 'CORPORATE',
+    label: 'Corporate Training',
+    description: 'Enterprise onboarding, internal upskilling, and professional development.',
+    studentLabel: 'Employee / Learner',
+    instructorLabel: 'Trainer / Lead',
+    courseLabel: 'Training Program',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: false,
+      progressTracking: true,
+    },
+  },
+  ONLINE_ACADEMY: {
+    type: 'ONLINE_ACADEMY',
+    label: 'Online Academy',
+    description: 'E-learning portals, bootcamps, and digital course creators.',
+    studentLabel: 'Learner',
+    instructorLabel: 'Instructor',
+    courseLabel: 'Course',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+  TRAINING_INSTITUTE: {
+    type: 'TRAINING_INSTITUTE',
+    label: 'Vocational & Training Institute',
+    description: 'Technical institutes, trade schools, and hands-on skill centers.',
+    studentLabel: 'Trainee',
+    instructorLabel: 'Instructor',
+    courseLabel: 'Program',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+  OTHER: {
+    type: 'OTHER',
+    label: 'Other Organization',
+    description: 'Custom learning communities, non-profits, or specialized programs.',
+    studentLabel: 'Member / Learner',
+    instructorLabel: 'Instructor',
+    courseLabel: 'Course',
+    defaultFeatures: {
+      quizzes: true,
+      assignments: true,
+      resources: true,
+      selfEnrollment: true,
+      progressTracking: true,
+    },
+  },
+};
+
 export const MEMBERSHIP_REQUEST_STATUSES = [
   'PENDING',
   'APPROVED',
@@ -37,10 +197,21 @@ export const CreateOrganizationSchema = z.object({
     .refine((slug) => !RESERVED_SLUGS.includes(slug as (typeof RESERVED_SLUGS)[number]), {
       message: 'This organization slug is reserved by the system',
     }),
-  logo: z.string().url().optional(),
-  description: z.string().max(500).optional(),
-  isDiscoverable: z.boolean().optional().default(true),
+  organizationType: z.enum(ORGANIZATION_TYPES).optional().default('ONLINE_ACADEMY'),
+  logo: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  description: z.string().max(500).optional().or(z.literal('')).nullable(),
+  visibility: z.enum(ORGANIZATION_VISIBILITIES).optional(),
+  isDiscoverable: z.boolean().optional(),
   membershipPolicy: z.enum(MEMBERSHIP_POLICIES).optional().default('REQUEST_APPROVAL'),
+  defaultLanguage: z.string().max(16).optional().default('en'),
+  timezone: z.string().max(64).optional().default('UTC'),
+  dateFormat: z.string().max(32).optional().default('YYYY-MM-DD'),
+  primaryColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid 6-digit hex color (e.g. #2563eb)')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
 });
 export type CreateOrganizationInput = z.input<typeof CreateOrganizationSchema>;
 
@@ -49,10 +220,22 @@ export type CreateOrganizationInput = z.input<typeof CreateOrganizationSchema>;
  */
 export const UpdateOrganizationSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters').max(100).optional(),
+  organizationType: z.enum(ORGANIZATION_TYPES).optional(),
   logo: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
   description: z.string().max(500).optional().or(z.literal('')).nullable(),
+  visibility: z.enum(ORGANIZATION_VISIBILITIES).optional(),
   isDiscoverable: z.boolean().optional(),
   membershipPolicy: z.enum(MEMBERSHIP_POLICIES).optional(),
+  defaultLanguage: z.string().max(16).optional(),
+  timezone: z.string().max(64).optional(),
+  dateFormat: z.string().max(32).optional(),
+  primaryColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid 6-digit hex color')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  features: OrganizationFeaturesSchema.partial().optional(),
 });
 export type UpdateOrganizationInput = z.input<typeof UpdateOrganizationSchema>;
 
@@ -63,11 +246,24 @@ export const OrganizationResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
+  organizationType: z.enum(ORGANIZATION_TYPES).default('ONLINE_ACADEMY'),
   logo: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED', 'ARCHIVED']),
+  visibility: z.enum(ORGANIZATION_VISIBILITIES).default('PUBLIC'),
   isDiscoverable: z.boolean().default(true),
   membershipPolicy: z.enum(MEMBERSHIP_POLICIES).default('REQUEST_APPROVAL'),
+  defaultLanguage: z.string().default('en'),
+  timezone: z.string().default('UTC'),
+  dateFormat: z.string().default('YYYY-MM-DD'),
+  primaryColor: z.string().nullable().optional(),
+  features: OrganizationFeaturesSchema.default({
+    quizzes: true,
+    assignments: true,
+    resources: true,
+    selfEnrollment: true,
+    progressTracking: true,
+  }),
   createdAt: z.string().datetime(),
 });
 export type OrganizationResponse = z.infer<typeof OrganizationResponseSchema>;
@@ -80,6 +276,7 @@ export const UserOrganizationResponseSchema = z.object({
   organizationId: z.string(),
   organizationName: z.string(),
   organizationSlug: z.string(),
+  organizationType: z.enum(ORGANIZATION_TYPES).default('ONLINE_ACADEMY').optional(),
   logo: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   role: z.enum(['OWNER', 'ADMIN', 'INSTRUCTOR', 'STUDENT']),
@@ -124,6 +321,7 @@ export type AcceptInvitationInput = z.infer<typeof AcceptInvitationSchema>;
  */
 export const DiscoverOrganizationsQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
+  type: z.enum(ORGANIZATION_TYPES).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -133,9 +331,13 @@ export const DiscoverableOrgItemSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
+  organizationType: z.enum(ORGANIZATION_TYPES).default('ONLINE_ACADEMY'),
   logo: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
+  visibility: z.enum(ORGANIZATION_VISIBILITIES).default('PUBLIC'),
   membershipPolicy: z.enum(MEMBERSHIP_POLICIES),
+  defaultLanguage: z.string().default('en'),
+  timezone: z.string().default('UTC'),
   createdAt: z.string().datetime(),
   membershipStatus: z.enum(['ACTIVE_MEMBER', 'REQUEST_PENDING', 'NONE']),
   memberRole: z.enum(['OWNER', 'ADMIN', 'INSTRUCTOR', 'STUDENT']).nullable().optional(),

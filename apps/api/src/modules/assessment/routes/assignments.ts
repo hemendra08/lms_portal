@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import {
   type Assignment,
+  type AssignmentSubmission,
   type Course,
   assignmentSubmissions,
   assignments,
@@ -17,7 +18,9 @@ import {
   ApiErrorResponseSchema,
   AssignmentDetailResponseSchema,
   AssignmentResponseSchema,
+  type AssignmentStatus,
   AssignmentSubmissionResponseSchema,
+  type AssignmentSubmissionStatus,
   CreateAssignmentSchema,
   GradeAssignmentSubmissionSchema,
   RequestResubmissionSchema,
@@ -29,6 +32,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { validateFileMagicBytes } from '../../../utils/file-signature';
+import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
   canCreateAssignment,
@@ -65,10 +70,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         course: courses,
       })
       .from(assignments)
-      .innerJoin(
-        courses,
-        and(eq(courses.id, assignments.courseId), eq(courses.tenantId, tenantId)),
-      )
+      .innerJoin(courses, and(eq(courses.id, assignments.courseId), eq(courses.tenantId, tenantId)))
       .where(and(eq(assignments.tenantId, tenantId), eq(assignments.id, assignmentId)))
       .limit(1);
 
@@ -82,7 +84,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/assignments',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Create a new course assignment',
         tags: ['Assignments'],
@@ -218,7 +220,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/assignments',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'List assignments for a course',
         tags: ['Assignments'],
@@ -261,7 +263,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const isInstructorOrAdmin = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role);
 
-      let queryConditions = [
+      const queryConditions = [
         eq(assignments.tenantId, tenant.id),
         eq(assignments.courseId, courseId),
       ];
@@ -297,7 +299,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         .orderBy(desc(assignments.createdAt));
 
       // Fetch submission counts for instructors
-      let subCountsMap = new Map<string, number>();
+      const subCountsMap = new Map<string, number>();
       if (isInstructorOrAdmin && rows.length > 0) {
         const counts = await db
           .select({
@@ -355,7 +357,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/assignments/:assignmentId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Get assignment details and active submission',
         tags: ['Assignments'],
@@ -420,8 +422,8 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       // If student, query their submissions
-      let mySubmissions: any[] = [];
-      let activeSubmission: any = null;
+      let mySubmissions: AssignmentSubmission[] = [];
+      let activeSubmission: AssignmentSubmission | null = null;
 
       if (membership.role === 'STUDENT' || membership.role === 'LEARNER') {
         mySubmissions = await db
@@ -455,13 +457,13 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         allowTextSubmissions: assignment.allowTextSubmissions,
         maxFileSizeMb: assignment.maxFileSizeMb,
         allowedFileTypes: assignment.allowedFileTypes ?? ['pdf', 'docx', 'zip', 'txt'],
-        status: assignment.status as 'DRAFT' | 'PUBLISHED' | 'ARCHIVED',
+        status: assignment.status as AssignmentStatus,
         authorMembershipId: assignment.authorMembershipId,
         createdAt: assignment.createdAt.toISOString(),
         updatedAt: assignment.updatedAt.toISOString(),
         mySubmissions: mySubmissions.map((s) => ({
           ...s,
-          status: s.status as any,
+          status: s.status as AssignmentSubmissionStatus,
           submittedAt: s.submittedAt.toISOString(),
           updatedAt: s.updatedAt.toISOString(),
           gradedAt: s.gradedAt ? s.gradedAt.toISOString() : null,
@@ -469,7 +471,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         activeSubmission: activeSubmission
           ? {
               ...activeSubmission,
-              status: activeSubmission.status as any,
+              status: activeSubmission.status as AssignmentSubmissionStatus,
               submittedAt: activeSubmission.submittedAt.toISOString(),
               updatedAt: activeSubmission.updatedAt.toISOString(),
               gradedAt: activeSubmission.gradedAt ? activeSubmission.gradedAt.toISOString() : null,
@@ -486,7 +488,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.patch(
     '/t/:tenantSlug/assignments/:assignmentId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Update assignment metadata, instructions, or status',
         tags: ['Assignments'],
@@ -544,7 +546,12 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           moduleId: body.moduleId !== undefined ? body.moduleId : pair.assignment.moduleId,
           maxPoints: body.maxPoints ?? pair.assignment.maxPoints,
           passingPoints: body.passingPoints ?? pair.assignment.passingPoints,
-          dueDate: body.dueDate !== undefined ? (body.dueDate ? new Date(body.dueDate) : null) : pair.assignment.dueDate,
+          dueDate:
+            body.dueDate !== undefined
+              ? body.dueDate
+                ? new Date(body.dueDate)
+                : null
+              : pair.assignment.dueDate,
           allowedAttempts: body.allowedAttempts ?? pair.assignment.allowedAttempts,
           allowFileUploads: body.allowFileUploads ?? pair.assignment.allowFileUploads,
           allowTextSubmissions: body.allowTextSubmissions ?? pair.assignment.allowTextSubmissions,
@@ -599,7 +606,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.delete(
     '/t/:tenantSlug/assignments/:assignmentId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Delete an assignment',
         tags: ['Assignments'],
@@ -669,7 +676,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/assignments/:assignmentId/submissions',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
     },
     async (request, reply) => {
       const tenant = request.tenant;
@@ -769,6 +776,15 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           }
 
           const buffer = await fileData.toBuffer();
+
+          // Validate file signature / magic bytes (SEC-004)
+          if (!validateFileMagicBytes(buffer, ext)) {
+            return reply.status(400).send({
+              code: 'INVALID_FILE_SIGNATURE',
+              message: `File content does not match the expected magic byte signature for extension .${ext}`,
+            });
+          }
+
           const maxBytes = assignment.maxFileSizeMb * 1024 * 1024;
           if (buffer.length > maxBytes) {
             return reply.status(400).send({
@@ -859,7 +875,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         attachmentFilename: newSubmission.attachmentFilename,
         attachmentMimeType: newSubmission.attachmentMimeType,
         attachmentSizeBytes: newSubmission.attachmentSizeBytes,
-        status: newSubmission.status as any,
+        status: newSubmission.status as AssignmentSubmissionStatus,
         gradePoints: newSubmission.gradePoints,
         gradePercentage: newSubmission.gradePercentage,
         passed: newSubmission.passed,
@@ -880,7 +896,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/assignments/:assignmentId/submissions',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'List submissions for assignment grading',
         tags: ['Assignments'],
@@ -963,7 +979,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           attachmentFilename: sub.attachmentFilename,
           attachmentMimeType: sub.attachmentMimeType,
           attachmentSizeBytes: sub.attachmentSizeBytes,
-          status: sub.status as any,
+          status: sub.status as AssignmentSubmissionStatus,
           gradePoints: sub.gradePoints,
           gradePercentage: sub.gradePercentage,
           passed: sub.passed,
@@ -985,7 +1001,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/assignments/:assignmentId/submissions/:submissionId/grade',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Grade assignment submission and provide feedback',
         tags: ['Assignments'],
@@ -1114,7 +1130,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         attachmentFilename: updated.attachmentFilename,
         attachmentMimeType: updated.attachmentMimeType,
         attachmentSizeBytes: updated.attachmentSizeBytes,
-        status: updated.status as any,
+        status: updated.status as AssignmentSubmissionStatus,
         gradePoints: updated.gradePoints,
         gradePercentage: updated.gradePercentage,
         passed: updated.passed,
@@ -1135,7 +1151,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/assignments/:assignmentId/submissions/:submissionId/request-resubmission',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
       schema: {
         summary: 'Request student resubmission with feedback notes',
         tags: ['Assignments'],
@@ -1246,7 +1262,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         attachmentFilename: updated.attachmentFilename,
         attachmentMimeType: updated.attachmentMimeType,
         attachmentSizeBytes: updated.attachmentSizeBytes,
-        status: updated.status as any,
+        status: updated.status as AssignmentSubmissionStatus,
         gradePoints: updated.gradePoints,
         gradePercentage: updated.gradePercentage,
         passed: updated.passed,
@@ -1267,7 +1283,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/assignments/:assignmentId/submissions/:submissionId/download',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('assignments')],
     },
     async (request, reply) => {
       const tenant = request.tenant;
@@ -1342,10 +1358,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
       const stream = createReadStream(localFilePath);
       return reply
         .header('Content-Type', submission.attachmentMimeType || 'application/octet-stream')
-        .header(
-          'Content-Disposition',
-          `attachment; filename="${submission.attachmentFilename}"`,
-        )
+        .header('Content-Disposition', `attachment; filename="${submission.attachmentFilename}"`)
         .send(stream);
     },
   );

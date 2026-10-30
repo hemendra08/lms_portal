@@ -27,21 +27,67 @@ import {
   useUserOrganizations,
 } from '@/lib/tenancy-query';
 import {
+  ORGANIZATION_TYPE_CONFIGS,
+  ORGANIZATION_TYPES,
+  type OrganizationFeatures,
+  type OrganizationType,
+  type OrganizationVisibility,
+} from '@learnsphere/shared';
+import {
   AlertCircle,
+  BookOpen,
   Building,
   CheckCircle2,
   Compass,
   Copy,
+  FileCheck2,
+  FileQuestion,
+  FolderDown,
   Globe,
+  GraduationCap,
   ImageIcon,
+  Languages,
   Loader2,
   Lock,
   RefreshCw,
   Save,
   Shield,
+  Sliders,
 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
+
+const TIMEZONE_OPTIONS = [
+  'UTC',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+const LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English (US/UK)' },
+  { value: 'es', label: 'Spanish (Español)' },
+  { value: 'fr', label: 'French (Français)' },
+  { value: 'de', label: 'German (Deutsch)' },
+  { value: 'hi', label: 'Hindi (हिन्दी)' },
+  { value: 'pt', label: 'Portuguese (Português)' },
+  { value: 'ja', label: 'Japanese (日本語)' },
+];
+
+const DATE_FORMAT_OPTIONS = [
+  { value: 'YYYY-MM-DD', label: 'YYYY-MM-DD (ISO 8601 — 2026-10-30)' },
+  { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY (UK/India — 30/10/2026)' },
+  { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY (US — 10/30/2026)' },
+];
 
 export default function TenantSettingsPage() {
   const params = useParams();
@@ -57,12 +103,26 @@ export default function TenantSettingsPage() {
 
   // Form states
   const [name, setName] = React.useState('');
+  const [organizationType, setOrganizationType] = React.useState<OrganizationType>('ONLINE_ACADEMY');
   const [logo, setLogo] = React.useState('');
   const [description, setDescription] = React.useState('');
-  const [isDiscoverable, setIsDiscoverable] = React.useState(true);
+  const [primaryColor, setPrimaryColor] = React.useState('#2563eb');
+  const [visibility, setVisibility] = React.useState<OrganizationVisibility>('PUBLIC');
   const [membershipPolicy, setMembershipPolicy] = React.useState<
     'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN'
   >('REQUEST_APPROVAL');
+  const [defaultLanguage, setDefaultLanguage] = React.useState('en');
+  const [timezone, setTimezone] = React.useState('UTC');
+  const [dateFormat, setDateFormat] = React.useState('YYYY-MM-DD');
+
+  // Feature states
+  const [features, setFeatures] = React.useState<OrganizationFeatures>({
+    quizzes: true,
+    assignments: true,
+    resources: true,
+    selfEnrollment: true,
+    progressTracking: true,
+  });
 
   const [isCopied, setIsCopied] = React.useState(false);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
@@ -72,10 +132,18 @@ export default function TenantSettingsPage() {
   React.useEffect(() => {
     if (tenant) {
       setName(tenant.name);
+      setOrganizationType(tenant.organizationType || 'ONLINE_ACADEMY');
       setLogo(tenant.logo || '');
       setDescription(tenant.description || '');
-      setIsDiscoverable(tenant.isDiscoverable ?? true);
+      setPrimaryColor(tenant.primaryColor || '#2563eb');
+      setVisibility(tenant.visibility || (tenant.isDiscoverable ? 'PUBLIC' : 'PRIVATE'));
       setMembershipPolicy(tenant.membershipPolicy || 'REQUEST_APPROVAL');
+      setDefaultLanguage(tenant.defaultLanguage || 'en');
+      setTimezone(tenant.timezone || 'UTC');
+      setDateFormat(tenant.dateFormat || 'YYYY-MM-DD');
+      if (tenant.features) {
+        setFeatures(tenant.features);
+      }
     }
   }, [tenant]);
 
@@ -85,6 +153,23 @@ export default function TenantSettingsPage() {
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
     }
+  };
+
+  const handleTypeChange = (newType: OrganizationType) => {
+    setOrganizationType(newType);
+    // If user changes type, offer option to apply default feature recommendation
+    const cfg = ORGANIZATION_TYPE_CONFIGS[newType];
+    if (cfg?.defaultFeatures) {
+      setFeatures(cfg.defaultFeatures);
+    }
+  };
+
+  const toggleFeature = (key: keyof OrganizationFeatures) => {
+    if (!isOwner) return;
+    setFeatures((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,12 +185,18 @@ export default function TenantSettingsPage() {
     try {
       await updateSettingsMutation.mutateAsync({
         name: name.trim(),
+        organizationType,
         logo: logo.trim() ? logo.trim() : null,
         description: description.trim() ? description.trim() : null,
-        isDiscoverable,
+        primaryColor: primaryColor.trim() ? primaryColor.trim() : null,
+        visibility,
         membershipPolicy,
+        defaultLanguage,
+        timezone,
+        dateFormat,
+        features,
       });
-      setSuccessMessage('Organization settings updated successfully.');
+      setSuccessMessage('Organization configuration updated successfully.');
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Failed to update organization settings.',
@@ -160,6 +251,8 @@ export default function TenantSettingsPage() {
     );
   }
 
+  const currentTypeConfig = ORGANIZATION_TYPE_CONFIGS[organizationType];
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto pb-12">
       {/* Header section */}
@@ -167,10 +260,10 @@ export default function TenantSettingsPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
             <Building className="h-7 w-7 text-primary" />
-            <span>Organization Settings</span>
+            <span>Organization Settings & Management</span>
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Configure tenant branding, discoverability, and public joining policies
+            Configure organization type, branding, localization, discoverability, and feature modules
           </p>
         </div>
 
@@ -191,8 +284,8 @@ export default function TenantSettingsPage() {
           <div className="text-sm">
             <p className="font-semibold text-amber-800 dark:text-amber-300">View-Only Access</p>
             <p className="text-amber-700/90 dark:text-amber-400/90 mt-0.5">
-              Only the organization <strong>Owner</strong> can modify branding and workspace settings.
-              You can view existing configurations below.
+              Only the organization <strong>Owner</strong> can modify workspace configuration and
+              feature modules. You can view existing settings below.
             </p>
           </div>
         </Card>
@@ -215,19 +308,56 @@ export default function TenantSettingsPage() {
         </Card>
       )}
 
-      {/* General Settings & Branding Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Section 1: Profile & Organization Type */}
         <Card className="border-border shadow-sm">
           <CardHeader>
             <CardTitle className="text-lg font-bold flex items-center gap-2">
               <Globe className="h-5 w-5 text-primary" />
-              General Information & Branding
+              General Profile & Organization Type
             </CardTitle>
             <CardDescription>
-              Public organization name, bio, and visual identity displayed in directories and learner portals.
+              Set the organization type and branding. Types guide default labeling (courses, instructors, and learners).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {/* Organization Type Selector */}
+            <div className="space-y-2">
+              <Label htmlFor="org-type" className="text-sm font-semibold">
+                Organization Type
+              </Label>
+              <Select
+                value={organizationType}
+                onValueChange={(val) => handleTypeChange(val as OrganizationType)}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+              >
+                <SelectTrigger id="org-type" className="max-w-md">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ORGANIZATION_TYPES.map((typeKey) => {
+                    const cfg = ORGANIZATION_TYPE_CONFIGS[typeKey];
+                    return (
+                      <SelectItem key={typeKey} value={typeKey}>
+                        <span className="font-semibold">{cfg.label}</span>
+                        <span className="text-xs text-muted-foreground ml-2">
+                          ({cfg.studentLabel}s / {cfg.instructorLabel}s)
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              {currentTypeConfig && (
+                <div className="p-3 rounded-lg bg-muted/40 border border-border text-xs space-y-1 max-w-xl">
+                  <p className="font-medium text-foreground">{currentTypeConfig.description}</p>
+                  <p className="text-muted-foreground">
+                    Domain Terminology: <strong>{currentTypeConfig.instructorLabel}</strong> (Instructor), <strong>{currentTypeConfig.studentLabel}</strong> (Learner), <strong>{currentTypeConfig.courseLabel}</strong> (Course).
+                  </p>
+                </div>
+              )}
+            </div>
+
             {/* Organization Name */}
             <div className="space-y-2">
               <Label htmlFor="org-name" className="text-sm font-semibold">
@@ -253,18 +383,18 @@ export default function TenantSettingsPage() {
                 id="org-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Brief summary of your educational programs, missions, or academy..."
+                placeholder="Brief summary of educational programs, academy missions, or company training..."
                 disabled={!isOwner || updateSettingsMutation.isPending}
                 rows={3}
                 maxLength={500}
                 className="max-w-xl"
               />
               <p className="text-xs text-muted-foreground">
-                Displayed in the Public Organization Directory to prospective learners ({description.length}/500).
+                Displayed in the public directory and organization profile ({description.length}/500).
               </p>
             </div>
 
-            {/* Logo URL */}
+            {/* Logo URL & Live Preview */}
             <div className="space-y-2">
               <Label htmlFor="org-logo" className="text-sm font-semibold">
                 Organization Logo URL
@@ -280,7 +410,6 @@ export default function TenantSettingsPage() {
                   className="max-w-md"
                 />
 
-                {/* Live Logo Preview */}
                 {logo ? (
                   <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-muted/40">
                     <img
@@ -301,39 +430,168 @@ export default function TenantSettingsPage() {
                 )}
               </div>
             </div>
+
+            {/* Primary Brand Color */}
+            <div className="space-y-2">
+              <Label htmlFor="org-primary-color" className="text-sm font-semibold">
+                Brand Primary Accent Color
+              </Label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="color"
+                  value={primaryColor}
+                  onChange={(e) => setPrimaryColor(e.target.value)}
+                  disabled={!isOwner || updateSettingsMutation.isPending}
+                  className="h-9 w-9 rounded-md border border-input cursor-pointer bg-transparent p-0.5"
+                />
+                <Input
+                  id="org-primary-color"
+                  type="text"
+                  value={primaryColor}
+                  onChange={(e) => setPrimaryColor(e.target.value)}
+                  placeholder="#2563eb"
+                  maxLength={7}
+                  disabled={!isOwner || updateSettingsMutation.isPending}
+                  className="w-32 font-mono text-xs uppercase"
+                />
+                <span className="text-xs text-muted-foreground">
+                  Applied to branding highlights and student certificates
+                </span>
+              </div>
+            </div>
           </CardContent>
         </Card>
 
-        {/* Discoverability & Membership Policies Card */}
+        {/* Section 2: Localization & Regional Preferences */}
+        <Card className="border-border shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Languages className="h-5 w-5 text-primary" />
+              Localization & Regional Preferences
+            </CardTitle>
+            <CardDescription>
+              Timezones, default language, and date display formats for reports, schedules, and lesson logs.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* Default Language */}
+              <div className="space-y-2">
+                <Label htmlFor="org-lang" className="text-sm font-semibold">
+                  Default Language
+                </Label>
+                <Select
+                  value={defaultLanguage}
+                  onValueChange={setDefaultLanguage}
+                  disabled={!isOwner || updateSettingsMutation.isPending}
+                >
+                  <SelectTrigger id="org-lang" className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGUAGE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Timezone */}
+              <div className="space-y-2">
+                <Label htmlFor="org-timezone" className="text-sm font-semibold">
+                  Default Timezone
+                </Label>
+                <Select
+                  value={timezone}
+                  onValueChange={setTimezone}
+                  disabled={!isOwner || updateSettingsMutation.isPending}
+                >
+                  <SelectTrigger id="org-timezone" className="h-9 text-xs font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIMEZONE_OPTIONS.map((tz) => (
+                      <SelectItem key={tz} value={tz}>
+                        {tz}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Date Format */}
+              <div className="space-y-2">
+                <Label htmlFor="org-date-format" className="text-sm font-semibold">
+                  Date Format
+                </Label>
+                <Select
+                  value={dateFormat}
+                  onValueChange={setDateFormat}
+                  disabled={!isOwner || updateSettingsMutation.isPending}
+                >
+                  <SelectTrigger id="org-date-format" className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DATE_FORMAT_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Section 3: Access, Visibility & Joining Policies */}
         <Card className="border-border shadow-sm">
           <CardHeader>
             <CardTitle className="text-lg font-bold flex items-center gap-2">
               <Compass className="h-5 w-5 text-primary" />
-              Discoverability & Joining Policies
+              Visibility & Joining Policies
             </CardTitle>
             <CardDescription>
-              Control whether your organization appears in the public platform directory and how prospective members can join.
+              Govern how learners discover this workspace and how new members join.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {/* Discoverability Toggle */}
-            <div className="flex items-center justify-between p-4 rounded-lg border border-border bg-muted/20">
-              <div className="space-y-0.5 max-w-lg">
-                <Label htmlFor="discoverable-toggle" className="font-semibold text-sm cursor-pointer">
-                  Public Directory Discoverability
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  When enabled, registered users can search for this organization by name and view its public bio in the Workspaces Hub.
-                </p>
-              </div>
-              <input
-                id="discoverable-toggle"
-                type="checkbox"
-                checked={isDiscoverable}
-                onChange={(e) => setIsDiscoverable(e.target.checked)}
+            {/* Visibility Mode */}
+            <div className="space-y-2">
+              <Label htmlFor="org-visibility" className="text-sm font-semibold">
+                Directory Visibility Mode
+              </Label>
+              <Select
+                value={visibility}
+                onValueChange={(val) => setVisibility(val as OrganizationVisibility)}
                 disabled={!isOwner || updateSettingsMutation.isPending}
-                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
-              />
+              >
+                <SelectTrigger id="org-visibility" className="max-w-md h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PUBLIC">
+                    Public (Listed in Public Directory & Searchable)
+                  </SelectItem>
+                  <SelectItem value="UNLISTED">
+                    Unlisted (Hidden from directory search, accessible via direct link)
+                  </SelectItem>
+                  <SelectItem value="PRIVATE">
+                    Private (Completely hidden, invite or membership required)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {visibility === 'PUBLIC' &&
+                  'Any authenticated user can find this organization in the platform directory.'}
+                {visibility === 'UNLISTED' &&
+                  'Hidden from directory search, but prospective members with the link can view the public profile.'}
+                {visibility === 'PRIVATE' &&
+                  'Completely hidden. Unenrolled users attempting to view the profile receive 404 Not Found.'}
+              </p>
             </div>
 
             {/* Joining Policy */}
@@ -353,24 +611,149 @@ export default function TenantSettingsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="REQUEST_APPROVAL">
-                    Request Approval (Default — Admins review and approve join requests)
-                  </SelectItem>
-                  <SelectItem value="INVITE_ONLY">
-                    Invite Only (Restricted — Only invited users via token can join)
+                    Request Approval (Admins review and approve applicant requests)
                   </SelectItem>
                   <SelectItem value="OPEN_JOIN">
-                    Open Join (Self-Service — Any authenticated user can join immediately)
+                    Open Join (Self-service join immediately as learner)
+                  </SelectItem>
+                  <SelectItem value="INVITE_ONLY">
+                    Invite Only (Restricted to tokenized invitations)
                   </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
                 {membershipPolicy === 'REQUEST_APPROVAL' &&
-                  'Applicants submit join requests with an optional message. Owners and Admins review and assign roles.'}
-                {membershipPolicy === 'INVITE_ONLY' &&
-                  'Organization is locked. Users cannot request to join from discovery; invitations must be issued directly.'}
+                  'Applicants submit requests with optional messages. Owners and Admins review and assign roles in the approval queue.'}
                 {membershipPolicy === 'OPEN_JOIN' &&
-                  'Any authenticated user can join immediately as a student without waiting for administrator review.'}
+                  'Any user can join immediately without waiting for administrator review.'}
+                {membershipPolicy === 'INVITE_ONLY' &&
+                  'Self-service join requests are blocked. Invitations must be generated directly by an administrator.'}
               </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Section 4: Configurable Feature Modules */}
+        <Card className="border-border shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg font-bold flex items-center gap-2">
+              <Sliders className="h-5 w-5 text-primary" />
+              Configurable Educational Modules
+            </CardTitle>
+            <CardDescription>
+              Toggle optional learning modules for this organization. Disabled features are enforced across both backend API routes and client menus.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Core Non-disableable Notice */}
+            <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-start gap-3">
+              <Shield className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <div className="text-xs">
+                <p className="font-semibold text-primary">Core Modules (Non-Disableable)</p>
+                <p className="text-muted-foreground mt-0.5">
+                  Tenant Isolation, Multi-Tenant Auth, User Accounts, Course Management, and Member Rosters are architectural invariants and always active.
+                </p>
+              </div>
+            </div>
+
+            {/* Feature Toggle 1: Quizzes */}
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+              <div className="space-y-0.5 max-w-lg">
+                <div className="flex items-center gap-2">
+                  <FileQuestion className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Quiz Engine & Online Evaluations</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enables MCQ questions, timed attempts, and instant server-side grading.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={features.quizzes}
+                onChange={() => toggleFeature('quizzes')}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Feature Toggle 2: Assignments */}
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+              <div className="space-y-0.5 max-w-lg">
+                <div className="flex items-center gap-2">
+                  <FileCheck2 className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Assignments & Rubrics</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enables student file submissions, grading queues, and rubric-based evaluations.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={features.assignments}
+                onChange={() => toggleFeature('assignments')}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Feature Toggle 3: Downloadable Resources */}
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+              <div className="space-y-0.5 max-w-lg">
+                <div className="flex items-center gap-2">
+                  <FolderDown className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Lesson Resources & Attachments</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Allows instructors to attach downloadable PDFs, documents, and reference files to lessons.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={features.resources}
+                onChange={() => toggleFeature('resources')}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Feature Toggle 4: Open Self-Enrollment */}
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+              <div className="space-y-0.5 max-w-lg">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Learner Self-Enrollment</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  When enabled, active learners can self-enroll into published courses. When disabled, courses can only be assigned by teachers/admins.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={features.selfEnrollment}
+                onChange={() => toggleFeature('selfEnrollment')}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
+            </div>
+
+            {/* Feature Toggle 5: Progress Tracking */}
+            <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card">
+              <div className="space-y-0.5 max-w-lg">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  <span className="font-semibold text-sm">Granular Progress Tracking</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Tracks lesson completion percentages and learning histories across courses.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={features.progressTracking}
+                onChange={() => toggleFeature('progressTracking')}
+                disabled={!isOwner || updateSettingsMutation.isPending}
+                className="h-5 w-5 rounded border-input text-primary focus:ring-primary cursor-pointer"
+              />
             </div>
           </CardContent>
 
@@ -379,17 +762,17 @@ export default function TenantSettingsPage() {
               <Button
                 type="submit"
                 disabled={updateSettingsMutation.isPending}
-                className="gap-2 min-w-[140px]"
+                className="gap-2 min-w-[150px]"
               >
                 {updateSettingsMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Saving...
+                    Saving Changes...
                   </>
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    Save Settings
+                    Save All Settings
                   </>
                 )}
               </Button>
@@ -406,7 +789,7 @@ export default function TenantSettingsPage() {
             Tenancy Boundary Parameters
           </CardTitle>
           <CardDescription>
-            Architectural identifiers used for server-side isolation, URL routing, and database scoping.
+            Permanent architectural parameters used for database isolation and route scoping.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -432,7 +815,7 @@ export default function TenantSettingsPage() {
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Slugs are permanent Day-1 multi-tenancy invariants and cannot be altered.
+                Permanent Day-1 multi-tenancy identifier.
               </p>
             </div>
 
@@ -449,7 +832,7 @@ export default function TenantSettingsPage() {
               </p>
             </div>
 
-            {/* Created At */}
+            {/* Provisioned Date */}
             <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                 Provisioned At
@@ -459,13 +842,11 @@ export default function TenantSettingsPage() {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
                 })}
               </span>
             </div>
 
-            {/* Status */}
+            {/* Lifecycle Status */}
             <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                 Tenant Lifecycle Status

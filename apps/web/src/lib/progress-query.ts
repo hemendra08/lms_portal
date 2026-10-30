@@ -1,6 +1,6 @@
 'use client';
 
-import { apiFetch } from '@/lib/api-client';
+import { ApiError, apiFetch } from '@/lib/api-client';
 import type {
   CoursePlayerResponse,
   CourseProgressResponse,
@@ -32,13 +32,14 @@ export function useCoursePlayer(tenantSlug: string, courseId: string) {
     queryFn: () =>
       apiFetch<CoursePlayerResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/player`),
     enabled: Boolean(tenantSlug && courseId),
-    retry: (failureCount, error: any) => {
-      if (
-        error?.status === 403 ||
-        error?.status === 404 ||
-        error?.statusCode === 403 ||
-        error?.statusCode === 404
-      ) {
+    retry: (failureCount, error: unknown) => {
+      const status =
+        error instanceof ApiError
+          ? error.status
+          : typeof error === 'object' && error !== null && 'status' in error
+            ? (error as { status?: number }).status
+            : undefined;
+      if (status === 403 || status === 404) {
         return false;
       }
       return failureCount < 2;

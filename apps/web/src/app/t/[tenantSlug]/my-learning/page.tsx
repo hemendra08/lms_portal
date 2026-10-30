@@ -21,11 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import {
-  useDropEnrollment,
-  useMyLearning,
-  useSelfEnroll,
-} from '@/lib/enrollment-query';
+import { useDropEnrollment, useMyLearning, useSelfEnroll } from '@/lib/enrollment-query';
 import {
   AlertCircle,
   BookOpen,
@@ -45,7 +41,7 @@ import { useState } from 'react';
 
 export default function MyLearningPage() {
   const params = useParams();
-  const tenantSlug = params.slug as string || params.tenantSlug as string;
+  const tenantSlug = (params.slug as string) || (params.tenantSlug as string);
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'DROPPED'>('ALL');
   const [search, setSearch] = useState('');
@@ -57,7 +53,11 @@ export default function MyLearningPage() {
   const [dropReason, setDropReason] = useState('');
 
   const filterStatus = activeTab === 'ALL' ? undefined : activeTab;
-  const { data: enrollments, isLoading, error } = useMyLearning(tenantSlug, {
+  const {
+    data: enrollments,
+    isLoading,
+    error,
+  } = useMyLearning(tenantSlug, {
     status: filterStatus,
     search: search ? search : undefined,
   });
@@ -177,7 +177,9 @@ export default function MyLearningPage() {
           <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
           <h3 className="mt-2 text-sm font-semibold text-destructive">Failed to load courses</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            {error instanceof Error ? error.message : 'An error occurred fetching your learning data.'}
+            {error instanceof Error
+              ? error.message
+              : 'An error occurred fetching your learning data.'}
           </p>
         </div>
       )}
@@ -221,7 +223,10 @@ export default function MyLearningPage() {
             if (!course) return null;
 
             return (
-              <Card key={enrollment.id} className="flex flex-col overflow-hidden hover:shadow-md transition-shadow">
+              <Card
+                key={enrollment.id}
+                className="flex flex-col overflow-hidden hover:shadow-md transition-shadow"
+              >
                 {/* Course Header Banner */}
                 <div className="h-28 bg-gradient-to-br from-primary/15 via-muted to-muted/60 p-4 flex flex-col justify-between border-b">
                   <div className="flex items-center justify-between">
@@ -241,7 +246,10 @@ export default function MyLearningPage() {
                       </Badge>
                     )}
                     {enrollment.status === 'DROPPED' && (
-                      <Badge variant="outline" className="border-destructive text-destructive gap-1 text-[11px]">
+                      <Badge
+                        variant="outline"
+                        className="border-destructive text-destructive gap-1 text-[11px]"
+                      >
                         <span>Dropped</span>
                       </Badge>
                     )}
@@ -271,7 +279,9 @@ export default function MyLearningPage() {
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
                       <Clock className="h-3.5 w-3.5" />
-                      <span>Enrolled on {new Date(enrollment.enrolledAt).toLocaleDateString()}</span>
+                      <span>
+                        Enrolled on {new Date(enrollment.enrolledAt).toLocaleDateString()}
+                      </span>
                     </div>
                   </div>
 
@@ -281,7 +291,8 @@ export default function MyLearningPage() {
                       <div className="flex items-center justify-between text-[11px] font-medium text-foreground">
                         <span>Progress ({enrollment.progress.progressPercentage}%)</span>
                         <span className="text-muted-foreground">
-                          {enrollment.progress.completedLessons}/{enrollment.progress.totalLessons} lessons
+                          {enrollment.progress.completedLessons}/{enrollment.progress.totalLessons}{' '}
+                          lessons
                         </span>
                       </div>
                       <Progress value={enrollment.progress.progressPercentage} className="h-1.5" />
@@ -298,7 +309,11 @@ export default function MyLearningPage() {
                 <CardFooter className="p-4 pt-2 border-t flex items-center justify-between gap-2">
                   {enrollment.status === 'ACTIVE' && (
                     <>
-                      <Button asChild size="sm" className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700">
+                      <Button
+                        asChild
+                        size="sm"
+                        className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                      >
                         <Link
                           href={`/t/${tenantSlug}/courses/${course.id}/learn${
                             enrollment.lastAccessedLessonId
@@ -322,20 +337,18 @@ export default function MyLearningPage() {
                   )}
 
                   {enrollment.status === 'COMPLETED' && (
-                    <>
-                      <Button asChild size="sm" variant="outline" className="w-full gap-1.5">
-                        <Link
-                          href={`/t/${tenantSlug}/courses/${course.id}/learn${
-                            enrollment.lastAccessedLessonId
-                              ? `?lesson=${enrollment.lastAccessedLessonId}`
-                              : ''
-                          }`}
-                        >
-                          <PlayCircle className="h-4 w-4" />
-                          <span>Review Lessons</span>
-                        </Link>
-                      </Button>
-                    </>
+                    <Button asChild size="sm" variant="outline" className="w-full gap-1.5">
+                      <Link
+                        href={`/t/${tenantSlug}/courses/${course.id}/learn${
+                          enrollment.lastAccessedLessonId
+                            ? `?lesson=${enrollment.lastAccessedLessonId}`
+                            : ''
+                        }`}
+                      >
+                        <PlayCircle className="h-4 w-4" />
+                        <span>Review Lessons</span>
+                      </Link>
+                    </Button>
                   )}
 
                   {enrollment.status === 'DROPPED' && (
@@ -367,7 +380,8 @@ export default function MyLearningPage() {
           <DialogHeader>
             <DialogTitle>Drop Course</DialogTitle>
             <DialogDescription>
-              Are you sure you want to drop this course? Your enrollment status will become Dropped, and you will no longer receive course updates. You can re-enroll at any time.
+              Are you sure you want to drop this course? Your enrollment status will become Dropped,
+              and you will no longer receive course updates. You can re-enroll at any time.
             </DialogDescription>
           </DialogHeader>
 

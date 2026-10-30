@@ -18,10 +18,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 export const QUIZ_QUERY_KEYS = {
   list: (tenantSlug: string, filters?: QuizFilterQuery) =>
     ['quizzes', tenantSlug, filters] as const,
-  detail: (tenantSlug: string, quizId: string) =>
-    ['quiz', tenantSlug, quizId] as const,
-  attempts: (tenantSlug: string, quizId: string) =>
-    ['quiz-attempts', tenantSlug, quizId] as const,
+  detail: (tenantSlug: string, quizId: string) => ['quiz', tenantSlug, quizId] as const,
+  attempts: (tenantSlug: string, quizId: string) => ['quiz-attempts', tenantSlug, quizId] as const,
   attempt: (tenantSlug: string, quizId: string, attemptId: string) =>
     ['quiz-attempt', tenantSlug, quizId, attemptId] as const,
 };
@@ -175,7 +173,11 @@ export function useCreateQuizQuestion(tenantSlug: string, quizId: string) {
  */
 export function useUpdateQuizQuestion(tenantSlug: string, quizId: string) {
   const queryClient = useQueryClient();
-  return useMutation<QuizQuestionResponse, Error, { questionId: string; input: UpdateQuizQuestionInput }>({
+  return useMutation<
+    QuizQuestionResponse,
+    Error,
+    { questionId: string; input: UpdateQuizQuestionInput }
+  >({
     mutationFn: async ({ questionId, input }) => {
       return apiFetch<QuizQuestionResponse>(
         `/api/v1/t/${tenantSlug}/quizzes/${quizId}/questions/${questionId}`,
@@ -243,9 +245,7 @@ export function useQuizAttempts(tenantSlug: string, quizId: string) {
   return useQuery<QuizAttemptResponse[]>({
     queryKey: QUIZ_QUERY_KEYS.attempts(tenantSlug, quizId),
     queryFn: async () => {
-      return apiFetch<QuizAttemptResponse[]>(
-        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`,
-      );
+      return apiFetch<QuizAttemptResponse[]>(`/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`);
     },
     enabled: Boolean(tenantSlug && quizId),
   });
@@ -273,12 +273,9 @@ export function useStartQuizAttempt(tenantSlug: string, quizId: string) {
   const queryClient = useQueryClient();
   return useMutation<QuizAttemptResponse, Error, void>({
     mutationFn: async () => {
-      return apiFetch<QuizAttemptResponse>(
-        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`,
-        {
-          method: 'POST',
-        },
-      );
+      return apiFetch<QuizAttemptResponse>(`/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts`, {
+        method: 'POST',
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -293,11 +290,7 @@ export function useStartQuizAttempt(tenantSlug: string, quizId: string) {
  */
 export function useSaveQuizAnswer(tenantSlug: string, quizId: string, attemptId: string) {
   const queryClient = useQueryClient();
-  return useMutation<
-    { success: boolean; questionId: string },
-    Error,
-    SaveQuizAnswerInput
-  >({
+  return useMutation<{ success: boolean; questionId: string }, Error, SaveQuizAnswerInput>({
     mutationFn: async (input) => {
       return apiFetch<{ success: boolean; questionId: string }>(
         `/api/v1/t/${tenantSlug}/quizzes/${quizId}/attempts/${attemptId}/answers`,
@@ -340,4 +333,3 @@ export function useSubmitQuizAttempt(tenantSlug: string, quizId: string, attempt
     },
   });
 }
-

@@ -13,11 +13,7 @@ export const RESOURCE_QUERY_KEYS = {
 /**
  * Fetch all resources and attachments for a lesson
  */
-export function useLessonResources(
-  tenantSlug: string,
-  courseId: string,
-  lessonId: string | null,
-) {
+export function useLessonResources(tenantSlug: string, courseId: string, lessonId: string | null) {
   return useQuery({
     queryKey: RESOURCE_QUERY_KEYS.resources(tenantSlug, courseId, lessonId || ''),
     queryFn: () =>

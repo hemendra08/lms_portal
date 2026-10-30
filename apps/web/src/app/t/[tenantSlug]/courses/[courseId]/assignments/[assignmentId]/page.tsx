@@ -80,10 +80,11 @@ export default function AssignmentDetailPage() {
     refetch,
   } = useAssignmentDetail(tenantSlug, assignmentId);
 
-  const {
-    data: submissionsQueue,
-    isLoading: isQueueLoading,
-  } = useAssignmentSubmissions(tenantSlug, assignmentId, isInstructorOrHigher);
+  const { data: submissionsQueue, isLoading: isQueueLoading } = useAssignmentSubmissions(
+    tenantSlug,
+    assignmentId,
+    isInstructorOrHigher,
+  );
 
   const updateAssignmentMutation = useUpdateAssignment(tenantSlug, assignmentId, courseId);
   const submitAssignmentMutation = useSubmitAssignment(tenantSlug, assignmentId);
@@ -153,8 +154,8 @@ export default function AssignmentDetailPage() {
       setSubmissionText('');
       setSelectedFile(null);
       setShowResubmitForm(false);
-    } catch (err: any) {
-      setSubmitError(err.message || 'Failed to submit assignment');
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to submit assignment');
     } finally {
       setIsSubmitting(false);
     }
@@ -178,8 +179,8 @@ export default function AssignmentDetailPage() {
       });
       setGradingSubmission(null);
       setFeedback('');
-    } catch (err: any) {
-      setGradeError(err.message || 'Failed to record grade');
+    } catch (err) {
+      setGradeError(err instanceof Error ? err.message : 'Failed to record grade');
     }
   };
 
@@ -200,8 +201,8 @@ export default function AssignmentDetailPage() {
       });
       setRevisionSubmission(null);
       setRevisionFeedback('');
-    } catch (err: any) {
-      setRevisionError(err.message || 'Failed to request revision');
+    } catch (err) {
+      setRevisionError(err instanceof Error ? err.message : 'Failed to request revision');
     }
   };
 
@@ -230,7 +231,9 @@ export default function AssignmentDetailPage() {
           <AlertCircle className="h-10 w-10 text-destructive mb-2" />
           <CardTitle className="text-base font-semibold">Assignment Unavailable</CardTitle>
           <CardDescription className="text-xs">
-            {error instanceof Error ? error.message : 'Assignment could not be found or access was denied.'}
+            {error instanceof Error
+              ? error.message
+              : 'Assignment could not be found or access was denied.'}
           </CardDescription>
         </CardHeader>
         <CardFooter className="justify-center pt-2">
@@ -247,7 +250,12 @@ export default function AssignmentDetailPage() {
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* 1. Breadcrumb & Title */}
       <div className="space-y-2 border-b pb-4">
-        <Button variant="ghost" size="sm" asChild className="p-0 h-auto text-xs text-muted-foreground gap-1.5 hover:text-foreground">
+        <Button
+          variant="ghost"
+          size="sm"
+          asChild
+          className="p-0 h-auto text-xs text-muted-foreground gap-1.5 hover:text-foreground"
+        >
           <Link href={`/t/${tenantSlug}/courses/${courseId}/assignments`}>
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All Course Assignments</span>
@@ -256,7 +264,9 @@ export default function AssignmentDetailPage() {
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{assignment.title}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {assignment.title}
+            </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Badge
                 variant="outline"
@@ -321,8 +331,16 @@ export default function AssignmentDetailPage() {
           <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground border-t pt-3 gap-2">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-foreground">Allowed Submission Types:</span>
-              {assignment.allowFileUploads && <Badge variant="secondary" className="text-[10px]">File Attachment</Badge>}
-              {assignment.allowTextSubmissions && <Badge variant="secondary" className="text-[10px]">Text Notes</Badge>}
+              {assignment.allowFileUploads && (
+                <Badge variant="secondary" className="text-[10px]">
+                  File Attachment
+                </Badge>
+              )}
+              {assignment.allowTextSubmissions && (
+                <Badge variant="secondary" className="text-[10px]">
+                  Text Notes
+                </Badge>
+              )}
             </div>
 
             <div className="flex items-center gap-1.5 text-[11px]">
@@ -343,7 +361,9 @@ export default function AssignmentDetailPage() {
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base font-bold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                     <Award className="h-5 w-5" />
-                    <span>Assignment Graded: {activeSubmission.passed ? 'PASSED' : 'NEEDS IMPROVEMENT'}</span>
+                    <span>
+                      Assignment Graded: {activeSubmission.passed ? 'PASSED' : 'NEEDS IMPROVEMENT'}
+                    </span>
                   </CardTitle>
                   <div className="text-right">
                     <div className="text-2xl font-extrabold text-foreground">
@@ -366,7 +386,10 @@ export default function AssignmentDetailPage() {
                   </div>
                 )}
                 <p className="text-[10px] text-muted-foreground">
-                  Graded on {activeSubmission.gradedAt ? new Date(activeSubmission.gradedAt).toLocaleDateString() : ''}
+                  Graded on{' '}
+                  {activeSubmission.gradedAt
+                    ? new Date(activeSubmission.gradedAt).toLocaleDateString()
+                    : ''}
                 </p>
               </CardContent>
             </Card>
@@ -412,8 +435,11 @@ export default function AssignmentDetailPage() {
                 </CardTitle>
                 <CardDescription className="text-xs">
                   Submitted on {new Date(activeSubmission.submittedAt).toLocaleDateString()} at{' '}
-                  {new Date(activeSubmission.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.
-                  Your work is currently awaiting instructor evaluation.
+                  {new Date(activeSubmission.submittedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                  . Your work is currently awaiting instructor evaluation.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
@@ -425,8 +451,15 @@ export default function AssignmentDetailPage() {
                 {activeSubmission.attachmentFilename && (
                   <div className="flex items-center gap-2 p-2.5 rounded-lg border bg-background text-xs">
                     <FileText className="h-4 w-4 text-primary" />
-                    <span className="font-medium text-foreground">{activeSubmission.attachmentFilename}</span>
-                    <Button asChild size="sm" variant="ghost" className="h-6 text-[11px] ml-auto gap-1">
+                    <span className="font-medium text-foreground">
+                      {activeSubmission.attachmentFilename}
+                    </span>
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 text-[11px] ml-auto gap-1"
+                    >
                       <a href={activeSubmission.attachmentUrl || '#'} download>
                         <Download className="h-3 w-3" />
                         <span>Download</span>
@@ -521,7 +554,8 @@ export default function AssignmentDetailPage() {
                   <span>Student Submissions & Grading Queue</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Review student coursework, download protected attachments, and record qualitative feedback.
+                  Review student coursework, download protected attachments, and record qualitative
+                  feedback.
                 </CardDescription>
               </div>
               <Badge variant="outline" className="text-xs">
@@ -540,7 +574,9 @@ export default function AssignmentDetailPage() {
               <div className="rounded-lg border border-dashed p-8 text-center text-xs text-muted-foreground">
                 <Users className="h-8 w-8 mx-auto mb-1.5 opacity-40" />
                 <p className="font-semibold text-foreground">No student submissions yet</p>
-                <p className="text-[11px] mt-0.5">Submissions will appear here in real-time as learners submit.</p>
+                <p className="text-[11px] mt-0.5">
+                  Submissions will appear here in real-time as learners submit.
+                </p>
               </div>
             ) : (
               <div className="rounded-lg border overflow-hidden">
@@ -559,10 +595,16 @@ export default function AssignmentDetailPage() {
                     {submissionsQueue.map((sub) => (
                       <TableRow key={sub.id} className="text-xs hover:bg-muted/30">
                         <TableCell className="font-medium">
-                          <p className="font-semibold text-foreground truncate">{sub.learnerName}</p>
-                          <p className="text-[11px] text-muted-foreground truncate">{sub.learnerEmail}</p>
+                          <p className="font-semibold text-foreground truncate">
+                            {sub.learnerName}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            {sub.learnerEmail}
+                          </p>
                         </TableCell>
-                        <TableCell className="text-center font-medium">#{sub.attemptNumber}</TableCell>
+                        <TableCell className="text-center font-medium">
+                          #{sub.attemptNumber}
+                        </TableCell>
                         <TableCell>
                           <Badge
                             variant="outline"
@@ -588,7 +630,12 @@ export default function AssignmentDetailPage() {
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             {sub.attachmentUrl && (
-                              <Button asChild size="sm" variant="ghost" className="h-7 text-xs px-2">
+                              <Button
+                                asChild
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs px-2"
+                              >
                                 <a href={sub.attachmentUrl} download title="Download Student File">
                                   <Download className="h-3.5 w-3.5" />
                                 </a>

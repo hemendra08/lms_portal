@@ -18,8 +18,10 @@ import {
 } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
+  type QuestionType,
   QuizAttemptDetailResponseSchema,
   QuizAttemptResponseSchema,
+  type QuizAttemptStatus,
   SaveQuizAnswerInputSchema,
 } from '@learnsphere/shared';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -27,6 +29,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
   canAccessQuizAttempt,
@@ -103,7 +106,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes/:quizId/attempts',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Start or resume an authorized quiz attempt',
         tags: ['Assessment'],
@@ -169,9 +172,11 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
             learnerMembershipId: existingActive.learnerMembershipId,
             learnerName: user.name,
             attemptNumber: existingActive.attemptNumber,
-            status: existingActive.status as any,
+            status: existingActive.status as QuizAttemptStatus,
             startedAt: existingActive.startedAt.toISOString(),
-            submittedAt: existingActive.submittedAt ? existingActive.submittedAt.toISOString() : null,
+            submittedAt: existingActive.submittedAt
+              ? existingActive.submittedAt.toISOString()
+              : null,
             expiresAt: existingActive.expiresAt ? existingActive.expiresAt.toISOString() : null,
             score: existingActive.score,
             totalPoints: existingActive.totalPoints,
@@ -275,7 +280,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         learnerMembershipId: createdAttempt.learnerMembershipId,
         learnerName: user.name,
         attemptNumber: createdAttempt.attemptNumber,
-        status: createdAttempt.status as any,
+        status: createdAttempt.status as QuizAttemptStatus,
         startedAt: createdAttempt.startedAt.toISOString(),
         submittedAt: createdAttempt.submittedAt ? createdAttempt.submittedAt.toISOString() : null,
         expiresAt: createdAttempt.expiresAt ? createdAttempt.expiresAt.toISOString() : null,
@@ -296,7 +301,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/quizzes/:quizId/attempts',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'List learner attempt history or all attempts for instructors',
         tags: ['Assessment'],
@@ -347,10 +352,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
           learnerName: users.name,
         })
         .from(quizAttempts)
-        .innerJoin(
-          tenantMemberships,
-          eq(quizAttempts.learnerMembershipId, tenantMemberships.id),
-        )
+        .innerJoin(tenantMemberships, eq(quizAttempts.learnerMembershipId, tenantMemberships.id))
         .innerJoin(users, eq(tenantMemberships.userId, users.id))
         .where(queryFilter)
         .orderBy(desc(quizAttempts.createdAt));
@@ -366,7 +368,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
           learnerMembershipId: attempt.learnerMembershipId,
           learnerName,
           attemptNumber: attempt.attemptNumber,
-          status: attempt.status as any,
+          status: attempt.status as QuizAttemptStatus,
           startedAt: attempt.startedAt.toISOString(),
           submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
           expiresAt: attempt.expiresAt ? attempt.expiresAt.toISOString() : null,
@@ -388,7 +390,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/quizzes/:quizId/attempts/:attemptId',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Get full attempt details with questions and student answers',
         tags: ['Assessment'],
@@ -458,7 +460,11 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Check if active attempt has expired
       let isExpired = false;
-      if (attempt.status === 'IN_PROGRESS' && attempt.expiresAt && Date.now() > attempt.expiresAt.getTime()) {
+      if (
+        attempt.status === 'IN_PROGRESS' &&
+        attempt.expiresAt &&
+        Date.now() > attempt.expiresAt.getTime()
+      ) {
         isExpired = true;
       }
 
@@ -501,7 +507,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         learnerMembershipId: attempt.learnerMembershipId,
         learnerName: learner?.name,
         attemptNumber: attempt.attemptNumber,
-        status: isExpired ? 'EXPIRED' : (attempt.status as any),
+        status: isExpired ? 'EXPIRED' : (attempt.status as QuizAttemptStatus),
         startedAt: attempt.startedAt.toISOString(),
         submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
         expiresAt: attempt.expiresAt ? attempt.expiresAt.toISOString() : null,
@@ -514,7 +520,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         questions: questions.map((q) => ({
           id: q.id,
           questionText: q.questionText,
-          questionType: q.questionType as any,
+          questionType: q.questionType as QuestionType,
           points: q.points,
           sortOrder: q.sortOrder,
           explanation: revealAnswers ? q.explanation : undefined,
@@ -545,7 +551,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   app.put(
     '/t/:tenantSlug/quizzes/:quizId/attempts/:attemptId/answers',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Save an answer response for a question while attempt is active',
         tags: ['Assessment'],
@@ -678,7 +684,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/quizzes/:quizId/attempts/:attemptId/submit',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
       schema: {
         summary: 'Submit quiz attempt for instant server-side grading and scoring',
         tags: ['Assessment'],
@@ -753,7 +759,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
           learnerMembershipId: attempt.learnerMembershipId,
           learnerName: user.name,
           attemptNumber: attempt.attemptNumber,
-          status: attempt.status as any,
+          status: attempt.status as QuizAttemptStatus,
           startedAt: attempt.startedAt.toISOString(),
           submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
           expiresAt: attempt.expiresAt ? attempt.expiresAt.toISOString() : null,
@@ -781,7 +787,9 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         );
 
       const answersMap = new Map<string, string[]>();
-      answers.forEach((a) => answersMap.set(a.questionId, a.selectedOptionIds));
+      for (const a of answers) {
+        answersMap.set(a.questionId, a.selectedOptionIds);
+      }
 
       // Execute server-side deterministic grading
       const gradeSummary = gradeQuizSubmission(quiz, questionsWithOptions, answersMap);
@@ -859,7 +867,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         learnerMembershipId: updatedAttempt.learnerMembershipId,
         learnerName: user.name,
         attemptNumber: updatedAttempt.attemptNumber,
-        status: updatedAttempt.status as any,
+        status: updatedAttempt.status as QuizAttemptStatus,
         startedAt: updatedAttempt.startedAt.toISOString(),
         submittedAt: updatedAttempt.submittedAt ? updatedAttempt.submittedAt.toISOString() : null,
         expiresAt: updatedAttempt.expiresAt ? updatedAttempt.expiresAt.toISOString() : null,

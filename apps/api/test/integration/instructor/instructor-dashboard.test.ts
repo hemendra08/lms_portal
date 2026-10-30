@@ -23,7 +23,10 @@ describe('Instructor - Real Tenant-Scoped Dashboard & Activity Analytics', () =>
     app = await buildApp();
     await app.ready();
 
-    ownerA = await createTestUser({ email: `owner-inst-a-${Date.now()}@test.com`, name: 'Owner A' });
+    ownerA = await createTestUser({
+      email: `owner-inst-a-${Date.now()}@test.com`,
+      name: 'Owner A',
+    });
     instructorA1 = await createTestUser({
       email: `inst1-a-${Date.now()}@test.com`,
       name: 'Instructor A1',
@@ -105,9 +108,10 @@ describe('Instructor - Real Tenant-Scoped Dashboard & Activity Analytics', () =>
       url: `/api/v1/t/${slugA}/members`,
       headers: { authorization: ownerA.authHeader },
     });
-    const membersList = JSON.parse(resMembers.payload);
-    const mInst1 = membersList.find((m: any) => m.userId === instructorA1.user.id);
-    const mInst2 = membersList.find((m: any) => m.userId === instructorA2.user.id);
+    const membersList = JSON.parse(resMembers.payload) as Array<{ userId: string; id: string }>;
+    const mInst1 = membersList.find((m) => m.userId === instructorA1.user.id);
+    const mInst2 = membersList.find((m) => m.userId === instructorA2.user.id);
+    if (!mInst1 || !mInst2) throw new Error('Instructors not found in members list');
 
     // 3. Create Course 1 assigned to Instructor A1
     const resC1 = await app.inject({
@@ -308,7 +312,7 @@ describe('Instructor - Real Tenant-Scoped Dashboard & Activity Analytics', () =>
     // Owner sees both Course 1 and Course 2
     expect(body.stats.totalCourses).toBe(2);
     expect(body.assignedCourses).toHaveLength(2);
-    expect(body.assignedCourses.some((c: any) => c.id === course2Id)).toBe(true);
+    expect(body.assignedCourses.some((c: { id: string }) => c.id === course2Id)).toBe(true);
   });
 
   it('3. should deny learner access to instructor dashboard (403 Forbidden)', async () => {

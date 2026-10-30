@@ -12,6 +12,9 @@ import {
 } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
+  type CourseCategory,
+  type CourseStatus,
+  type OrganizationDashboardResponse,
   OrganizationDashboardResponseSchema,
 } from '@learnsphere/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -59,7 +62,8 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       if (!isOrgAdmin || membership.status !== 'ACTIVE') {
         return reply.status(403).send({
           code: 'FORBIDDEN',
-          message: 'Only organization administrators and owners can access the organization dashboard.',
+          message:
+            'Only organization administrators and owners can access the organization dashboard.',
         });
       }
 
@@ -113,9 +117,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const totalEnrollments = enrollmentStatsRow?.total ?? 0;
       const completedEnrollments = enrollmentStatsRow?.completed ?? 0;
       const overallCompletionRate =
-        totalEnrollments > 0
-          ? Math.round((completedEnrollments / totalEnrollments) * 100)
-          : 0;
+        totalEnrollments > 0 ? Math.round((completedEnrollments / totalEnrollments) * 100) : 0;
 
       const enrollmentStats = {
         totalEnrollments,
@@ -147,9 +149,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
       const submittedAttempts = attemptStatsRow?.submittedAttempts ?? 0;
       const passedAttempts = attemptStatsRow?.passedAttempts ?? 0;
       const passRatePercentage =
-        submittedAttempts > 0
-          ? Math.round((passedAttempts / submittedAttempts) * 100)
-          : 0;
+        submittedAttempts > 0 ? Math.round((passedAttempts / submittedAttempts) * 100) : 0;
 
       const quizStats = {
         totalQuizzes: quizCountsRow?.total ?? 0,
@@ -173,12 +173,7 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
           completedCount: sql<number>`count(*)::int`,
         })
         .from(lessonProgress)
-        .where(
-          and(
-            eq(lessonProgress.tenantId, tenant.id),
-            eq(lessonProgress.completed, true),
-          ),
-        );
+        .where(and(eq(lessonProgress.tenantId, tenant.id), eq(lessonProgress.completed, true)));
 
       const [activityCountRow] = await db
         .select({
@@ -205,80 +200,68 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
           instructorName: users.name,
         })
         .from(courses)
-        .leftJoin(
-          tenantMemberships,
-          eq(courses.instructorMembershipId, tenantMemberships.id),
-        )
+        .leftJoin(tenantMemberships, eq(courses.instructorMembershipId, tenantMemberships.id))
         .leftJoin(users, eq(tenantMemberships.userId, users.id))
         .where(eq(courses.tenantId, tenant.id))
         .orderBy(desc(courses.createdAt));
 
-      let coursesPerformance: any[] = [];
+      let coursesPerformance: OrganizationDashboardResponse['courses'] = [];
 
       if (allCourses.length > 0) {
-        const [courseLessonCounts, courseEnrollmentCounts, courseQuizCounts, courseQuizScoreAverages] =
-          await Promise.all([
-            db
-              .select({
-                courseId: lessons.courseId,
-                count: sql<number>`count(*)::int`,
-              })
-              .from(lessons)
-              .where(eq(lessons.tenantId, tenant.id))
-              .groupBy(lessons.courseId),
+        const [
+          courseLessonCounts,
+          courseEnrollmentCounts,
+          courseQuizCounts,
+          courseQuizScoreAverages,
+        ] = await Promise.all([
+          db
+            .select({
+              courseId: lessons.courseId,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(lessons)
+            .where(eq(lessons.tenantId, tenant.id))
+            .groupBy(lessons.courseId),
 
-            db
-              .select({
-                courseId: courseEnrollments.courseId,
-                total: sql<number>`count(*)::int`,
-                active: sql<number>`count(case when ${courseEnrollments.status} = 'ACTIVE' then 1 end)::int`,
-                completed: sql<number>`count(case when ${courseEnrollments.status} = 'COMPLETED' then 1 end)::int`,
-              })
-              .from(courseEnrollments)
-              .where(eq(courseEnrollments.tenantId, tenant.id))
-              .groupBy(courseEnrollments.courseId),
+          db
+            .select({
+              courseId: courseEnrollments.courseId,
+              total: sql<number>`count(*)::int`,
+              active: sql<number>`count(case when ${courseEnrollments.status} = 'ACTIVE' then 1 end)::int`,
+              completed: sql<number>`count(case when ${courseEnrollments.status} = 'COMPLETED' then 1 end)::int`,
+            })
+            .from(courseEnrollments)
+            .where(eq(courseEnrollments.tenantId, tenant.id))
+            .groupBy(courseEnrollments.courseId),
 
-            db
-              .select({
-                courseId: quizzes.courseId,
-                count: sql<number>`count(*)::int`,
-              })
-              .from(quizzes)
-              .where(
-                and(
-                  eq(quizzes.tenantId, tenant.id),
-                  sql`${quizzes.courseId} is not null`,
-                ),
-              )
-              .groupBy(quizzes.courseId),
+          db
+            .select({
+              courseId: quizzes.courseId,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(quizzes)
+            .where(and(eq(quizzes.tenantId, tenant.id), sql`${quizzes.courseId} is not null`))
+            .groupBy(quizzes.courseId),
 
-            db
-              .select({
-                courseId: quizzes.courseId,
-                avgScore: sql<number>`coalesce(avg(case when ${quizAttempts.status} = 'SUBMITTED' then ${quizAttempts.scorePercentage} end), 0)::int`,
-                attemptCount: sql<number>`count(case when ${quizAttempts.status} = 'SUBMITTED' then 1 end)::int`,
-              })
-              .from(quizzes)
-              .innerJoin(
-                quizAttempts,
-                and(
-                  eq(quizzes.tenantId, quizAttempts.tenantId),
-                  eq(quizzes.id, quizAttempts.quizId),
-                ),
-              )
-              .where(
-                and(
-                  eq(quizzes.tenantId, tenant.id),
-                  sql`${quizzes.courseId} is not null`,
-                ),
-              )
-              .groupBy(quizzes.courseId),
-          ]);
+          db
+            .select({
+              courseId: quizzes.courseId,
+              avgScore: sql<number>`coalesce(avg(case when ${quizAttempts.status} = 'SUBMITTED' then ${quizAttempts.scorePercentage} end), 0)::int`,
+              attemptCount: sql<number>`count(case when ${quizAttempts.status} = 'SUBMITTED' then 1 end)::int`,
+            })
+            .from(quizzes)
+            .innerJoin(
+              quizAttempts,
+              and(eq(quizzes.tenantId, quizAttempts.tenantId), eq(quizzes.id, quizAttempts.quizId)),
+            )
+            .where(and(eq(quizzes.tenantId, tenant.id), sql`${quizzes.courseId} is not null`))
+            .groupBy(quizzes.courseId),
+        ]);
 
         const lessonMap = new Map(courseLessonCounts.map((l) => [l.courseId, l.count]));
         const enrollmentMap = new Map(courseEnrollmentCounts.map((e) => [e.courseId, e]));
-        const quizMap = new Map(courseQuizCounts.map((q) => [q.courseId!, q.count]));
-        const quizScoreMap = new Map(courseQuizScoreAverages.map((s) => [s.courseId!, s]));
+        const quizMap = new Map(courseQuizCounts.map((q) => [q.courseId ?? '', q.count]));
+        const quizScoreMap = new Map(courseQuizScoreAverages.map((s) => [s.courseId ?? '', s]));
 
         coursesPerformance = allCourses.map((c) => {
           const enr = enrollmentMap.get(c.id);
@@ -286,20 +269,17 @@ export const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
           const activeEnrolled = enr?.active ?? 0;
           const completedEnrolled = enr?.completed ?? 0;
           const completionRate =
-            totalEnrolled > 0
-              ? Math.round((completedEnrolled / totalEnrolled) * 100)
-              : 0;
+            totalEnrolled > 0 ? Math.round((completedEnrolled / totalEnrolled) * 100) : 0;
 
           const qScore = quizScoreMap.get(c.id);
-          const avgQuizScore =
-            qScore && qScore.attemptCount > 0 ? qScore.avgScore : null;
+          const avgQuizScore = qScore && qScore.attemptCount > 0 ? qScore.avgScore : null;
 
           return {
             id: c.id,
             title: c.title,
             slug: c.slug,
-            status: c.status as any,
-            category: c.category as any,
+            status: c.status as CourseStatus,
+            category: c.category as CourseCategory,
             instructorName: c.instructorName ?? null,
             lessonsCount: lessonMap.get(c.id) ?? 0,
             totalEnrolled,

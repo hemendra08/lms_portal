@@ -148,7 +148,7 @@ export default function QuizEditorPage() {
     }
 
     for (let i = 0; i < options.length; i++) {
-      if (!options[i]!.optionText.trim()) {
+      if (!options[i]?.optionText.trim()) {
         setQuestionFormError(`Option ${i + 1} text cannot be empty.`);
         return;
       }
@@ -396,8 +396,8 @@ export default function QuizEditorPage() {
                   quiz.status === 'PUBLISHED'
                     ? 'default'
                     : quiz.status === 'DRAFT'
-                    ? 'secondary'
-                    : 'outline'
+                      ? 'secondary'
+                      : 'outline'
                 }
               >
                 {quiz.status}
@@ -471,7 +471,8 @@ export default function QuizEditorPage() {
           <FileQuestion className="mx-auto h-10 w-10 text-muted-foreground mb-3" />
           <h3 className="text-base font-semibold">No questions added yet</h3>
           <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-            Quizzes require at least one question before they can be published and assigned to learners.
+            Quizzes require at least one question before they can be published and assigned to
+            learners.
           </p>
           <Button onClick={handleOpenAddQuestion} className="mt-4 flex items-center gap-2 mx-auto">
             <Plus className="h-4 w-4" />
@@ -491,9 +492,7 @@ export default function QuizEditorPage() {
                     <div>
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-[10px]">
-                          {q.questionType === 'SINGLE_CHOICE'
-                            ? 'Single Choice'
-                            : 'Multiple Choice'}
+                          {q.questionType === 'SINGLE_CHOICE' ? 'Single Choice' : 'Multiple Choice'}
                         </Badge>
                         <Badge variant="secondary" className="text-[10px]">
                           {q.points} {q.points === 1 ? 'pt' : 'pts'}
@@ -598,9 +597,7 @@ export default function QuizEditorPage() {
       <Dialog open={isQuestionModalOpen} onOpenChange={setIsQuestionModalOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {editingQuestionId ? 'Edit Question' : 'Add Question'}
-            </DialogTitle>
+            <DialogTitle>{editingQuestionId ? 'Edit Question' : 'Add Question'}</DialogTitle>
             <DialogDescription>
               Configure question text, choice options, and designate correct answers.
             </DialogDescription>
@@ -686,7 +683,7 @@ export default function QuizEditorPage() {
               <div className="space-y-2.5">
                 {options.map((opt, i) => (
                   <div
-                    key={i}
+                    key={opt.id || `opt-slot-${i}`}
                     className={`flex items-center gap-3 rounded-md border p-2.5 transition-colors ${
                       opt.isCorrect ? 'border-emerald-500 bg-emerald-500/5' : 'border-input bg-card'
                     }`}
@@ -756,11 +753,7 @@ export default function QuizEditorPage() {
           </div>
 
           <DialogFooter className="pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsQuestionModalOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setIsQuestionModalOpen(false)}>
               Cancel
             </Button>
             <Button
@@ -863,9 +856,7 @@ export default function QuizEditorPage() {
               Cancel
             </Button>
             <Button onClick={handleSaveSettings} disabled={updateQuizMutation.isPending}>
-              {updateQuizMutation.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+              {updateQuizMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save Settings
             </Button>
           </DialogFooter>

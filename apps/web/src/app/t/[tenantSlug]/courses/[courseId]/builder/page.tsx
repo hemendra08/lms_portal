@@ -33,6 +33,7 @@ import {
   useReorderModules,
   useUpdateLesson,
 } from '@/lib/curriculum-query';
+import { useCreateResource, useDeleteResource, useUploadResource } from '@/lib/resources-query';
 import {
   DndContext,
   type DragEndEvent,
@@ -49,11 +50,6 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  useCreateResource,
-  useDeleteResource,
-  useUploadResource,
-} from '@/lib/resources-query';
 import {
   AlertCircle,
   ArrowDown,
@@ -460,31 +456,32 @@ function MarkdownPreview({ content }: { content: string }) {
     <div className="space-y-3 prose prose-slate dark:prose-invert max-w-none text-foreground leading-relaxed text-sm">
       {lines.map((line, index) => {
         const trimmed = line.trim();
+        const lineKey = `builder-line-${index}-${line.slice(0, 16)}`;
 
         if (trimmed.startsWith('# ')) {
           return (
-            <h1 key={index} className="text-2xl font-bold border-b pb-2 pt-2">
+            <h1 key={lineKey} className="text-2xl font-bold border-b pb-2 pt-2">
               {trimmed.substring(2)}
             </h1>
           );
         }
         if (trimmed.startsWith('## ')) {
           return (
-            <h2 key={index} className="text-xl font-semibold border-b pb-1 pt-2">
+            <h2 key={lineKey} className="text-xl font-semibold border-b pb-1 pt-2">
               {trimmed.substring(3)}
             </h2>
           );
         }
         if (trimmed.startsWith('### ')) {
           return (
-            <h3 key={index} className="text-lg font-medium pt-1">
+            <h3 key={lineKey} className="text-lg font-medium pt-1">
               {trimmed.substring(4)}
             </h3>
           );
         }
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
-            <li key={index} className="ml-4 list-disc">
+            <li key={lineKey} className="ml-4 list-disc">
               {trimmed.substring(2)}
             </li>
           );
@@ -492,7 +489,7 @@ function MarkdownPreview({ content }: { content: string }) {
         if (trimmed.startsWith('> ')) {
           return (
             <blockquote
-              key={index}
+              key={lineKey}
               className="border-l-4 border-primary/40 pl-3 italic text-muted-foreground my-2"
             >
               {trimmed.substring(2)}
@@ -501,17 +498,17 @@ function MarkdownPreview({ content }: { content: string }) {
         }
         if (trimmed.startsWith('```')) {
           return (
-            <div key={index} className="bg-muted font-mono text-xs p-2.5 rounded border">
+            <div key={lineKey} className="bg-muted font-mono text-xs p-2.5 rounded border">
               <code>{trimmed}</code>
             </div>
           );
         }
         if (!trimmed) {
-          return <div key={index} className="h-2" />;
+          return <div key={lineKey} className="h-2" />;
         }
 
         return (
-          <p key={index} className="leading-6">
+          <p key={lineKey} className="leading-6">
             {line}
           </p>
         );
@@ -575,11 +572,7 @@ function PDFDocumentPreview({ url }: { url: string }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
-        <iframe
-          src={url}
-          title="PDF Document Reader"
-          className="w-full h-full border-0"
-        />
+        <iframe src={url} title="PDF Document Reader" className="w-full h-full border-0" />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="truncate">Source: {url}</span>
@@ -660,21 +653,9 @@ export default function CourseBuilderPage() {
   const reorderLessonsMutation = useReorderLessons(tenantSlug, courseId);
   const updateCourseMutation = useUpdateCourse(tenantSlug, courseId);
 
-  const createResourceMutation = useCreateResource(
-    tenantSlug,
-    courseId,
-    selectedLessonId || '',
-  );
-  const deleteResourceMutation = useDeleteResource(
-    tenantSlug,
-    courseId,
-    selectedLessonId || '',
-  );
-  const uploadResourceMutation = useUploadResource(
-    tenantSlug,
-    courseId,
-    selectedLessonId || '',
-  );
+  const createResourceMutation = useCreateResource(tenantSlug, courseId, selectedLessonId || '');
+  const deleteResourceMutation = useDeleteResource(tenantSlug, courseId, selectedLessonId || '');
+  const uploadResourceMutation = useUploadResource(tenantSlug, courseId, selectedLessonId || '');
 
   // dnd sensors
   const moduleSensors = useSensors(
@@ -791,8 +772,7 @@ export default function CourseBuilderPage() {
         body: lessonBody,
         videoUrl: lessonVideoUrl.trim() || null,
         documentUrl: lessonDocumentUrl.trim() || null,
-        estimatedDurationMinutes:
-          lessonDuration !== '' ? Number(lessonDuration) : null,
+        estimatedDurationMinutes: lessonDuration !== '' ? Number(lessonDuration) : null,
         status: lessonStatus,
       },
     });
@@ -834,7 +814,9 @@ export default function CourseBuilderPage() {
 
   // Delete Module
   const handleDeleteModule = async (moduleId: string) => {
-    if (!confirm('Are you sure you want to delete this section? All lessons inside will be deleted.')) {
+    if (
+      !confirm('Are you sure you want to delete this section? All lessons inside will be deleted.')
+    ) {
       return;
     }
     await deleteModuleMutation.mutateAsync(moduleId);
@@ -947,7 +929,9 @@ export default function CourseBuilderPage() {
           <Button
             size="sm"
             variant={course.status === 'PUBLISHED' ? 'outline' : 'default'}
-            disabled={(!isPublishReady && course.status !== 'PUBLISHED') || updateCourseMutation.isPending}
+            disabled={
+              (!isPublishReady && course.status !== 'PUBLISHED') || updateCourseMutation.isPending
+            }
             onClick={handleTogglePublishCourse}
             className="gap-1.5"
             title={
@@ -1186,7 +1170,10 @@ export default function CourseBuilderPage() {
                       </div>
 
                       <div className="sm:col-span-3 space-y-1.5">
-                        <Label htmlFor="lesson-duration" className="text-xs flex items-center gap-1">
+                        <Label
+                          htmlFor="lesson-duration"
+                          className="text-xs flex items-center gap-1"
+                        >
                           <Clock className="h-3 w-3 text-muted-foreground" />
                           <span>Est. Minutes</span>
                         </Label>
@@ -1242,8 +1229,12 @@ export default function CourseBuilderPage() {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="MARKDOWN">Markdown Document</SelectItem>
-                          <SelectItem value="VIDEO_EMBED">Video Embed (YouTube / Vimeo / MP4)</SelectItem>
-                          <SelectItem value="PDF_DOCUMENT">Educational PDF Document / Slide Deck</SelectItem>
+                          <SelectItem value="VIDEO_EMBED">
+                            Video Embed (YouTube / Vimeo / MP4)
+                          </SelectItem>
+                          <SelectItem value="PDF_DOCUMENT">
+                            Educational PDF Document / Slide Deck
+                          </SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -1387,7 +1378,12 @@ export default function CourseBuilderPage() {
                                   className="h-6 w-6 text-muted-foreground hover:text-foreground"
                                   asChild
                                 >
-                                  <a href={res.url} target="_blank" rel="noopener noreferrer" download>
+                                  <a
+                                    href={res.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    download
+                                  >
                                     <Download className="h-3 w-3" />
                                   </a>
                                 </Button>
@@ -1516,11 +1512,7 @@ export default function CourseBuilderPage() {
             </div>
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsAddModuleOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setIsAddModuleOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -1543,9 +1535,7 @@ export default function CourseBuilderPage() {
           <form onSubmit={handleCreateLesson}>
             <DialogHeader>
               <DialogTitle>Add Lesson</DialogTitle>
-              <DialogDescription>
-                Create a new lesson inside this course section.
-              </DialogDescription>
+              <DialogDescription>Create a new lesson inside this course section.</DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
@@ -1583,11 +1573,7 @@ export default function CourseBuilderPage() {
             </div>
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsAddLessonOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setIsAddLessonOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -1645,19 +1631,13 @@ export default function CourseBuilderPage() {
             </div>
 
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsAddResourceOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setIsAddResourceOpen(false)}>
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={
-                  createResourceMutation.isPending ||
-                  !resourceTitle.trim() ||
-                  !resourceUrl.trim()
+                  createResourceMutation.isPending || !resourceTitle.trim() || !resourceUrl.trim()
                 }
               >
                 {createResourceMutation.isPending && (

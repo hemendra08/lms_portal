@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { useTenantProfile } from '@/lib/tenancy-query';
 import { cn } from '@/lib/utils';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
@@ -27,9 +28,11 @@ interface MobileNavProps {
 export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: MobileNavProps) {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
+  const { data: tenant } = useTenantProfile(tenantSlug);
 
   const isOwner = userRole === 'OWNER';
   const isInstructorOrHigher = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(userRole);
+  const isQuizzesEnabled = tenant?.features?.quizzes !== false;
 
   const navItems = [
     {
@@ -54,7 +57,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       title: 'Quizzes & Tests',
       href: `/t/${tenantSlug}/quizzes`,
       icon: FileQuestion,
-      show: isInstructorOrHigher,
+      show: isInstructorOrHigher && isQuizzesEnabled,
     },
     {
       title: 'Members Roster',
@@ -136,7 +139,9 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
 
           {/* Footer */}
           <div className="pt-4 border-t border-border text-xs text-muted-foreground">
-            <p className="truncate">Role: <span className="font-semibold text-foreground">{userRole}</span></p>
+            <p className="truncate">
+              Role: <span className="font-semibold text-foreground">{userRole}</span>
+            </p>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

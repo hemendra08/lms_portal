@@ -8,7 +8,7 @@ export function canSelfEnroll(
   membership: TenantMembership,
   course: Course,
   activeCount: number,
-  hasCompletedPrerequisite: boolean = true,
+  hasCompletedPrerequisite = true,
 ): { allowed: boolean; reason?: string } {
   if (membership.status !== 'ACTIVE') {
     return { allowed: false, reason: 'Active organization membership required.' };
@@ -92,4 +92,3 @@ export function canAccessLearningPlayer(
     ['ACTIVE', 'COMPLETED'].includes(enrollment.status)
   );
 }
-
