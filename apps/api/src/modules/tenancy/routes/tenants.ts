@@ -8,6 +8,7 @@ import {
   MemberResponseSchema,
   ORGANIZATION_TYPE_CONFIGS,
   OrganizationResponseSchema,
+  UpdateMemberRoleSchema,
   UpdateOrganizationSchema,
   UserOrganizationResponseSchema,
 } from '@learnsphere/shared';
@@ -17,7 +18,12 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../../../hooks/auth-context';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { canInviteMembers, canManageOrganization, canViewMembers } from '../policies/tenancy';
+import {
+  canInviteMembers,
+  canManageOrganization,
+  canUpdateMemberRole,
+  canViewMembers,
+} from '../policies/tenancy';
 import { logAuditEvent } from '../services/audit';
 
 export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
@@ -508,6 +514,117 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           createdAt: m.createdAt.toISOString(),
         })),
       );
+    },
+  );
+
+  /**
+   * 4b. Update Member Role (Promote / Demote)
+   */
+  app.patch(
+    '/t/:tenantSlug/members/:memberId',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Update member role in the organization',
+        tags: ['Tenancy'],
+        params: z.object({
+          tenantSlug: z.string(),
+          memberId: z.string(),
+        }),
+        body: UpdateMemberRoleSchema,
+        response: {
+          200: MemberResponseSchema,
+          401: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const user = request.user;
+      const { memberId } = request.params as { tenantSlug: string; memberId: string };
+      const { role: newRole } = request.body;
+
+      if (!tenant || !membership || !user) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      // Fetch target membership within this organization
+      const [targetMember] = await db
+        .select({
+          id: tenantMemberships.id,
+          organizationId: tenantMemberships.organizationId,
+          userId: tenantMemberships.userId,
+          role: tenantMemberships.role,
+          status: tenantMemberships.status,
+          name: users.name,
+          email: users.email,
+          createdAt: tenantMemberships.createdAt,
+          updatedAt: tenantMemberships.updatedAt,
+        })
+        .from(tenantMemberships)
+        .innerJoin(users, eq(tenantMemberships.userId, users.id))
+        .where(
+          and(
+            eq(tenantMemberships.id, memberId),
+            eq(tenantMemberships.organizationId, tenant.id),
+          ),
+        )
+        .limit(1);
+
+      // IDOR Defense: If target member does not exist in this tenant, return 404
+      if (!targetMember) {
+        return reply.status(404).send({
+          code: 'MEMBER_NOT_FOUND',
+          message: 'Member not found in this organization.',
+        });
+      }
+
+      // Evaluate role change policy (prevents self-demotion, owner demotion, admin privilege escalation)
+      if (!canUpdateMemberRole(membership, targetMember, newRole)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to update this member role.',
+        });
+      }
+
+      const [updated] = await db
+        .update(tenantMemberships)
+        .set({
+          role: newRole,
+          updatedAt: new Date(),
+        })
+        .where(eq(tenantMemberships.id, targetMember.id))
+        .returning();
+
+      await logAuditEvent({
+        tenantId: tenant.id,
+        actorUserId: user.id,
+        action: 'MEMBER_ROLE_UPDATED',
+        entityType: 'MEMBERSHIP',
+        entityId: targetMember.id,
+        metadata: {
+          targetUserId: targetMember.userId,
+          previousRole: targetMember.role,
+          newRole,
+        },
+      });
+
+      return reply.status(200).send({
+        id: updated.id,
+        organizationId: updated.organizationId,
+        userId: updated.userId,
+        name: targetMember.name,
+        email: targetMember.email,
+        role: updated.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
+        status: updated.status as 'ACTIVE' | 'SUSPENDED',
+        createdAt: updated.createdAt.toISOString(),
+      });
     },
   );
 

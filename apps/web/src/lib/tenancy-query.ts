@@ -14,6 +14,7 @@ import type {
   OrganizationType,
   RejectMembershipRequestInput,
   TenantMembershipRequestItem,
+  UpdateMemberRoleInput,
   UpdateOrganizationInput,
   UserMembershipRequestResponse,
   UserOrganizationResponse,
@@ -102,6 +103,24 @@ export function useInviteMember(tenantSlug: string) {
       }>(`/api/v1/t/${tenantSlug}/members/invite`, {
         method: 'POST',
         body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.members(tenantSlug) });
+    },
+  });
+}
+
+/**
+ * Update member role (Promote / Demote)
+ */
+export function useUpdateMemberRole(tenantSlug: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { memberId: string; role: UpdateMemberRoleInput['role'] }) =>
+      apiFetch<MemberResponse>(`/api/v1/t/${tenantSlug}/members/${data.memberId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: data.role }),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.members(tenantSlug) });

@@ -16,12 +16,14 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client';
+import { useSession } from '@/lib/auth-client';
 import {
   useTenantMembers,
   useTenantMembershipRequests,
+  useUpdateMemberRole,
   useUserOrganizations,
 } from '@/lib/tenancy-query';
-import { AlertCircle, Clock, Filter, Lock, RefreshCw, Search, Users } from 'lucide-react';
+import { AlertCircle, Clock, Filter, Loader2, Lock, RefreshCw, Search, Users } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 
@@ -41,6 +43,24 @@ export default function MembersPage() {
   const [activeTab, setActiveTab] = React.useState<'roster' | 'requests'>('roster');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [roleFilter, setRoleFilter] = React.useState<string>('ALL');
+
+  const { data: session } = useSession();
+  const updateMemberRole = useUpdateMemberRole(tenantSlug);
+  const [updatingMemberId, setUpdatingMemberId] = React.useState<string | null>(null);
+  const [actionError, setActionError] = React.useState<string | null>(null);
+
+  const handleRoleChange = async (memberId: string, newRole: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN') => {
+    try {
+      setActionError(null);
+      setUpdatingMemberId(memberId);
+      await updateMemberRole.mutateAsync({ memberId, role: newRole });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to update member role';
+      setActionError(message);
+    } finally {
+      setUpdatingMemberId(null);
+    }
+  };
 
   // Filter members based on search query and role filter
   const filteredMembers = React.useMemo(() => {
@@ -204,6 +224,24 @@ export default function MembersPage() {
           {/* 4. Populated Members View */}
           {!isLoading && !isError && members && (
             <Card className="border-border">
+              {/* Action Error Banner */}
+              {actionError && (
+                <div className="mx-4 mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-md flex items-center justify-between text-destructive text-xs">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>{actionError}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-xs text-destructive hover:bg-destructive/20"
+                    onClick={() => setActionError(null)}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              )}
+
               {/* Controls: Search and Role Filter */}
               <div className="p-4 border-b border-border flex flex-col sm:flex-row gap-3 items-center justify-between">
                 <div className="relative w-full sm:w-72">
@@ -284,6 +322,17 @@ export default function MembersPage() {
                           },
                         );
 
+                        const isSelf = member.userId === session?.user?.id;
+                        const isOwnerRole = member.role === 'OWNER';
+                        const isAdminRole = member.role === 'ADMIN';
+
+                        // Can the current user modify this member's role?
+                        const canChangeThisMember =
+                          isOwnerOrAdmin &&
+                          !isSelf &&
+                          !isOwnerRole &&
+                          !(userRole === 'ADMIN' && isAdminRole);
+
                         return (
                           <tr key={member.id} className="hover:bg-muted/30 transition-colors">
                             <td className="px-6 py-4 whitespace-nowrap">
@@ -302,12 +351,46 @@ export default function MembersPage() {
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <Badge
-                                variant={getRoleBadgeVariant(member.role)}
-                                className="text-[11px] font-semibold uppercase"
-                              >
-                                {member.role}
-                              </Badge>
+                              {canChangeThisMember ? (
+                                <div className="flex items-center gap-2">
+                                  <Select
+                                    disabled={updatingMemberId === member.id}
+                                    value={member.role}
+                                    onValueChange={(val) =>
+                                      handleRoleChange(
+                                        member.id,
+                                        val as 'STUDENT' | 'INSTRUCTOR' | 'ADMIN',
+                                      )
+                                    }
+                                  >
+                                    <SelectTrigger className="w-[130px] h-8 text-xs font-semibold">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="STUDENT">Student</SelectItem>
+                                      <SelectItem value="INSTRUCTOR">Instructor</SelectItem>
+                                      {isOwner && <SelectItem value="ADMIN">Admin</SelectItem>}
+                                    </SelectContent>
+                                  </Select>
+                                  {updatingMemberId === member.id && (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <Badge
+                                    variant={getRoleBadgeVariant(member.role)}
+                                    className="text-[11px] font-semibold uppercase"
+                                  >
+                                    {member.role}
+                                  </Badge>
+                                  {isSelf && (
+                                    <span className="text-[10px] text-muted-foreground font-medium bg-muted px-1.5 py-0.5 rounded border border-border">
+                                      You
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center gap-1.5">

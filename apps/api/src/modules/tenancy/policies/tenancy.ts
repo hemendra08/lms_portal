@@ -36,6 +36,29 @@ export function canRemoveMember(
   return false;
 }
 
+export function canUpdateMemberRole(
+  actorMembership: TenantMembership,
+  targetMembership: TenantMembership,
+  newRole: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN',
+): boolean {
+  if (actorMembership.status !== 'ACTIVE') return false;
+  if (actorMembership.id === targetMembership.id) return false; // Cannot change own role
+  if (targetMembership.role === 'OWNER') return false; // Cannot demote an Owner
+  if (targetMembership.status !== 'ACTIVE') return false;
+
+  if (actorMembership.role === 'OWNER') {
+    return ['STUDENT', 'INSTRUCTOR', 'ADMIN'].includes(newRole);
+  }
+
+  if (actorMembership.role === 'ADMIN') {
+    // Admins cannot modify fellow Admins and cannot escalate anyone to ADMIN
+    if (targetMembership.role === 'ADMIN') return false;
+    return ['STUDENT', 'INSTRUCTOR'].includes(newRole);
+  }
+
+  return false;
+}
+
 export function canReviewMembershipRequests(membership: TenantMembership): boolean {
   return (
     membership.status === 'ACTIVE' && (membership.role === 'OWNER' || membership.role === 'ADMIN')

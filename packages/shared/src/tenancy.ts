@@ -300,6 +300,14 @@ export const MemberResponseSchema = z.object({
 export type MemberResponse = z.infer<typeof MemberResponseSchema>;
 
 /**
+ * Update Member Role Contract
+ */
+export const UpdateMemberRoleSchema = z.object({
+  role: z.enum(['ADMIN', 'INSTRUCTOR', 'STUDENT']),
+});
+export type UpdateMemberRoleInput = z.infer<typeof UpdateMemberRoleSchema>;
+
+/**
  * Invite Member Contract
  */
 export const InviteMemberSchema = z.object({
