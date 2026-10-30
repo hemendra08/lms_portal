@@ -24,6 +24,9 @@ import { resourceRoutes } from './modules/catalog/routes/resources';
 import { enrollmentRoutes } from './modules/enrollment/routes/enrollment';
 import { progressRoutes } from './modules/enrollment/routes/progress';
 import { instructorDashboardRoutes } from './modules/instructor/routes/dashboard';
+import { announcementRoutes } from './modules/notifications/routes/announcements';
+import { notificationRoutes } from './modules/notifications/routes/notifications';
+import { notificationPreferencesRoutes } from './modules/notifications/routes/preferences';
 import { analyticsRoutes } from './modules/tenancy/routes/analytics';
 import { discoveryRoutes } from './modules/tenancy/routes/discovery';
 import { membershipRequestRoutes } from './modules/tenancy/routes/requests';
@@ -87,6 +90,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
         { name: 'Enrollment', description: 'Learner enrollment and progress tracking' },
         { name: 'Assessment', description: 'Quizzes, assignments, and grading' },
         { name: 'Instructor', description: 'Instructor analytics and student rosters' },
+        { name: 'Notifications', description: 'In-app notifications, announcements, and preferences' },
       ],
     },
     transform: jsonSchemaTransform,
@@ -218,6 +222,11 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Mount Instructor Dashboard Module
   await app.register(instructorDashboardRoutes, { prefix: '/api/v1' });
+
+  // Mount Notifications & Announcements Module
+  await app.register(notificationRoutes, { prefix: '/api/v1' });
+  await app.register(announcementRoutes, { prefix: '/api/v1' });
+  await app.register(notificationPreferencesRoutes, { prefix: '/api/v1' });
 
   return app;
 }

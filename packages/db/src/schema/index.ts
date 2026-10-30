@@ -12,3 +12,6 @@ export * from './enrollments';
 export * from './progress';
 export * from './quizzes';
 export * from './assignments';
+export * from './notifications';
+export * from './announcements';
+export * from './notification-preferences';

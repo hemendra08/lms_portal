@@ -593,19 +593,65 @@ CREATE TABLE certificates (
 CREATE INDEX idx_certificates_code ON certificates(certificate_code);
 ```
 
-#### Table: `notifications` (In-App Notification Feed - P1)
+#### Table: `notifications` (In-App Notification Feed - Implemented M17)
 ```sql
 CREATE TABLE notifications (
-    id UUID NOT NULL DEFAULT gen_random_uuid(),
-    tenant_id UUID NOT NULL,
-    recipient_membership_id UUID NOT NULL,
-    title VARCHAR(255) NOT NULL,
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tenant_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,                     -- 'ACADEMIC', 'ANNOUNCEMENT', 'MEMBERSHIP', 'SYSTEM'
+    title TEXT NOT NULL,
     message TEXT NOT NULL,
     link_url TEXT,
+    resource_type TEXT,                     -- 'COURSE', 'QUIZ', 'ASSIGNMENT', 'ANNOUNCEMENT', 'MEMBERSHIP'
+    resource_id TEXT,
     is_read BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (tenant_id, id)
+    read_at TIMESTAMP WITH TIME ZONE,
+    email_sent BOOLEAN NOT NULL DEFAULT FALSE,
+    email_sent_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX idx_notifications_user_tenant_unread ON notifications(user_id, tenant_id, is_read);
+```
+
+#### Table: `announcements` (Tenant & Course Broadcast Announcements - Implemented M17)
+```sql
+CREATE TABLE announcements (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+    course_id TEXT,
+    author_membership_id TEXT NOT NULL REFERENCES tenant_memberships(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    target_audience TEXT NOT NULL DEFAULT 'ALL_MEMBERS', -- 'ALL_MEMBERS', 'STUDENTS_ONLY', 'INSTRUCTORS_ONLY', 'ENROLLED_STUDENTS'
+    status TEXT NOT NULL DEFAULT 'PUBLISHED',           -- 'DRAFT', 'PUBLISHED', 'SCHEDULED', 'ARCHIVED'
+    published_at TIMESTAMP WITH TIME ZONE,
+    scheduled_for TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_announcements_tenant_status ON announcements(tenant_id, status);
+CREATE INDEX idx_announcements_course_status ON announcements(tenant_id, course_id, status);
+```
+
+#### Table: `user_notification_preferences` (User Notification Preferences - Implemented M17)
+```sql
+CREATE TABLE user_notification_preferences (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email_alerts BOOLEAN NOT NULL DEFAULT TRUE,
+    announcements BOOLEAN NOT NULL DEFAULT TRUE,
+    assignment_updates BOOLEAN NOT NULL DEFAULT TRUE,
+    quiz_results BOOLEAN NOT NULL DEFAULT TRUE,
+    course_enrollments BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX idx_user_notification_pref ON user_notification_preferences(user_id);
 ```
 
 ---

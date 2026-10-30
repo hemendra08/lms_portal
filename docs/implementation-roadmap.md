@@ -263,7 +263,7 @@ These features are fully documented and planned for subsequent delivery after BU
 | **M14b**| Advanced Authoring & Media | BUILD NEXT | Tiptap rich text (`C04`), dnd-kit curriculum drag-and-drop, prerequisite chains | `PLANNED` |
 | **M15** | Assignments & Rubrics | BUILD NEXT | Student file submission (`Q03`), instructor grading queue, rubric evaluation | `DONE` |
 | **M16** | Analytics & Reporting | BUILD NEXT | Tenant completion analytics (`R01`), CSV roster export, drop-off tracking | `PLANNED` |
-| **M17** | Notifications & Certificates | BUILD NEXT | In-app notification feed (`N01`), PDF certificates with verification IDs (`B01`) | `PLANNED` |
+| **M17** | Notifications & Announcements | BUILD NEXT | In-app notification feed (`N01`), announcement broadcasting, user preferences | `COMPLETED` |
 | **M18** | Forums & Community | BUILD NEXT | Course discussion threads (`F01`), announcements, instructor moderation | `PLANNED` |
 | **M19** | Mentors & Cohorts | BUILD NEXT | Corporate cohort manager role (`M01`), scoped team learning reports | `PLANNED` |
 | **M20** | Tenant Custom Branding | BUILD NEXT | Custom logo upload, primary/accent color picker, custom theme override (`T05`) | `PLANNED` |

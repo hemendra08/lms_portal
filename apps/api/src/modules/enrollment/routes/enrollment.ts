@@ -30,6 +30,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { notifyCourseEnrollment } from '../../notifications/services/notification-service';
 import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
@@ -392,6 +393,36 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         metadata: { courseId: course.id, enrollmentType: 'SELF' },
       });
 
+      // Dispatch notification to learner and instructor
+      try {
+        let instructorUserId: string | null = null;
+        if (course.instructorMembershipId) {
+          const [instructorMem] = await db
+            .select({ userId: tenantMemberships.userId })
+            .from(tenantMemberships)
+            .where(
+              and(
+                eq(tenantMemberships.id, course.instructorMembershipId),
+                eq(tenantMemberships.organizationId, tenant.id),
+              ),
+            )
+            .limit(1);
+          instructorUserId = instructorMem?.userId ?? null;
+        }
+
+        await notifyCourseEnrollment({
+          learnerUserId: user.id,
+          instructorUserId,
+          courseTitle: course.title,
+          courseId: course.id,
+          orgSlug: tenant.slug,
+          tenantId: tenant.id,
+          logger: request.log,
+        });
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to dispatch course enrollment notification');
+      }
+
       return reply.status(201).send(
         formatEnrollmentDTO({
           enrollment: newEnrollment,
@@ -608,6 +639,36 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         entityId: newEnrollment.id,
         metadata: { courseId: course.id, learnerMembershipId },
       });
+
+      // Dispatch notification to learner and instructor
+      try {
+        let instructorUserId: string | null = null;
+        if (course.instructorMembershipId) {
+          const [instructorMem] = await db
+            .select({ userId: tenantMemberships.userId })
+            .from(tenantMemberships)
+            .where(
+              and(
+                eq(tenantMemberships.id, course.instructorMembershipId),
+                eq(tenantMemberships.organizationId, tenant.id),
+              ),
+            )
+            .limit(1);
+          instructorUserId = instructorMem?.userId ?? null;
+        }
+
+        await notifyCourseEnrollment({
+          learnerUserId: targetMember.user.id,
+          instructorUserId,
+          courseTitle: course.title,
+          courseId: course.id,
+          orgSlug: tenant.slug,
+          tenantId: tenant.id,
+          logger: request.log,
+        });
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to dispatch course enrollment notification');
+      }
 
       return reply.status(201).send(
         formatEnrollmentDTO({

@@ -22,6 +22,7 @@ export * from './quizzes';
 export * from './instructor';
 export * from './assignments';
 export * from './analytics';
+export * from './notifications';
 
 /**
  * Standard System Health Check Contract

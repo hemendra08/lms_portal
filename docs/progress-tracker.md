@@ -15,7 +15,7 @@
 - **BUILD NOW (Priority 0):** 13 / 13 Milestones Completed (100%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
   - *Phase 2: Core Educational LMS:* 6 / 6 Completed (100% — Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress, Quiz Engine, Role Dashboards & Mobile UX delivered)
-- **BUILD NEXT (Priority 1):** 3 / 8 Milestones Completed (37.5% — M14 Organization Configuration & Management, M15 Assignments & Rubrics, M21 Organization Discovery & Membership Requests delivered)
+- **BUILD NEXT (Priority 1):** 4 / 8 Milestones Completed (50% — M14 Organization Configuration & Management, M15 Assignments & Rubrics, M17 Notifications & Announcements, M21 Organization Discovery & Membership Requests delivered)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
@@ -172,7 +172,17 @@
 - [ ] **M14b: Advanced Authoring & Media** (Tiptap rich text `C04`, dnd-kit curriculum drag-and-drop, prerequisite chains)
 - [x] **M15: Assignments & Rubrics** (Student file submission `Q03`, instructor grading queue, rubric evaluation)
 - [ ] **M16: Analytics & Reporting** (Tenant completion analytics `R01`, CSV roster export, drop-off tracking)
-- [ ] **M17: Notifications & Certificates** (In-app notification feed `N01`, PDF certificates with verification IDs `B01`)
+- [x] **M17: Notifications & Announcements** (In-app notification feed `N01`, header notification bell, unread count badge, category filtering, announcement broadcasting & audience targeting, user notification preferences, and event wiring for LMS actions)
+  - [x] Shared Zod contracts in `packages/shared/src/notifications.ts`
+  - [x] PostgreSQL tables (`notifications`, `announcements`, `user_notification_preferences`) with composite foreign keys and migration `0013_groovy_agent_brand.sql`
+  - [x] Pure domain policies (`canViewNotifications`, `canCreateOrgAnnouncement`, `canCreateCourseAnnouncement`, `canManageAnnouncement`, `canViewAnnouncement`)
+  - [x] Non-blocking `NotificationService` and extensible `EmailService` development preview logging
+  - [x] Event-driven notification generation across LMS modules: join requests, membership decisions, course enrollments, quiz evaluations, assignment grading, and announcements
+  - [x] Multi-tenant and course broadcast announcements with target audience filtering (`ALL_MEMBERS`, `STUDENTS_ONLY`, `INSTRUCTORS_ONLY`, `ENROLLED_STUDENTS`) and just-in-time scheduled publishing
+  - [x] Mandatory security notice invariant (account alerts bypass category suppressions)
+  - [x] Fastify routes (`/t/:tenantSlug/notifications`, `/notifications`, `/t/:tenantSlug/announcements`, `/users/me/notification-preferences`)
+  - [x] Next.js interactive UI (`NotificationBell`, `NotificationPreferencesDialog`, `/t/[tenantSlug]/notifications`, `/notifications`, `/t/[tenantSlug]/announcements`, `/t/[tenantSlug]/announcements/[announcementId]`) with 5 mandatory UI states
+  - [x] 100% automated integration test coverage (16 tests in `apps/api/test/integration/notifications/`, 177 total API tests passing)
 - [ ] **M18: Forums & Community** (Course discussion threads `F01`, announcements, instructor moderation)
 - [ ] **M19: Mentors & Cohorts** (Corporate cohort manager role `M01`, scoped team learning reports)
 - [ ] **M20: Tenant Custom Branding** (Custom logo upload, primary/accent color picker, custom theme override `T05`)

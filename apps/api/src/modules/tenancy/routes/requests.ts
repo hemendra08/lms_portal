@@ -15,12 +15,16 @@ import {
   TenantMembershipRequestItemSchema,
   UserMembershipRequestResponseSchema,
 } from '@learnsphere/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../../../hooks/auth-context';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import {
+  notifyMembershipDecision,
+  notifyMembershipRequestSubmitted,
+} from '../../notifications/services/notification-service';
 import { canAssignRole, canReviewMembershipRequests } from '../policies/tenancy';
 import { logAuditEvent } from '../services/audit';
 
@@ -217,6 +221,33 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
         entityId: requestId,
         metadata: { organizationId: org.id, organizationSlug: org.slug },
       });
+
+      // Notify tenant admins/owners
+      try {
+        const admins = await db
+          .select({ userId: tenantMemberships.userId })
+          .from(tenantMemberships)
+          .where(
+            and(
+              eq(tenantMemberships.organizationId, org.id),
+              inArray(tenantMemberships.role, ['OWNER', 'ADMIN']),
+              eq(tenantMemberships.status, 'ACTIVE'),
+            ),
+          );
+
+        if (admins.length > 0) {
+          await notifyMembershipRequestSubmitted({
+            approverUserIds: admins.map((a) => a.userId),
+            applicantName: user.name || 'A user',
+            orgName: org.name,
+            orgSlug: org.slug,
+            tenantId: org.id,
+            logger: request.log,
+          });
+        }
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to notify admins of join request');
+      }
 
       return reply.status(201).send({
         message: 'Membership request submitted successfully.',
@@ -625,6 +656,21 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
         },
       });
 
+      // Notify applicant of approval
+      try {
+        await notifyMembershipDecision({
+          applicantUserId: approvedResult.userId,
+          orgName: tenant.name,
+          orgSlug: tenant.slug,
+          tenantId: tenant.id,
+          decision: 'APPROVED',
+          role: role,
+          logger: request.log,
+        });
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to notify applicant of approval');
+      }
+
       return reply.status(200).send({
         message: 'Membership request approved successfully.',
         requestId: approvedResult.id,
@@ -736,6 +782,20 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
           reviewNotes,
         },
       });
+
+      // Notify applicant of rejection
+      try {
+        await notifyMembershipDecision({
+          applicantUserId: rejectedReq.userId,
+          orgName: tenant.name,
+          orgSlug: tenant.slug,
+          tenantId: tenant.id,
+          decision: 'REJECTED',
+          logger: request.log,
+        });
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to notify applicant of rejection');
+      }
 
       return reply.status(200).send({
         message: 'Membership request rejected.',

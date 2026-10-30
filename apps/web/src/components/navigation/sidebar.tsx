@@ -3,11 +3,13 @@
 import { useTenantProfile } from '@/lib/tenancy-query';
 import { cn } from '@/lib/utils';
 import {
+  Bell,
   BookOpen,
   BookmarkCheck,
   FileQuestion,
   GraduationCap,
   LayoutDashboard,
+  Megaphone,
   Settings,
   Users,
 } from 'lucide-react';
@@ -44,6 +46,18 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
       title: 'Course Catalog',
       href: `/t/${tenantSlug}/courses`,
       icon: BookOpen,
+      show: true,
+    },
+    {
+      title: 'Announcements',
+      href: `/t/${tenantSlug}/announcements`,
+      icon: Megaphone,
+      show: true,
+    },
+    {
+      title: 'Notifications',
+      href: `/t/${tenantSlug}/notifications`,
+      icon: Bell,
       show: true,
     },
     {

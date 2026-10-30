@@ -5,11 +5,13 @@ import { useTenantProfile } from '@/lib/tenancy-query';
 import { cn } from '@/lib/utils';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
+  Bell,
   BookOpen,
   BookmarkCheck,
   FileQuestion,
   GraduationCap,
   LayoutDashboard,
+  Megaphone,
   Menu,
   Settings,
   Users,
@@ -51,6 +53,18 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       title: 'Course Catalog',
       href: `/t/${tenantSlug}/courses`,
       icon: BookOpen,
+      show: true,
+    },
+    {
+      title: 'Announcements',
+      href: `/t/${tenantSlug}/announcements`,
+      icon: Megaphone,
+      show: true,
+    },
+    {
+      title: 'Notifications',
+      href: `/t/${tenantSlug}/notifications`,
+      icon: Bell,
       show: true,
     },
     {

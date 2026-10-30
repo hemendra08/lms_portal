@@ -2,6 +2,7 @@
 
 import { MobileNav } from '@/components/navigation/mobile-nav';
 import { TenantSwitcher } from '@/components/navigation/tenant-switcher';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,6 +62,8 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
       </div>
 
       <div className="flex items-center gap-3">
+        <NotificationBell tenantSlug={currentTenantSlug} />
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="relative h-9 w-9 rounded-full">

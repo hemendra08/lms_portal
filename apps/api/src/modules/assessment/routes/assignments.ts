@@ -33,6 +33,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
 import { validateFileMagicBytes } from '../../../utils/file-signature';
+import { notifyAssignmentGraded } from '../../notifications/services/notification-service';
 import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
@@ -1115,6 +1116,36 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           passed,
         },
       });
+
+      // Dispatch notification to learner
+      try {
+        const [learnerMem] = await db
+          .select({ userId: tenantMemberships.userId })
+          .from(tenantMemberships)
+          .where(
+            and(
+              eq(tenantMemberships.id, updated.learnerMembershipId),
+              eq(tenantMemberships.organizationId, tenant.id),
+            ),
+          )
+          .limit(1);
+
+        if (learnerMem?.userId) {
+          await notifyAssignmentGraded({
+            learnerUserId: learnerMem.userId,
+            assignmentTitle: pair.assignment.title,
+            assignmentId: pair.assignment.id,
+            courseId: pair.assignment.courseId,
+            score: updated.gradePoints ?? 0,
+            maxScore: pair.assignment.maxPoints,
+            orgSlug: tenant.slug,
+            tenantId: tenant.id,
+            logger: request.log,
+          });
+        }
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to dispatch assignment graded notification');
+      }
 
       return reply.status(200).send({
         id: updated.id,

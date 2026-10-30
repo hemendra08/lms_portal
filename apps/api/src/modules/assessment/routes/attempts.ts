@@ -29,6 +29,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { notifyQuizResult } from '../../notifications/services/notification-service';
 import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import {
@@ -856,6 +857,23 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
           passed: updatedAttempt.passed,
         },
       });
+
+      // Dispatch notification to student
+      try {
+        await notifyQuizResult({
+          learnerUserId: user.id,
+          quizTitle: quiz.title,
+          quizId: quiz.id,
+          attemptId: updatedAttempt.id,
+          scorePct: updatedAttempt.scorePercentage,
+          passed: updatedAttempt.passed,
+          orgSlug: tenant.slug,
+          tenantId: tenant.id,
+          logger: request.log,
+        });
+      } catch (notifyErr) {
+        request.log.warn({ err: notifyErr }, 'Failed to dispatch quiz result notification');
+      }
 
       return reply.status(200).send({
         id: updatedAttempt.id,

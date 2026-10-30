@@ -1,6 +1,7 @@
 'use client';
 
 import { JoinRequestModal } from '@/components/organizations/join-request-modal';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -163,6 +164,7 @@ export default function OrganizationsPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex gap-2">
             <Link href="/profile">
               <User className="h-4 w-4 text-muted-foreground" />
