@@ -47,12 +47,14 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     logger:
       process.env.NODE_ENV === 'test'
         ? false
-        : {
-            transport: {
-              target: 'pino-pretty',
-              options: { colorize: true },
+        : process.env.NODE_ENV === 'production'
+          ? true
+          : {
+              transport: {
+                target: 'pino-pretty',
+                options: { colorize: true },
+              },
             },
-          },
     ...opts,
   }).withTypeProvider<ZodTypeProvider>();
 
@@ -63,7 +65,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   // Security & Middleware Plugins
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, {
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, ''),
     credentials: true,
   });
   await app.register(cookie, {
@@ -122,7 +124,9 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
   // Mount Better Auth Native Handler (rate-limit POST auth actions)
   async function handleBetterAuth(request: FastifyRequest, reply: FastifyReply) {
     try {
-      const url = new URL(request.url, `http://${request.headers.host || 'localhost:4000'}`);
+      const protoHeader = request.headers['x-forwarded-proto'];
+      const proto = Array.isArray(protoHeader) ? protoHeader[0] : protoHeader || 'http';
+      const url = new URL(request.url, `${proto}://${request.headers.host || 'localhost:4000'}`);
       const headers = fromNodeHeaders(request.headers);
       const req = new Request(url.toString(), {
         method: request.method,
