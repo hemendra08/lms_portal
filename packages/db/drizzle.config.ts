@@ -3,15 +3,12 @@ import { dirname, join, resolve } from 'node:path';
 import * as dotenv from 'dotenv';
 import { defineConfig } from 'drizzle-kit';
 
-const nodeEnv = process.env.NODE_ENV || 'development';
-const envFiles = [`.env.${nodeEnv}.local`, '.env.local', `.env.${nodeEnv}`, '.env'];
 let dir = resolve(process.cwd());
 for (let i = 0; i < 4; i++) {
-  for (const file of envFiles) {
-    const fullPath = join(dir, file);
-    if (existsSync(fullPath)) {
-      dotenv.config({ path: fullPath, override: false });
-    }
+  const envPath = join(dir, '.env');
+  if (existsSync(envPath)) {
+    dotenv.config({ path: envPath, override: false });
+    break;
   }
   const parent = dirname(dir);
   if (parent === dir) break;
