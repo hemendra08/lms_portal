@@ -15,6 +15,8 @@ import {
 } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
+  BulkImportQuizQuestionsRequestSchema,
+  BulkImportQuizQuestionsResultSchema,
   CreateQuizInputSchema,
   CreateQuizQuestionInputSchema,
   type QuestionType,
@@ -1227,20 +1229,191 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      for (let i = 0; i < questionIds.length; i++) {
+      if (questionIds.length > 0) {
+        const sortCase = sql`CASE ${quizQuestions.id} ${sql.join(
+          questionIds.map((id, i) => sql`WHEN ${id} THEN ${i}::int`),
+          sql` `,
+        )} END`;
         await db
           .update(quizQuestions)
-          .set({ sortOrder: i, updatedAt: new Date() })
+          .set({ sortOrder: sortCase, updatedAt: new Date() })
           .where(
             and(
               eq(quizQuestions.tenantId, tenant.id),
               eq(quizQuestions.quizId, quiz.id),
-              eq(quizQuestions.id, questionIds[i]),
+              inArray(quizQuestions.id, questionIds),
             ),
           );
       }
 
       return reply.status(200).send({ success: true });
+    },
+  );
+
+  /**
+   * 12. Bulk Import Questions into Quiz
+   */
+  app.post(
+    '/t/:tenantSlug/quizzes/:quizId/questions/bulk-import',
+    {
+      preHandler: [verifyTenantContext, requireTenantFeature('quizzes')],
+      schema: {
+        summary: 'Bulk import quiz questions and options in a single transaction',
+        tags: ['Assessment'],
+        params: z.object({ tenantSlug: z.string(), quizId: z.string() }),
+        body: BulkImportQuizQuestionsRequestSchema,
+        response: {
+          201: BulkImportQuizQuestionsResultSchema,
+          400: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const user = request.user;
+      const { quizId } = request.params as { tenantSlug: string; quizId: string };
+
+      if (!tenant || !membership || !user) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      const [quiz] = await db
+        .select()
+        .from(quizzes)
+        .where(and(eq(quizzes.tenantId, tenant.id), eq(quizzes.id, quizId)))
+        .limit(1);
+
+      if (!quiz) {
+        return reply.status(404).send({
+          code: 'QUIZ_NOT_FOUND',
+          message: 'Quiz not found in this organization.',
+        });
+      }
+
+      const course = await getQuizCourse(tenant.id, quiz.courseId);
+      if (!canManageQuiz(membership, quiz, course)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to import questions into this quiz.',
+        });
+      }
+
+      const { questions: incomingQuestions } = request.body;
+
+      // Validate option invariants before writing
+      for (let i = 0; i < incomingQuestions.length; i++) {
+        const q = incomingQuestions[i];
+        const correctCount = q.options.filter((opt) => opt.isCorrect).length;
+        if (correctCount === 0) {
+          return reply.status(400).send({
+            code: 'VALIDATION_ERROR',
+            message: `Question ${i + 1} ("${q.questionText.slice(0, 40)}") must have at least one correct option.`,
+          });
+        }
+        if (q.questionType === 'SINGLE_CHOICE' && correctCount !== 1) {
+          return reply.status(400).send({
+            code: 'VALIDATION_ERROR',
+            message: `Question ${i + 1} is SINGLE_CHOICE and must have exactly one correct option.`,
+          });
+        }
+      }
+
+      const createdQuestions = await db.transaction(async (tx) => {
+        const [maxSortRow] = await tx
+          .select({ maxOrder: sql<number>`COALESCE(MAX(${quizQuestions.sortOrder}), -1)` })
+          .from(quizQuestions)
+          .where(and(eq(quizQuestions.tenantId, tenant.id), eq(quizQuestions.quizId, quiz.id)));
+
+        const baseSortOrder = Number(maxSortRow?.maxOrder ?? -1) + 1;
+
+        const questionRows = incomingQuestions.map((q, idx) => ({
+          id: randomUUID(),
+          tenantId: tenant.id,
+          quizId: quiz.id,
+          questionText: q.questionText,
+          questionType: q.questionType,
+          explanation: q.explanation ?? null,
+          points: q.points,
+          sortOrder: baseSortOrder + idx,
+        }));
+
+        const insertedQuestions = await tx.insert(quizQuestions).values(questionRows).returning();
+
+        const optionRows: Array<{
+          id: string;
+          tenantId: string;
+          questionId: string;
+          optionText: string;
+          isCorrect: boolean;
+          explanation: string | null;
+          sortOrder: number;
+        }> = [];
+
+        insertedQuestions.forEach((insertedQ, qIdx) => {
+          const sourceOpts = incomingQuestions[qIdx].options;
+          sourceOpts.forEach((opt, optIdx) => {
+            optionRows.push({
+              id: randomUUID(),
+              tenantId: tenant.id,
+              questionId: insertedQ.id,
+              optionText: opt.optionText,
+              isCorrect: opt.isCorrect,
+              explanation: opt.explanation ?? null,
+              sortOrder: opt.sortOrder ?? optIdx,
+            });
+          });
+        });
+
+        const insertedOptions = await tx
+          .insert(quizQuestionOptions)
+          .values(optionRows)
+          .returning();
+
+        const optionsByQ = new Map<string, typeof insertedOptions>();
+        for (const opt of insertedOptions) {
+          const list = optionsByQ.get(opt.questionId) ?? [];
+          list.push(opt);
+          optionsByQ.set(opt.questionId, list);
+        }
+
+        return insertedQuestions.map((q) => ({
+          id: q.id,
+          quizId: q.quizId,
+          questionText: q.questionText,
+          questionType: q.questionType as QuestionType,
+          explanation: q.explanation,
+          points: q.points,
+          sortOrder: q.sortOrder,
+          options: (optionsByQ.get(q.id) ?? []).map((o) => ({
+            id: o.id,
+            questionId: o.questionId,
+            optionText: o.optionText,
+            isCorrect: o.isCorrect,
+            explanation: o.explanation,
+            sortOrder: o.sortOrder,
+          })),
+        }));
+      });
+
+      await logAuditEvent({
+        tenantId: tenant.id,
+        actorUserId: user.id,
+        action: 'QUIZ_QUESTIONS_BULK_IMPORTED',
+        entityType: 'QUIZ',
+        entityId: quiz.id,
+        metadata: { importedCount: createdQuestions.length },
+      });
+
+      return reply.status(201).send({
+        importedCount: createdQuestions.length,
+        questions: createdQuestions,
+      });
     },
   );
 };

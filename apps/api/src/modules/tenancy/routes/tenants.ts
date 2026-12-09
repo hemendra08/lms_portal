@@ -3,6 +3,8 @@ import { db, organizations, tenantInvitations, tenantMemberships, users } from '
 import {
   AcceptInvitationSchema,
   ApiErrorResponseSchema,
+  BulkMemberImportRequestSchema,
+  BulkMemberImportResultSchema,
   CreateOrganizationSchema,
   InviteMemberSchema,
   MemberResponseSchema,
@@ -11,14 +13,19 @@ import {
   UpdateMemberRoleSchema,
   UpdateOrganizationSchema,
   UserOrganizationResponseSchema,
+  toCsv,
 } from '@learnsphere/shared';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { rateLimitConfig } from '../../../config';
 import { requireAuth } from '../../../hooks/auth-context';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { auth } from '../../../plugins/auth';
+import { emailService } from '../../notifications/services/email-service';
 import {
+  canAssignRole,
   canInviteMembers,
   canManageOrganization,
   canUpdateMemberRole,
@@ -764,6 +771,12 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
     '/invitations/accept',
     {
       preHandler: [requireAuth],
+      config: {
+        rateLimit: {
+          max: rateLimitConfig.authMax,
+          timeWindow: rateLimitConfig.authWindowMs,
+        },
+      },
       schema: {
         summary: 'Accept an invitation and join organization',
         tags: ['Tenancy'],
@@ -861,6 +874,317 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         organizationId: invitation.organizationId,
         role: invitation.role,
       });
+    },
+  );
+
+  /**
+   * 7. Bulk Import Members (Students / Instructors / Admins)
+   */
+  app.post(
+    '/t/:tenantSlug/members/bulk-import',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Bulk create/provision organization members from parsed CSV rows',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+        body: BulkMemberImportRequestSchema,
+        response: {
+          200: BulkMemberImportResultSchema,
+          400: ApiErrorResponseSchema,
+          403: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+      const actor = request.user;
+
+      if (!tenant || !membership || !actor) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      if (!canInviteMembers(membership)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'Only Owners and Admins can bulk-import members.',
+        });
+      }
+
+      const { rows, sendWelcomeEmail } = request.body;
+      const failedRows: Array<{ rowNumber: number; email: string; reason: string }> = [];
+      const seenEmails = new Set<string>();
+      const validRows: Array<{
+        rowNumber: number;
+        name: string;
+        email: string;
+        role: 'STUDENT' | 'INSTRUCTOR' | 'ADMIN';
+      }> = [];
+
+      rows.forEach((row, index) => {
+        const rowNumber = index + 1;
+        const normalizedEmail = row.email.trim().toLowerCase();
+
+        if (seenEmails.has(normalizedEmail)) {
+          failedRows.push({
+            rowNumber,
+            email: normalizedEmail,
+            reason: 'Duplicate email in import batch.',
+          });
+          return;
+        }
+
+        if (!canAssignRole(membership, row.role)) {
+          failedRows.push({
+            rowNumber,
+            email: normalizedEmail,
+            reason: `Your role (${membership.role}) cannot assign role ${row.role}.`,
+          });
+          return;
+        }
+
+        seenEmails.add(normalizedEmail);
+        validRows.push({
+          rowNumber,
+          name: row.name.trim(),
+          email: normalizedEmail,
+          role: row.role,
+        });
+      });
+
+      if (validRows.length === 0) {
+        return reply.status(200).send({
+          totalRows: rows.length,
+          createdUsersCount: 0,
+          addedMembershipsCount: 0,
+          skippedExistingCount: 0,
+          failedRows,
+        });
+      }
+
+      const newlyCreatedUsers: Array<{ email: string; name: string }> = [];
+      const existingUsersAdded: Array<{ email: string; name: string; role: string }> = [];
+      let skippedExistingCount = 0;
+
+      await db.transaction(async (tx) => {
+        const emails = validRows.map((r) => r.email);
+        const existingUsers = await tx.select().from(users).where(inArray(users.email, emails));
+
+        const userByEmail = new Map(existingUsers.map((u) => [u.email.toLowerCase(), u]));
+
+        const toInsertUsers = validRows
+          .filter((r) => !userByEmail.has(r.email))
+          .map((r) => ({
+            id: randomUUID(),
+            name: r.name,
+            email: r.email,
+            emailVerified: false,
+            platformRole: 'USER',
+          }));
+
+        if (toInsertUsers.length > 0) {
+          const inserted = await tx.insert(users).values(toInsertUsers).returning();
+          for (const u of inserted) {
+            userByEmail.set(u.email.toLowerCase(), u);
+            newlyCreatedUsers.push({ email: u.email, name: u.name });
+          }
+        }
+
+        const allUserIds = validRows
+          .map((r) => userByEmail.get(r.email)?.id)
+          .filter((id): id is string => Boolean(id));
+
+        const existingMemberships =
+          allUserIds.length > 0
+            ? await tx
+                .select()
+                .from(tenantMemberships)
+                .where(
+                  and(
+                    eq(tenantMemberships.organizationId, tenant.id),
+                    inArray(tenantMemberships.userId, allUserIds),
+                  ),
+                )
+            : [];
+
+        const membershipByUserId = new Map(existingMemberships.map((m) => [m.userId, m]));
+
+        const membershipsToUpsert: Array<{
+          id: string;
+          organizationId: string;
+          userId: string;
+          role: string;
+          status: string;
+        }> = [];
+
+        for (const row of validRows) {
+          const targetUser = userByEmail.get(row.email);
+          if (!targetUser) continue;
+
+          const existingMember = membershipByUserId.get(targetUser.id);
+          if (existingMember && existingMember.status === 'ACTIVE') {
+            skippedExistingCount++;
+            continue;
+          }
+
+          membershipsToUpsert.push({
+            id: existingMember?.id || randomUUID(),
+            organizationId: tenant.id,
+            userId: targetUser.id,
+            role: row.role,
+            status: 'ACTIVE',
+          });
+
+          if (!newlyCreatedUsers.some((nu) => nu.email === row.email)) {
+            existingUsersAdded.push({ email: row.email, name: row.name, role: row.role });
+          }
+        }
+
+        if (membershipsToUpsert.length > 0) {
+          await tx
+            .insert(tenantMemberships)
+            .values(membershipsToUpsert)
+            .onConflictDoUpdate({
+              target: [tenantMemberships.organizationId, tenantMemberships.userId],
+              set: {
+                status: 'ACTIVE',
+                updatedAt: new Date(),
+              },
+            });
+        }
+      });
+
+      const addedMembershipsCount = validRows.length - skippedExistingCount;
+
+      await logAuditEvent({
+        tenantId: tenant.id,
+        actorUserId: actor.id,
+        action: 'MEMBERS_BULK_IMPORTED',
+        entityType: 'ORGANIZATION',
+        entityId: tenant.id,
+        metadata: {
+          totalRows: rows.length,
+          createdUsersCount: newlyCreatedUsers.length,
+          addedMembershipsCount,
+          skippedExistingCount,
+          failedCount: failedRows.length,
+        },
+      });
+
+      if (sendWelcomeEmail) {
+        const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+        for (const nu of newlyCreatedUsers) {
+          try {
+            await auth.api.requestPasswordReset({
+              body: {
+                email: nu.email,
+                redirectTo: `${clientUrl}/reset-password`,
+              },
+            });
+          } catch (err) {
+            request.log.warn({ err, email: nu.email }, 'Failed to send setup email for bulk user');
+          }
+        }
+
+        for (const eu of existingUsersAdded) {
+          try {
+            const { html, text } = emailService.buildNotificationEmail({
+              userName: eu.name,
+              title: `Added to ${tenant.name}`,
+              message: `You have been added to ${tenant.name} as a ${eu.role}. Sign in to start learning.`,
+              actionUrl: `${clientUrl}/t/${tenant.slug}/dashboard`,
+              actionLabel: 'Open Workspace',
+            });
+            await emailService.sendEmail({
+              to: eu.email,
+              subject: `You were added to ${tenant.name} on LearnSphere`,
+              html,
+              text,
+              logger: request.log,
+            });
+          } catch (err) {
+            request.log.warn({ err, email: eu.email }, 'Failed to send welcome email for existing user');
+          }
+        }
+      }
+
+      return reply.status(200).send({
+        totalRows: rows.length,
+        createdUsersCount: newlyCreatedUsers.length,
+        addedMembershipsCount,
+        skippedExistingCount,
+        failedRows,
+      });
+    },
+  );
+
+  /**
+   * 8. Export Organization Member Roster as CSV
+   */
+  app.get(
+    '/t/:tenantSlug/members/export',
+    {
+      preHandler: [verifyTenantContext],
+      schema: {
+        summary: 'Export organization member roster with registration and join timestamps as CSV',
+        tags: ['Tenancy'],
+        params: z.object({ tenantSlug: z.string() }),
+      },
+    },
+    async (request, reply) => {
+      const tenant = request.tenant;
+      const membership = request.membership;
+
+      if (!tenant || !membership) {
+        return reply.status(404).send({
+          code: 'ORGANIZATION_NOT_FOUND',
+          message: 'Organization not found',
+        });
+      }
+
+      if (!canViewMembers(membership)) {
+        return reply.status(403).send({
+          code: 'FORBIDDEN',
+          message: 'You do not have permission to export the member roster.',
+        });
+      }
+
+      const rows = await db
+        .select({
+          name: users.name,
+          email: users.email,
+          role: tenantMemberships.role,
+          status: tenantMemberships.status,
+          emailVerified: users.emailVerified,
+          registeredAt: users.createdAt,
+          joinedAt: tenantMemberships.createdAt,
+        })
+        .from(tenantMemberships)
+        .innerJoin(users, eq(tenantMemberships.userId, users.id))
+        .where(eq(tenantMemberships.organizationId, tenant.id))
+        .orderBy(desc(tenantMemberships.createdAt));
+
+      const csvContent = toCsv(
+        ['Name', 'Email', 'Role', 'Status', 'Email Verified', 'Registered At', 'Joined At'],
+        rows.map((r) => [
+          r.name,
+          r.email,
+          r.role,
+          r.status,
+          r.emailVerified ? 'Yes' : 'No',
+          r.registeredAt.toISOString(),
+          r.joinedAt.toISOString(),
+        ]),
+      );
+
+      reply.header('Content-Type', 'text/csv; charset=utf-8');
+      reply.header('Content-Disposition', `attachment; filename="${tenant.slug}-members.csv"`);
+      return reply.status(200).send(csvContent);
     },
   );
 };

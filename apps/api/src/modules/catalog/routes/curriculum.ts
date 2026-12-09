@@ -19,7 +19,7 @@ import {
   UpdateLessonSchema,
   UpdateModuleSchema,
 } from '@learnsphere/shared';
-import { and, asc, eq, max, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, max, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -489,21 +489,22 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      await db.transaction(async (tx) => {
-        for (let i = 0; i < moduleIds.length; i++) {
-          const modId = moduleIds[i];
-          await tx
-            .update(courseModules)
-            .set({ sortOrder: i + 1, updatedAt: new Date() })
-            .where(
-              and(
-                eq(courseModules.tenantId, tenant.id),
-                eq(courseModules.courseId, course.id),
-                eq(courseModules.id, modId),
-              ),
-            );
-        }
-      });
+      if (moduleIds.length > 0) {
+        const sortCase = sql`CASE ${courseModules.id} ${sql.join(
+          moduleIds.map((id, i) => sql`WHEN ${id} THEN ${i + 1}::int`),
+          sql` `,
+        )} END`;
+        await db
+          .update(courseModules)
+          .set({ sortOrder: sortCase, updatedAt: new Date() })
+          .where(
+            and(
+              eq(courseModules.tenantId, tenant.id),
+              eq(courseModules.courseId, course.id),
+              inArray(courseModules.id, moduleIds),
+            ),
+          );
+      }
 
       return reply.status(200).send({ success: true });
     },
@@ -1042,22 +1043,23 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      await db.transaction(async (tx) => {
-        for (let i = 0; i < lessonIds.length; i++) {
-          const lesId = lessonIds[i];
-          await tx
-            .update(lessons)
-            .set({ sortOrder: i + 1, updatedAt: new Date() })
-            .where(
-              and(
-                eq(lessons.tenantId, tenant.id),
-                eq(lessons.courseId, course.id),
-                eq(lessons.moduleId, moduleId),
-                eq(lessons.id, lesId),
-              ),
-            );
-        }
-      });
+      if (lessonIds.length > 0) {
+        const sortCase = sql`CASE ${lessons.id} ${sql.join(
+          lessonIds.map((id, i) => sql`WHEN ${id} THEN ${i + 1}::int`),
+          sql` `,
+        )} END`;
+        await db
+          .update(lessons)
+          .set({ sortOrder: sortCase, updatedAt: new Date() })
+          .where(
+            and(
+              eq(lessons.tenantId, tenant.id),
+              eq(lessons.courseId, course.id),
+              eq(lessons.moduleId, moduleId),
+              inArray(lessons.id, lessonIds),
+            ),
+          );
+      }
 
       return reply.status(200).send({ success: true });
     },

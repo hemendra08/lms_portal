@@ -6,5 +6,6 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./test/helpers/test-setup.ts'],
     testTimeout: 30000,
+    fileParallelism: false,
   },
 });

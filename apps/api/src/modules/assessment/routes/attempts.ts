@@ -700,6 +700,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
           401: ApiErrorResponseSchema,
           403: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
+          409: ApiErrorResponseSchema,
         },
       },
     },
@@ -748,7 +749,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Idempotent: If already submitted, return current result safely
+      // Fast-path idempotent check before acquiring transaction lock
       if (attempt.status === 'SUBMITTED') {
         return reply.status(200).send({
           id: attempt.id,
@@ -773,46 +774,108 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Query all questions with options
-      const questionsWithOptions = await getQuizQuestionsWithOptions(tenant.id, quiz.id);
-
-      // Query saved student answers
-      const answers = await db
-        .select()
-        .from(quizAttemptAnswers)
-        .where(
-          and(
-            eq(quizAttemptAnswers.tenantId, tenant.id),
-            eq(quizAttemptAnswers.attemptId, attempt.id),
-          ),
-        );
-
-      const answersMap = new Map<string, string[]>();
-      for (const a of answers) {
-        answersMap.set(a.questionId, a.selectedOptionIds);
+      if (attempt.status === 'EXPIRED') {
+        return reply.status(400).send({
+          code: 'ATTEMPT_EXPIRED',
+          message: 'The time limit for this quiz has expired.',
+        });
       }
 
-      // Execute server-side deterministic grading
-      const gradeSummary = gradeQuizSubmission(quiz, questionsWithOptions, answersMap);
+      if (attempt.status !== 'IN_PROGRESS') {
+        return reply.status(409).send({
+          code: 'ATTEMPT_NOT_IN_PROGRESS',
+          message: 'This quiz attempt is no longer in progress.',
+        });
+      }
+
+      // Query all questions with options (immutable during attempt)
+      const questionsWithOptions = await getQuizQuestionsWithOptions(tenant.id, quiz.id);
 
       const submittedAt = new Date();
 
-      // Persist in transaction
-      const updatedAttempt = await db.transaction(async (tx) => {
-        // Update per-question grading
-        for (const qr of gradeSummary.questionResults) {
+      // Atomic submission: lock the attempt row with FOR UPDATE so concurrent submits
+      // serialize, enforce expiry, read answers, grade, and transition IN_PROGRESS -> SUBMITTED.
+      const txResult = await db.transaction(async (tx) => {
+        const [lockedAttempt] = await tx
+          .select()
+          .from(quizAttempts)
+          .where(
+            and(
+              eq(quizAttempts.tenantId, tenant.id),
+              eq(quizAttempts.quizId, quiz.id),
+              eq(quizAttempts.id, attempt.id),
+              eq(quizAttempts.learnerMembershipId, membership.id),
+            ),
+          )
+          .for('update')
+          .limit(1);
+
+        if (!lockedAttempt) {
+          return { kind: 'not_found' as const };
+        }
+
+        if (lockedAttempt.status === 'SUBMITTED') {
+          return { kind: 'already_submitted' as const, attempt: lockedAttempt };
+        }
+
+        if (lockedAttempt.status === 'EXPIRED') {
+          return { kind: 'expired' as const };
+        }
+
+        if (lockedAttempt.status !== 'IN_PROGRESS') {
+          return { kind: 'not_in_progress' as const };
+        }
+
+        // Enforce quiz time limit before grading
+        if (lockedAttempt.expiresAt && submittedAt.getTime() > lockedAttempt.expiresAt.getTime()) {
+          await tx
+            .update(quizAttempts)
+            .set({ status: 'EXPIRED', updatedAt: submittedAt })
+            .where(
+              and(
+                eq(quizAttempts.tenantId, tenant.id),
+                eq(quizAttempts.id, lockedAttempt.id),
+                eq(quizAttempts.status, 'IN_PROGRESS'),
+              ),
+            );
+          return { kind: 'expired' as const };
+        }
+
+        // Read saved student answers inside the transaction after acquiring the attempt lock
+        const answers = await tx
+          .select()
+          .from(quizAttemptAnswers)
+          .where(
+            and(
+              eq(quizAttemptAnswers.tenantId, tenant.id),
+              eq(quizAttemptAnswers.attemptId, lockedAttempt.id),
+            ),
+          );
+
+        const answersMap = new Map<string, string[]>();
+        for (const a of answers) {
+          answersMap.set(a.questionId, a.selectedOptionIds);
+        }
+
+        // Execute server-side deterministic grading
+        const gradeSummary = gradeQuizSubmission(quiz, questionsWithOptions, answersMap);
+
+        // Batch multi-row upsert for per-question grading
+        if (gradeSummary.questionResults.length > 0) {
           await tx
             .insert(quizAttemptAnswers)
-            .values({
-              id: randomUUID(),
-              tenantId: tenant.id,
-              attemptId: attempt.id,
-              questionId: qr.questionId,
-              selectedOptionIds: answersMap.get(qr.questionId) || [],
-              pointsEarned: qr.pointsEarned,
-              isCorrect: qr.isCorrect,
-              answeredAt: submittedAt,
-            })
+            .values(
+              gradeSummary.questionResults.map((qr) => ({
+                id: randomUUID(),
+                tenantId: tenant.id,
+                attemptId: lockedAttempt.id,
+                questionId: qr.questionId,
+                selectedOptionIds: answersMap.get(qr.questionId) || [],
+                pointsEarned: qr.pointsEarned,
+                isCorrect: qr.isCorrect,
+                answeredAt: submittedAt,
+              })),
+            )
             .onConflictDoUpdate({
               target: [
                 quizAttemptAnswers.tenantId,
@@ -820,13 +883,13 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
                 quizAttemptAnswers.questionId,
               ],
               set: {
-                pointsEarned: qr.pointsEarned,
-                isCorrect: qr.isCorrect,
+                pointsEarned: sql`excluded.points_earned`,
+                isCorrect: sql`excluded.is_correct`,
               },
             });
         }
 
-        // Update attempt state
+        // Conditional state transition IN_PROGRESS -> SUBMITTED
         const [res] = await tx
           .update(quizAttempts)
           .set({
@@ -838,11 +901,68 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
             passed: gradeSummary.passed,
             updatedAt: submittedAt,
           })
-          .where(and(eq(quizAttempts.tenantId, tenant.id), eq(quizAttempts.id, attempt.id)))
+          .where(
+            and(
+              eq(quizAttempts.tenantId, tenant.id),
+              eq(quizAttempts.id, lockedAttempt.id),
+              eq(quizAttempts.status, 'IN_PROGRESS'),
+            ),
+          )
           .returning();
 
-        return res;
+        if (!res) {
+          return { kind: 'not_in_progress' as const };
+        }
+
+        return { kind: 'submitted' as const, attempt: res };
       });
+
+      if (txResult.kind === 'not_found') {
+        return reply.status(404).send({
+          code: 'ATTEMPT_NOT_FOUND',
+          message: 'Quiz attempt not found.',
+        });
+      }
+
+      if (txResult.kind === 'expired') {
+        return reply.status(400).send({
+          code: 'ATTEMPT_EXPIRED',
+          message: 'The time limit for this quiz has expired.',
+        });
+      }
+
+      if (txResult.kind === 'not_in_progress') {
+        return reply.status(409).send({
+          code: 'ATTEMPT_NOT_IN_PROGRESS',
+          message: 'This quiz attempt is no longer in progress.',
+        });
+      }
+
+      const updatedAttempt = txResult.attempt;
+
+      if (txResult.kind === 'already_submitted') {
+        return reply.status(200).send({
+          id: updatedAttempt.id,
+          tenantId: updatedAttempt.tenantId,
+          quizId: updatedAttempt.quizId,
+          quizTitle: quiz.title,
+          timeLimitMinutes: quiz.timeLimitMinutes,
+          passingScorePercentage: quiz.passingScorePercentage,
+          learnerMembershipId: updatedAttempt.learnerMembershipId,
+          learnerName: user.name,
+          attemptNumber: updatedAttempt.attemptNumber,
+          status: updatedAttempt.status as QuizAttemptStatus,
+          startedAt: updatedAttempt.startedAt.toISOString(),
+          submittedAt: updatedAttempt.submittedAt ? updatedAttempt.submittedAt.toISOString() : null,
+          expiresAt: updatedAttempt.expiresAt ? updatedAttempt.expiresAt.toISOString() : null,
+          score: updatedAttempt.score,
+          totalPoints: updatedAttempt.totalPoints,
+          scorePercentage: updatedAttempt.scorePercentage,
+          passed: updatedAttempt.passed,
+          createdAt: updatedAttempt.createdAt.toISOString(),
+          updatedAt: updatedAttempt.updatedAt.toISOString(),
+        });
+      }
 
       await logAuditEvent({
         tenantId: tenant.id,

@@ -1,5 +1,6 @@
 'use client';
 
+import { BulkImportQuestionsDialog } from '@/components/quizzes/bulk-import-questions-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -459,10 +460,13 @@ export default function QuizEditorPage() {
             Arrange and configure multiple-choice and single-choice evaluation questions.
           </p>
         </div>
-        <Button onClick={handleOpenAddQuestion} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Add Question
-        </Button>
+        <div className="flex items-center gap-2">
+          <BulkImportQuestionsDialog tenantSlug={tenantSlug} quizId={quizId} />
+          <Button onClick={handleOpenAddQuestion} className="flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Add Question
+          </Button>
+        </div>
       </div>
 
       {/* Question List */}

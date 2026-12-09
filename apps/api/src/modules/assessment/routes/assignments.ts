@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, extname } from 'node:path';
 import {
   type Assignment,
   type AssignmentSubmission,
@@ -32,7 +30,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { validateFileMagicBytes } from '../../../utils/file-signature';
+import { storage } from '../../../utils/storage';
+import { UploadValidationError } from '../../../utils/stream-upload';
 import { notifyAssignmentGraded } from '../../notifications/services/notification-service';
 import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
@@ -43,8 +42,6 @@ import {
   canSubmitAssignment,
   canViewAssignment,
 } from '../policies/assignment-policy';
-
-const UPLOAD_ROOT_DIR = resolve(process.cwd(), 'uploads', 'assignments');
 
 function slugify(text: string): string {
   return text
@@ -776,33 +773,34 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
             });
           }
 
-          const buffer = await fileData.toBuffer();
-
-          // Validate file signature / magic bytes (SEC-004)
-          if (!validateFileMagicBytes(buffer, ext)) {
-            return reply.status(400).send({
-              code: 'INVALID_FILE_SIGNATURE',
-              message: `File content does not match the expected magic byte signature for extension .${ext}`,
-            });
-          }
-
           const maxBytes = assignment.maxFileSizeMb * 1024 * 1024;
-          if (buffer.length > maxBytes) {
-            return reply.status(400).send({
-              code: 'FILE_TOO_LARGE',
-              message: `File exceeds maximum allowed size of ${assignment.maxFileSizeMb}MB`,
-            });
-          }
+          const storageKey = `assignments/${tenant.slug}/${assignment.id}/${submissionId}/${safeFilename}`;
 
-          const tenantUploadDir = join(UPLOAD_ROOT_DIR, tenant.slug, assignment.id, submissionId);
-          await mkdir(tenantUploadDir, { recursive: true });
-          const localFilePath = join(tenantUploadDir, safeFilename);
-          await writeFile(localFilePath, buffer);
+          let bytesWritten = 0;
+          try {
+            const result = await storage.saveMultipartFile({
+              fileData,
+              key: storageKey,
+              ext,
+              maxBytes,
+              maxSizeLabel: `${assignment.maxFileSizeMb}MB`,
+              contentType: fileData.mimetype || 'application/octet-stream',
+            });
+            bytesWritten = result.bytesWritten;
+          } catch (err) {
+            if (err instanceof UploadValidationError) {
+              return reply.status(400).send({
+                code: err.code,
+                message: err.message,
+              });
+            }
+            throw err;
+          }
 
           attachmentUrl = `/api/v1/t/${tenantSlug}/assignments/${assignment.id}/submissions/${submissionId}/download`;
           attachmentFilename = originalFilename;
           attachmentMimeType = fileData.mimetype || 'application/octet-stream';
-          attachmentSizeBytes = buffer.length;
+          attachmentSizeBytes = bytesWritten;
 
           if (fileData.fields.submissionText) {
             submissionText = (fileData.fields.submissionText as { value: string }).value;
@@ -1371,26 +1369,29 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const safeFilename = submission.attachmentFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const localFilePath = join(
-        UPLOAD_ROOT_DIR,
-        tenant.slug,
-        pair.assignment.id,
-        submission.id,
-        safeFilename,
-      );
+      const storageKey = `assignments/${tenant.slug}/${pair.assignment.id}/${submission.id}/${safeFilename}`;
 
-      if (!existsSync(localFilePath)) {
+      const target = await storage.getDownloadTarget({
+        key: storageKey,
+        filename: submission.attachmentFilename,
+        contentType: submission.attachmentMimeType || 'application/octet-stream',
+      });
+
+      if (!target) {
         return reply.status(404).send({
           code: 'FILE_NOT_FOUND',
-          message: 'Physical file not found on server storage',
+          message: 'Physical file not found on storage',
         });
       }
 
-      const stream = createReadStream(localFilePath);
+      if (target.kind === 'redirect') {
+        return reply.redirect(target.url);
+      }
+
       return reply
         .header('Content-Type', submission.attachmentMimeType || 'application/octet-stream')
         .header('Content-Disposition', `attachment; filename="${submission.attachmentFilename}"`)
-        .send(stream);
+        .send(target.stream);
     },
   );
 };

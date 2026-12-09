@@ -420,3 +420,34 @@ export const TenantMembershipRequestItemSchema = z.object({
   createdAt: z.string().datetime(),
 });
 export type TenantMembershipRequestItem = z.infer<typeof TenantMembershipRequestItemSchema>;
+
+/**
+ * Bulk Member CSV Import Contracts
+ */
+export const BulkMemberImportRowSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  email: z.string().trim().email('Valid email is required'),
+  role: z.enum(['STUDENT', 'INSTRUCTOR', 'ADMIN']).default('STUDENT'),
+});
+export type BulkMemberImportRow = z.infer<typeof BulkMemberImportRowSchema>;
+
+export const BulkMemberImportRequestSchema = z.object({
+  rows: z.array(BulkMemberImportRowSchema).min(1, 'At least one row is required').max(500),
+  sendWelcomeEmail: z.boolean().default(true),
+});
+export type BulkMemberImportRequest = z.infer<typeof BulkMemberImportRequestSchema>;
+
+export const BulkMemberImportResultSchema = z.object({
+  totalRows: z.number(),
+  createdUsersCount: z.number(),
+  addedMembershipsCount: z.number(),
+  skippedExistingCount: z.number(),
+  failedRows: z.array(
+    z.object({
+      rowNumber: z.number(),
+      email: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+export type BulkMemberImportResult = z.infer<typeof BulkMemberImportResultSchema>;

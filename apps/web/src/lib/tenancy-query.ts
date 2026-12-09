@@ -359,3 +359,24 @@ export function useRejectMembershipRequest(tenantSlug: string) {
     },
   });
 }
+
+/**
+ * Bulk import organization members from CSV rows (Tenant Admin & Owner)
+ */
+export function useBulkImportMembers(tenantSlug: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: import('@learnsphere/shared').BulkMemberImportRequest) =>
+      apiFetch<import('@learnsphere/shared').BulkMemberImportResult>(
+        `/api/v1/t/${tenantSlug}/members/bulk-import`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TENANCY_QUERY_KEYS.members(tenantSlug) });
+    },
+  });
+}

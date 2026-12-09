@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, extname } from 'node:path';
 import { type Course, type Lesson, contentResources, courses, db, lessons } from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
@@ -13,12 +11,11 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { validateFileMagicBytes } from '../../../utils/file-signature';
+import { storage } from '../../../utils/storage';
+import { UploadValidationError } from '../../../utils/stream-upload';
 import { requireTenantFeature } from '../../tenancy/policies/features';
 import { logAuditEvent } from '../../tenancy/services/audit';
 import { canManageCurriculum, canViewLesson } from '../policies/course-policy';
-
-const UPLOAD_ROOT_DIR = resolve(process.cwd(), 'uploads');
 
 export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -303,22 +300,30 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const buffer = await fileData.toBuffer();
-
-      // Validate file signature / magic bytes (SEC-004)
-      if (!validateFileMagicBytes(buffer, ext)) {
-        return reply.status(400).send({
-          code: 'INVALID_FILE_SIGNATURE',
-          message: `File content does not match the expected magic byte signature for extension ${ext}`,
-        });
-      }
-
       const resourceId = randomUUID();
-      const tenantUploadDir = join(UPLOAD_ROOT_DIR, tenant.slug, pair.lesson.id);
+      const storageFilename = `${resourceId}-${safeFilename}`;
+      const storageKey = `${tenant.slug}/${pair.lesson.id}/${storageFilename}`;
 
-      await mkdir(tenantUploadDir, { recursive: true });
-      const localFilePath = join(tenantUploadDir, `${resourceId}-${safeFilename}`);
-      await writeFile(localFilePath, buffer);
+      let bytesWritten = 0;
+      try {
+        const result = await storage.saveMultipartFile({
+          fileData,
+          key: storageKey,
+          ext,
+          maxBytes: 25 * 1024 * 1024,
+          maxSizeLabel: '25MB',
+          contentType: fileData.mimetype || 'application/octet-stream',
+        });
+        bytesWritten = result.bytesWritten;
+      } catch (err) {
+        if (err instanceof UploadValidationError) {
+          return reply.status(400).send({
+            code: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
 
       const downloadUrl = `/api/v1/t/${tenantSlug}/courses/${courseId}/lessons/${lessonId}/resources/${resourceId}/download`;
 
@@ -334,7 +339,8 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
             : originalFilename,
           resourceType: 'FILE_ATTACHMENT',
           url: downloadUrl,
-          fileSizeBytes: buffer.length,
+          storageFilename,
+          fileSizeBytes: bytesWritten,
           mimeType: fileData.mimetype || 'application/octet-stream',
         })
         .returning();
@@ -413,20 +419,36 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const tenantUploadDir = join(UPLOAD_ROOT_DIR, tenant.slug, pair.lesson.id);
-      const safeFilename = resource.title.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const expectedPath = join(tenantUploadDir, `${resource.id}-${safeFilename}`);
+      let resolvedFilename = resource.storageFilename;
+      if (!resolvedFilename) {
+        request.log.warn(
+          { resourceId: resource.id, tenantId: tenant.id },
+          'Legacy resource missing storageFilename; falling back to title-based filename',
+        );
+        const safeFilename = resource.title.replace(/[^a-zA-Z0-9._-]/g, '_');
+        resolvedFilename = `${resource.id}-${safeFilename}`;
+      }
 
-      if (!existsSync(expectedPath)) {
-        // Return resource URL redirect if external URL
-        if (resource.resourceType === 'URL_LINK') {
-          return reply.redirect(resource.url);
-        }
+      if (resource.resourceType === 'URL_LINK') {
+        return reply.redirect(resource.url);
+      }
 
+      const storageKey = `${tenant.slug}/${pair.lesson.id}/${resolvedFilename}`;
+      const target = await storage.getDownloadTarget({
+        key: storageKey,
+        filename: resource.title,
+        contentType: resource.mimeType || 'application/octet-stream',
+      });
+
+      if (!target) {
         return reply.status(404).send({
           code: 'FILE_NOT_FOUND',
-          message: 'Physical file attachment is missing from local storage',
+          message: 'Physical file attachment is missing from storage',
         });
+      }
+
+      if (target.kind === 'redirect') {
+        return reply.redirect(target.url);
       }
 
       reply.header('Content-Type', resource.mimeType || 'application/octet-stream');
@@ -435,8 +457,7 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         `attachment; filename="${encodeURIComponent(resource.title)}"`,
       );
 
-      const stream = createReadStream(expectedPath);
-      return reply.send(stream);
+      return reply.send(target.stream);
     },
   );
 
@@ -516,18 +537,11 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // If local file attachment, clean up disk
+      // If file attachment, clean up storage
       if (resource.resourceType === 'FILE_ATTACHMENT') {
-        const tenantUploadDir = join(UPLOAD_ROOT_DIR, tenant.slug, pair.lesson.id);
         const safeFilename = resource.title.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const filePath = join(tenantUploadDir, `${resource.id}-${safeFilename}`);
-        if (existsSync(filePath)) {
-          try {
-            await unlink(filePath);
-          } catch {
-            // Ignore if already deleted
-          }
-        }
+        const resolvedFilename = resource.storageFilename || `${resource.id}-${safeFilename}`;
+        await storage.deleteFile(`${tenant.slug}/${pair.lesson.id}/${resolvedFilename}`);
       }
 
       await db

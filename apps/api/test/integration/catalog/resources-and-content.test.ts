@@ -1,9 +1,11 @@
+import { contentResources, db } from '@learnsphere/db';
 import type {
   CourseResponse,
   LessonDetailResponse,
   ModuleResponse,
   ResourceResponse,
 } from '@learnsphere/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
@@ -237,5 +239,102 @@ describe('Catalog - Lesson Learning Content & Resources Multi-Tenant Isolation',
 
     const list = JSON.parse(listRes.payload) as ResourceResponse[];
     expect(list.length).toBe(0);
+  });
+
+  it('8. Instructor uploads a file resource with a custom title and learner can download it (Task C)', async () => {
+    const boundary = `----LearnSphereBoundary${Date.now()}`;
+    const pdfBytes = '%PDF-1.4\n%Test custom title resource\n';
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="title"',
+      '',
+      'Custom Lecture Slides Title',
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="lecture-01.pdf"',
+      'Content-Type: application/pdf',
+      '',
+      pdfBytes,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+
+    const uploadRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/upload`,
+      headers: {
+        authorization: instructorA.authHeader,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    });
+
+    expect(uploadRes.statusCode).toBe(201);
+    const created = JSON.parse(uploadRes.payload) as ResourceResponse;
+    expect(created.title).toBe('Custom Lecture Slides Title');
+
+    // Download using the returned URL / resource ID
+    const dlRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/${created.id}/download`,
+      headers: { authorization: studentA.authHeader },
+    });
+
+    expect(dlRes.statusCode).toBe(200);
+    expect(dlRes.payload).toBe(pdfBytes);
+
+    // Cleanup uploaded file resource
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/${created.id}`,
+      headers: { authorization: instructorA.authHeader },
+    });
+  });
+
+  it('9. Legacy resource with null storageFilename still downloads via title fallback (Task C)', async () => {
+    const boundary = `----LearnSphereLegacy${Date.now()}`;
+    const pdfBytes = '%PDF-1.4\n%Legacy fallback test\n';
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="legacy-doc.pdf"',
+      'Content-Type: application/pdf',
+      '',
+      pdfBytes,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+
+    const uploadRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/upload`,
+      headers: {
+        authorization: instructorA.authHeader,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    });
+
+    expect(uploadRes.statusCode).toBe(201);
+    const created = JSON.parse(uploadRes.payload) as ResourceResponse;
+
+    // Simulate legacy row where storageFilename is null
+    await db
+      .update(contentResources)
+      .set({ storageFilename: null })
+      .where(eq(contentResources.id, created.id));
+
+    const dlRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/${created.id}/download`,
+      headers: { authorization: studentA.authHeader },
+    });
+
+    expect(dlRes.statusCode).toBe(200);
+    expect(dlRes.payload).toBe(pdfBytes);
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources/${created.id}`,
+      headers: { authorization: instructorA.authHeader },
+    });
   });
 });

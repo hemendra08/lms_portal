@@ -21,6 +21,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../../../hooks/auth-context';
 import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { rateLimitConfig } from '../../../config';
 import {
   notifyMembershipDecision,
   notifyMembershipRequestSubmitted,
@@ -38,6 +39,12 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
     '/organizations/:organizationId/requests',
     {
       preHandler: [requireAuth],
+      config: {
+        rateLimit: {
+          max: rateLimitConfig.authMax,
+          timeWindow: rateLimitConfig.authWindowMs,
+        },
+      },
       schema: {
         summary: 'Submit a request to join an organization',
         tags: ['Membership Requests'],

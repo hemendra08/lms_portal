@@ -1,5 +1,6 @@
 'use client';
 
+import { BulkImportMembersDialog } from '@/components/members/bulk-import-members-dialog';
 import { InviteMemberDialog } from '@/components/members/invite-member-dialog';
 import { MembershipRequestsTab } from '@/components/members/membership-requests-tab';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -23,7 +24,7 @@ import {
   useUpdateMemberRole,
   useUserOrganizations,
 } from '@/lib/tenancy-query';
-import { AlertCircle, Clock, Filter, Loader2, Lock, RefreshCw, Search, Users } from 'lucide-react';
+import { AlertCircle, Clock, Download, Filter, Loader2, Lock, RefreshCw, Search, Users } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 
@@ -107,7 +108,22 @@ export default function MembersPage() {
           </p>
         </div>
 
-        {isOwnerOrAdmin && <InviteMemberDialog tenantSlug={tenantSlug} />}
+        {isOwnerOrAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="gap-2"
+              asChild
+            >
+              <a href={`/api/v1/t/${tenantSlug}/members/export`} download>
+                <Download className="h-4 w-4" />
+                Export CSV
+              </a>
+            </Button>
+            <BulkImportMembersDialog tenantSlug={tenantSlug} isOwner={isOwner} />
+            <InviteMemberDialog tenantSlug={tenantSlug} />
+          </div>
+        )}
       </div>
 
       {/* Primary Tab Bar (Active Roster vs Pending Requests) */}

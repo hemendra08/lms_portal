@@ -255,7 +255,7 @@ describe('Milestone M14 — Organization Configuration, Types & Feature Manageme
   it('6. Visibility Security: Public orgs appear in directory search; Unlisted and Private are excluded', async () => {
     const discoverRes = await app.inject({
       method: 'GET',
-      url: '/api/v1/organizations/discover',
+      url: '/api/v1/organizations/discover?q=St.+Mary',
       headers: { authorization: studentA.authHeader },
     });
 

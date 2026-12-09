@@ -2,18 +2,25 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
 import fastifySwagger from '@fastify/swagger';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
 import scalarFastifyApiReference from '@scalar/fastify-api-reference';
 import { fromNodeHeaders } from 'better-auth/node';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type FastifyServerOptions,
+} from 'fastify';
 import {
   type ZodTypeProvider,
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import { authSecret, rateLimitConfig } from './config';
 import { authenticateSession } from './hooks/auth-context';
 import { assignmentRoutes } from './modules/assessment/routes/assignments';
 import { attemptRoutes } from './modules/assessment/routes/attempts';
@@ -60,8 +67,10 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     credentials: true,
   });
   await app.register(cookie, {
-    secret:
-      process.env.BETTER_AUTH_SECRET || 'development_secret_key_at_least_32_characters_long_123456',
+    secret: authSecret,
+  });
+  await app.register(rateLimit, {
+    global: false,
   });
   await app.register(multipart, {
     limits: {
@@ -96,54 +105,70 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
     transform: jsonSchemaTransform,
   });
 
-  // Scalar interactive API reference documentation
-  await app.register(scalarFastifyApiReference, {
-    routePrefix: '/docs',
-    configuration: {
-      theme: 'purple',
-      title: 'LearnSphere API Reference',
-    },
-  });
+  // Scalar interactive API reference documentation (disabled in production)
+  if (process.env.NODE_ENV !== 'production') {
+    await app.register(scalarFastifyApiReference, {
+      routePrefix: '/docs',
+      configuration: {
+        theme: 'purple',
+        title: 'LearnSphere API Reference',
+      },
+    });
+  }
 
   // Global Session Authentication Hook
   app.addHook('onRequest', authenticateSession);
 
-  // Mount Better Auth Native Handler
-  app.route({
-    method: ['GET', 'POST'],
-    url: '/api/auth/*',
-    async handler(request, reply) {
-      try {
-        const url = new URL(request.url, `http://${request.headers.host || 'localhost:4000'}`);
-        const headers = fromNodeHeaders(request.headers);
-        const req = new Request(url.toString(), {
-          method: request.method,
-          headers,
-          ...(request.body && ['POST', 'PUT', 'PATCH'].includes(request.method)
-            ? { body: JSON.stringify(request.body) }
-            : {}),
-        });
+  // Mount Better Auth Native Handler (rate-limit POST auth actions)
+  async function handleBetterAuth(request: FastifyRequest, reply: FastifyReply) {
+    try {
+      const url = new URL(request.url, `http://${request.headers.host || 'localhost:4000'}`);
+      const headers = fromNodeHeaders(request.headers);
+      const req = new Request(url.toString(), {
+        method: request.method,
+        headers,
+        ...(request.body && ['POST', 'PUT', 'PATCH'].includes(request.method)
+          ? { body: JSON.stringify(request.body) }
+          : {}),
+      });
 
-        const response = await auth.handler(req);
-        reply.status(response.status);
+      const response = await auth.handler(req);
+      reply.status(response.status);
 
-        const setCookies = response.headers.getSetCookie?.() || [];
-        response.headers.forEach((value, key) => {
-          if (key.toLowerCase() !== 'set-cookie') {
-            reply.header(key, value);
-          }
-        });
-        if (setCookies.length > 0) {
-          reply.header('set-cookie', setCookies);
+      const setCookies = response.headers.getSetCookie?.() || [];
+      response.headers.forEach((value, key) => {
+        if (key.toLowerCase() !== 'set-cookie') {
+          reply.header(key, value);
         }
-
-        const responseData = response.body ? await response.text() : null;
-        return reply.send(responseData);
-      } catch (error) {
-        request.log.error(error);
-        return reply.status(500).send({ error: 'Internal Server Error' });
+      });
+      if (setCookies.length > 0) {
+        reply.header('set-cookie', setCookies);
       }
+
+      const responseData = response.body ? await response.text() : null;
+      return reply.send(responseData);
+    } catch (error) {
+      request.log.error(error);
+      return reply.status(500).send({ error: 'Internal Server Error' });
+    }
+  }
+
+  app.route({
+    method: 'GET',
+    url: '/api/auth/*',
+    handler: handleBetterAuth,
+  });
+
+  app.route({
+    method: 'POST',
+    url: '/api/auth/*',
+    config: {
+      rateLimit: {
+        max: rateLimitConfig.authMax,
+        timeWindow: rateLimitConfig.authWindowMs,
+      },
     },
+    handler: handleBetterAuth,
   });
 
   // Root metadata endpoint

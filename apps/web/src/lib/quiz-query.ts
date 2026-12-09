@@ -239,6 +239,33 @@ export function useReorderQuizQuestions(tenantSlug: string, quizId: string) {
 }
 
 /**
+ * Bulk import questions into quiz
+ */
+export function useBulkImportQuizQuestions(tenantSlug: string, quizId: string) {
+  const queryClient = useQueryClient();
+  return useMutation<
+    import('@learnsphere/shared').BulkImportQuizQuestionsResult,
+    Error,
+    import('@learnsphere/shared').BulkImportQuizQuestionsRequest
+  >({
+    mutationFn: async (input) => {
+      return apiFetch<import('@learnsphere/shared').BulkImportQuizQuestionsResult>(
+        `/api/v1/t/${tenantSlug}/quizzes/${quizId}/questions/bulk-import`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUIZ_QUERY_KEYS.detail(tenantSlug, quizId) });
+      queryClient.invalidateQueries({ queryKey: ['quizzes', tenantSlug] });
+    },
+  });
+}
+
+/**
  * Fetch list of attempts for a quiz
  */
 export function useQuizAttempts(tenantSlug: string, quizId: string) {

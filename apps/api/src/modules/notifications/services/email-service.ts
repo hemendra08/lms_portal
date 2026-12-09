@@ -26,38 +26,63 @@ export interface SendEmailResult {
 class EmailService {
   async sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
     try {
-      // Local development & test environment preview logger
-      const isTestOrDev = process.env.NODE_ENV !== 'production';
+      const resendApiKey = process.env.RESEND_API_KEY;
+      const emailFrom = process.env.EMAIL_FROM || 'LearnSphere <onboarding@resend.dev>';
+      const isTestEnv = process.env.NODE_ENV === 'test';
 
-      if (isTestOrDev) {
-        const previewLog = {
-          event: 'EMAIL_DISPATCHED_PREVIEW',
-          to: options.to,
-          subject: options.subject,
-          textPreview: options.text.substring(0, 200),
-          timestamp: new Date().toISOString(),
-          metadata: options.metadata || {},
-        };
+      // Use Resend API whenever RESEND_API_KEY is configured outside of automated tests
+      if (!isTestEnv && resendApiKey) {
+        const res = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: emailFrom,
+            to: [options.to],
+            subject: options.subject,
+            html: options.html,
+            text: options.text,
+          }),
+        });
 
-        if (options.logger) {
-          options.logger.info(previewLog, '[EmailService] Local Email Preview Dispatched');
-        } else {
-          process.stdout.write(
-            `[EmailService Preview] TO: ${options.to} | SUBJECT: "${options.subject}" | MESSAGE: ${options.text.substring(0, 100)}...\n`
-          );
+        const data = (await res.json()) as { id?: string; message?: string };
+        if (!res.ok) {
+          const errMsg = data?.message || `Resend API error (${res.status})`;
+          options.logger?.error({ status: res.status, to: options.to, errMsg }, '[EmailService] Resend failed');
+          return { success: false, error: errMsg };
         }
 
+        options.logger?.info({ messageId: data.id, to: options.to }, '[EmailService] Sent via Resend');
         return {
           success: true,
-          messageId: `dev-msg-${Date.now()}`,
-          previewUrl: `http://localhost:3000/api/dev/emails/preview?to=${encodeURIComponent(options.to)}`,
+          messageId: data.id,
         };
       }
 
-      // Production SMTP / API fallback
+      // Local development (without RESEND_API_KEY) & test environment preview logger
+      const previewLog = {
+        event: 'EMAIL_DISPATCHED_PREVIEW',
+        to: options.to,
+        subject: options.subject,
+        textPreview: options.text.substring(0, 200),
+        timestamp: new Date().toISOString(),
+        metadata: options.metadata || {},
+      };
+
+      if (options.logger) {
+        options.logger.info(previewLog, '[EmailService] Local Email Preview Dispatched');
+      } else {
+        process.stdout.write(
+          `[EmailService Preview] TO: ${options.to} | SUBJECT: "${options.subject}" | MESSAGE: ${options.text.substring(0, 100)}...\n`,
+        );
+      }
+
       return {
         success: true,
-        messageId: `prod-msg-${Date.now()}`,
+        messageId: `dev-msg-${Date.now()}`,
+        previewUrl: `http://localhost:3000/api/dev/emails/preview?to=${encodeURIComponent(options.to)}`,
       };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);

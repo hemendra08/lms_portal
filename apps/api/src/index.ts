@@ -1,7 +1,5 @@
-import * as dotenv from 'dotenv';
+import './env';
 import { buildApp } from './app';
-
-dotenv.config();
 
 const port = Number(process.env.PORT) || 4000;
 const host = process.env.HOST || '0.0.0.0';

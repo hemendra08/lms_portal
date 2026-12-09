@@ -217,3 +217,20 @@ export const QuizAttemptDetailResponseSchema = QuizAttemptResponseSchema.extend(
   answers: z.array(QuizAttemptAnswerResponseSchema),
 });
 export type QuizAttemptDetailResponse = z.infer<typeof QuizAttemptDetailResponseSchema>;
+
+/**
+ * Bulk Quiz Question CSV Import Contracts
+ */
+export const BulkImportQuizQuestionsRequestSchema = z.object({
+  questions: z
+    .array(CreateQuizQuestionInputSchema)
+    .min(1, 'At least one question is required')
+    .max(200),
+});
+export type BulkImportQuizQuestionsRequest = z.infer<typeof BulkImportQuizQuestionsRequestSchema>;
+
+export const BulkImportQuizQuestionsResultSchema = z.object({
+  importedCount: z.number(),
+  questions: z.array(QuizQuestionResponseSchema),
+});
+export type BulkImportQuizQuestionsResult = z.infer<typeof BulkImportQuizQuestionsResultSchema>;

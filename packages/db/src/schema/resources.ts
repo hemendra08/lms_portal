@@ -28,6 +28,7 @@ export const contentResources = pgTable(
     title: varchar('title', { length: 255 }).notNull(),
     resourceType: varchar('resource_type', { length: 32 }).notNull(), // 'URL_LINK', 'FILE_ATTACHMENT'
     url: text('url').notNull(),
+    storageFilename: text('storage_filename'),
     fileSizeBytes: integer('file_size_bytes'),
     mimeType: varchar('mime_type', { length: 128 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

@@ -1,4 +1,6 @@
+import { db, quizAttempts } from '@learnsphere/db';
 import type { QuizAttemptDetailResponse } from '@learnsphere/shared';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
@@ -443,5 +445,170 @@ describe('Assessment - Quiz Runner, Attempt Lifecycle & Server-Side Evaluation',
       headers: { authorization: studentB.authHeader },
     });
     expect(submitRes.statusCode).toBe(404);
+  });
+
+  it('13. should reject quiz submission when time limit has expired (Task A)', async () => {
+    const resTimedQuiz = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes`,
+      headers: { authorization: instructorA.authHeader },
+      payload: {
+        courseId,
+        title: 'Timed Expiry Quiz',
+        slug: `timed-expiry-quiz-${Date.now()}`,
+        timeLimitMinutes: 1,
+        passingScorePercentage: 50,
+        maxAttempts: 3,
+      },
+    });
+    expect(resTimedQuiz.statusCode).toBe(201);
+    const timedQuizId = JSON.parse(resTimedQuiz.payload).id;
+
+    const qRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${timedQuizId}/questions`,
+      headers: { authorization: instructorA.authHeader },
+      payload: {
+        questionText: '2 + 2 = ?',
+        questionType: 'SINGLE_CHOICE',
+        points: 10,
+        options: [
+          { optionText: '4', isCorrect: true },
+          { optionText: '5', isCorrect: false },
+        ],
+      },
+    });
+    expect(qRes.statusCode).toBe(201);
+    const qBody = JSON.parse(qRes.payload);
+    const correctOptId = qBody.options[0].id;
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${timedQuizId}/publish`,
+      headers: { authorization: instructorA.authHeader },
+    });
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${timedQuizId}/attempts`,
+      headers: { authorization: studentA1.authHeader },
+    });
+    expect(startRes.statusCode).toBe(201);
+    const expiredAttempt = JSON.parse(startRes.payload);
+
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/t/${slugA}/quizzes/${timedQuizId}/attempts/${expiredAttempt.id}/answers`,
+      headers: { authorization: studentA1.authHeader },
+      payload: { questionId: qBody.id, selectedOptionIds: [correctOptId] },
+    });
+
+    // Force expiresAt into the past
+    await db
+      .update(quizAttempts)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(quizAttempts.id, expiredAttempt.id));
+
+    const submitRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${timedQuizId}/attempts/${expiredAttempt.id}/submit`,
+      headers: { authorization: studentA1.authHeader },
+    });
+
+    expect(submitRes.statusCode).toBe(400);
+    const submitBody = JSON.parse(submitRes.payload);
+    expect(submitBody.code).toBe('ATTEMPT_EXPIRED');
+
+    const [dbAttempt] = await db
+      .select()
+      .from(quizAttempts)
+      .where(eq(quizAttempts.id, expiredAttempt.id))
+      .limit(1);
+    expect(dbAttempt.status).toBe('EXPIRED');
+    expect(dbAttempt.score).toBe(0);
+    expect(dbAttempt.submittedAt).toBeNull();
+  });
+
+  it('14. should handle concurrent quiz submissions atomically with consistent result (Task B)', async () => {
+    const resConcurrentQuiz = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes`,
+      headers: { authorization: instructorA.authHeader },
+      payload: {
+        courseId,
+        title: 'Concurrent Submit Quiz',
+        slug: `concurrent-submit-quiz-${Date.now()}`,
+        timeLimitMinutes: 10,
+        passingScorePercentage: 50,
+        maxAttempts: 2,
+      },
+    });
+    expect(resConcurrentQuiz.statusCode).toBe(201);
+    const concurrentQuizId = JSON.parse(resConcurrentQuiz.payload).id;
+
+    const qRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/questions`,
+      headers: { authorization: instructorA.authHeader },
+      payload: {
+        questionText: 'Capital of France?',
+        questionType: 'SINGLE_CHOICE',
+        points: 10,
+        options: [
+          { optionText: 'Paris', isCorrect: true },
+          { optionText: 'Lyon', isCorrect: false },
+        ],
+      },
+    });
+    expect(qRes.statusCode).toBe(201);
+    const qBody = JSON.parse(qRes.payload);
+    const correctOptId = qBody.options[0].id;
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/publish`,
+      headers: { authorization: instructorA.authHeader },
+    });
+
+    const startRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/attempts`,
+      headers: { authorization: studentA1.authHeader },
+    });
+    expect(startRes.statusCode).toBe(201);
+    const attempt = JSON.parse(startRes.payload);
+
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/attempts/${attempt.id}/answers`,
+      headers: { authorization: studentA1.authHeader },
+      payload: { questionId: qBody.id, selectedOptionIds: [correctOptId] },
+    });
+
+    const [res1, res2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/attempts/${attempt.id}/submit`,
+        headers: { authorization: studentA1.authHeader },
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/t/${slugA}/quizzes/${concurrentQuizId}/attempts/${attempt.id}/submit`,
+        headers: { authorization: studentA1.authHeader },
+      }),
+    ]);
+
+    expect(res1.statusCode).toBe(200);
+    expect(res2.statusCode).toBe(200);
+
+    const body1 = JSON.parse(res1.payload);
+    const body2 = JSON.parse(res2.payload);
+
+    expect(body1.status).toBe('SUBMITTED');
+    expect(body2.status).toBe('SUBMITTED');
+    expect(body1.score).toBe(10);
+    expect(body2.score).toBe(10);
+    expect(body1.submittedAt).toBe(body2.submittedAt);
+    expect(body1.scorePercentage).toBe(body2.scorePercentage);
   });
 });
