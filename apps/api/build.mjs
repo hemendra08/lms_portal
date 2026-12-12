@@ -1,4 +1,19 @@
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { build } from 'esbuild';
+
+// Build workspace dependencies first so Vercel's direct `pnpm build` in apps/api always has dist/
+const sharedDir = resolve('../../packages/shared');
+const dbDir = resolve('../../packages/db');
+
+execFileSync(process.execPath, [resolve(sharedDir, 'build.mjs')], {
+  cwd: sharedDir,
+  stdio: 'inherit',
+});
+execFileSync(process.execPath, [resolve(dbDir, 'build.mjs')], {
+  cwd: dbDir,
+  stdio: 'inherit',
+});
 
 await build({
   entryPoints: ['src/index.ts'],
