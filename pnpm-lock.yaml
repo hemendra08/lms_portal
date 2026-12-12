@@ -367,6 +367,9 @@ importers:
       drizzle-kit:
         specifier: ^0.30.4
         version: 0.30.6
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -380,6 +383,9 @@ importers:
         specifier: ^3.24.2
         version: 3.25.76
     devDependencies:
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
