@@ -19,14 +19,14 @@ import { and, desc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
 import {
   canCreateCourseAnnouncement,
   canCreateOrgAnnouncement,
   canManageAnnouncement,
   canViewAnnouncement,
-} from '../policies/notifications';
-import { notifyAnnouncementPublished } from '../services/notification-service';
+} from '../policies/notifications.js';
+import { notifyAnnouncementPublished } from '../services/notification-service.js';
 
 export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

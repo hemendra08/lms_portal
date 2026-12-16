@@ -8,7 +8,7 @@ import {
 import type { NotificationResourceType, NotificationType } from '@learnsphere/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
-import { emailService } from './email-service';
+import { emailService } from './email-service.js';
 
 export interface DispatchNotificationParams {
   userId: string;

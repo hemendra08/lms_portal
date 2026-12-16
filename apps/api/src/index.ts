@@ -1,6 +1,6 @@
-import './env';
+import './env.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { buildApp } from './app';
+import { buildApp } from './app.js';
 
 const appPromise = buildApp().then(async (app) => {
   await app.ready();

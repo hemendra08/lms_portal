@@ -13,14 +13,14 @@ import { and, eq, ilike, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { logAuditEvent } from '../../tenancy/services/audit';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
 import {
   canCreateCourse,
   canDeleteCourse,
   canEditCourse,
   canViewCourse,
-} from '../policies/course-policy';
+} from '../policies/course-policy.js';
 
 export const courseRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

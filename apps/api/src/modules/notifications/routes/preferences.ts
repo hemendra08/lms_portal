@@ -7,7 +7,7 @@ import {
 import { eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { requireAuth } from '../../../hooks/auth-context';
+import { requireAuth } from '../../../hooks/auth-context.js';
 
 export const notificationPreferencesRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

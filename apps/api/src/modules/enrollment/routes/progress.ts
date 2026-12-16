@@ -25,9 +25,9 @@ import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { logAuditEvent } from '../../tenancy/services/audit';
-import { canAccessLearningPlayer, canViewStudentProgress } from '../policies/enrollment-policy';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
+import { canAccessLearningPlayer, canViewStudentProgress } from '../policies/enrollment-policy.js';
 
 export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

@@ -13,8 +13,8 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { MultipartFile } from '@fastify/multipart';
-import { storageConfig, type StorageConfig } from '../config';
-import { streamMultipartFileToDisk } from './stream-upload';
+import { storageConfig, type StorageConfig } from '../config.js';
+import { streamMultipartFileToDisk } from './stream-upload.js';
 
 export type DownloadTarget =
   | { kind: 'stream'; stream: Readable }
