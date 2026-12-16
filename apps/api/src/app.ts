@@ -259,3 +259,22 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   return app;
 }
+
+let cachedApp: Promise<FastifyInstance> | null = null;
+
+/**
+ * Default handler for Vercel's Fastify entrypoint detector (src/app.ts).
+ */
+export default async function handler(
+  req: import('node:http').IncomingMessage,
+  res: import('node:http').ServerResponse,
+): Promise<void> {
+  if (!cachedApp) {
+    cachedApp = buildApp().then(async (app) => {
+      await app.ready();
+      return app;
+    });
+  }
+  const app = await cachedApp;
+  app.server.emit('request', req, res);
+}
