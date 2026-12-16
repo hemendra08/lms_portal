@@ -6,7 +6,6 @@ import rateLimit from '@fastify/rate-limit';
 import fastifySwagger from '@fastify/swagger';
 import { checkDatabaseConnection } from '@learnsphere/db';
 import { HealthResponseSchema } from '@learnsphere/shared';
-import scalarFastifyApiReference from '@scalar/fastify-api-reference';
 import { fromNodeHeaders } from 'better-auth/node';
 import Fastify, {
   type FastifyInstance,
@@ -109,6 +108,7 @@ export async function buildApp(opts: FastifyServerOptions = {}): Promise<Fastify
 
   // Scalar interactive API reference documentation (disabled in production)
   if (process.env.NODE_ENV !== 'production') {
+    const { default: scalarFastifyApiReference } = await import('@scalar/fastify-api-reference');
     await app.register(scalarFastifyApiReference, {
       routePrefix: '/docs',
       configuration: {
