@@ -2,6 +2,7 @@
   "name": "@learnsphere/api",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "main": "./dist/index.mjs",
   "scripts": {
     "dev": "tsx watch src/index.ts",
