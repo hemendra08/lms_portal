@@ -23,14 +23,14 @@ import { and, asc, eq, inArray, max, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { logAuditEvent } from '../../tenancy/services/audit';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
 import {
   canEditCourse,
   canManageCurriculum,
   canViewCourse,
   canViewLesson,
-} from '../policies/course-policy';
+} from '../policies/course-policy.js';
 
 export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

@@ -29,19 +29,19 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { storage } from '../../../utils/storage';
-import { UploadValidationError } from '../../../utils/stream-upload';
-import { notifyAssignmentGraded } from '../../notifications/services/notification-service';
-import { requireTenantFeature } from '../../tenancy/policies/features';
-import { logAuditEvent } from '../../tenancy/services/audit';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { storage } from '../../../utils/storage.js';
+import { UploadValidationError } from '../../../utils/stream-upload.js';
+import { notifyAssignmentGraded } from '../../notifications/services/notification-service.js';
+import { requireTenantFeature } from '../../tenancy/policies/features.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
 import {
   canCreateAssignment,
   canGradeSubmission,
   canManageAssignment,
   canSubmitAssignment,
   canViewAssignment,
-} from '../policies/assignment-policy';
+} from '../policies/assignment-policy.js';
 
 function slugify(text: string): string {
   return text

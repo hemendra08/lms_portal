@@ -19,15 +19,15 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireAuth } from '../../../hooks/auth-context';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { rateLimitConfig } from '../../../config';
+import { requireAuth } from '../../../hooks/auth-context.js';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { rateLimitConfig } from '../../../config.js';
 import {
   notifyMembershipDecision,
   notifyMembershipRequestSubmitted,
-} from '../../notifications/services/notification-service';
-import { canAssignRole, canReviewMembershipRequests } from '../policies/tenancy';
-import { logAuditEvent } from '../services/audit';
+} from '../../notifications/services/notification-service.js';
+import { canAssignRole, canReviewMembershipRequests } from '../policies/tenancy.js';
+import { logAuditEvent } from '../services/audit.js';
 
 export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

@@ -28,16 +28,16 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { notifyQuizResult } from '../../notifications/services/notification-service';
-import { requireTenantFeature } from '../../tenancy/policies/features';
-import { logAuditEvent } from '../../tenancy/services/audit';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { notifyQuizResult } from '../../notifications/services/notification-service.js';
+import { requireTenantFeature } from '../../tenancy/policies/features.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
 import {
   canAccessQuizAttempt,
   canManageQuiz,
   canStartQuizAttempt,
   gradeQuizSubmission,
-} from '../policies/quiz-policy';
+} from '../policies/quiz-policy.js';
 
 export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

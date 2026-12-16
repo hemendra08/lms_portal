@@ -2,8 +2,8 @@ import { db } from '@learnsphere/db';
 import * as schema from '@learnsphere/db/schema';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { authSecret } from '../config';
-import { emailService } from '../modules/notifications/services/email-service';
+import { authSecret } from '../config.js';
+import { emailService } from '../modules/notifications/services/email-service.js';
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:4000',

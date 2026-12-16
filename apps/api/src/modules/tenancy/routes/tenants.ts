@@ -19,19 +19,19 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { rateLimitConfig } from '../../../config';
-import { requireAuth } from '../../../hooks/auth-context';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { auth } from '../../../plugins/auth';
-import { emailService } from '../../notifications/services/email-service';
+import { rateLimitConfig } from '../../../config.js';
+import { requireAuth } from '../../../hooks/auth-context.js';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { auth } from '../../../plugins/auth.js';
+import { emailService } from '../../notifications/services/email-service.js';
 import {
   canAssignRole,
   canInviteMembers,
   canManageOrganization,
   canUpdateMemberRole,
   canViewMembers,
-} from '../policies/tenancy';
-import { logAuditEvent } from '../services/audit';
+} from '../policies/tenancy.js';
+import { logAuditEvent } from '../services/audit.js';
 
 export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

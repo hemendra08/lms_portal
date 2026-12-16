@@ -10,8 +10,8 @@ import { and, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { requireAuth } from '../../../hooks/auth-context';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
+import { requireAuth } from '../../../hooks/auth-context.js';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
 
 export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

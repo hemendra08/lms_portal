@@ -19,25 +19,25 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
-import { authSecret, rateLimitConfig } from './config';
-import { authenticateSession } from './hooks/auth-context';
-import { assignmentRoutes } from './modules/assessment/routes/assignments';
-import { attemptRoutes } from './modules/assessment/routes/attempts';
-import { quizRoutes } from './modules/assessment/routes/quizzes';
-import { courseRoutes } from './modules/catalog/routes/courses';
-import { curriculumRoutes } from './modules/catalog/routes/curriculum';
-import { resourceRoutes } from './modules/catalog/routes/resources';
-import { enrollmentRoutes } from './modules/enrollment/routes/enrollment';
-import { progressRoutes } from './modules/enrollment/routes/progress';
-import { instructorDashboardRoutes } from './modules/instructor/routes/dashboard';
-import { announcementRoutes } from './modules/notifications/routes/announcements';
-import { notificationRoutes } from './modules/notifications/routes/notifications';
-import { notificationPreferencesRoutes } from './modules/notifications/routes/preferences';
-import { analyticsRoutes } from './modules/tenancy/routes/analytics';
-import { discoveryRoutes } from './modules/tenancy/routes/discovery';
-import { membershipRequestRoutes } from './modules/tenancy/routes/requests';
-import { tenancyRoutes } from './modules/tenancy/routes/tenants';
-import { auth } from './plugins/auth';
+import { authSecret, rateLimitConfig } from './config.js';
+import { authenticateSession } from './hooks/auth-context.js';
+import { assignmentRoutes } from './modules/assessment/routes/assignments.js';
+import { attemptRoutes } from './modules/assessment/routes/attempts.js';
+import { quizRoutes } from './modules/assessment/routes/quizzes.js';
+import { courseRoutes } from './modules/catalog/routes/courses.js';
+import { curriculumRoutes } from './modules/catalog/routes/curriculum.js';
+import { resourceRoutes } from './modules/catalog/routes/resources.js';
+import { enrollmentRoutes } from './modules/enrollment/routes/enrollment.js';
+import { progressRoutes } from './modules/enrollment/routes/progress.js';
+import { instructorDashboardRoutes } from './modules/instructor/routes/dashboard.js';
+import { announcementRoutes } from './modules/notifications/routes/announcements.js';
+import { notificationRoutes } from './modules/notifications/routes/notifications.js';
+import { notificationPreferencesRoutes } from './modules/notifications/routes/preferences.js';
+import { analyticsRoutes } from './modules/tenancy/routes/analytics.js';
+import { discoveryRoutes } from './modules/tenancy/routes/discovery.js';
+import { membershipRequestRoutes } from './modules/tenancy/routes/requests.js';
+import { tenancyRoutes } from './modules/tenancy/routes/tenants.js';
+import { auth } from './plugins/auth.js';
 
 const startTime = Date.now();
 

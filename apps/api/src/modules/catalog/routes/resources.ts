@@ -10,12 +10,12 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { verifyTenantContext } from '../../../hooks/tenant-context';
-import { storage } from '../../../utils/storage';
-import { UploadValidationError } from '../../../utils/stream-upload';
-import { requireTenantFeature } from '../../tenancy/policies/features';
-import { logAuditEvent } from '../../tenancy/services/audit';
-import { canManageCurriculum, canViewLesson } from '../policies/course-policy';
+import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { storage } from '../../../utils/storage.js';
+import { UploadValidationError } from '../../../utils/stream-upload.js';
+import { requireTenantFeature } from '../../tenancy/policies/features.js';
+import { logAuditEvent } from '../../tenancy/services/audit.js';
+import { canManageCurriculum, canViewLesson } from '../policies/course-policy.js';
 
 export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();

@@ -3,7 +3,7 @@ import { unlink } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { MultipartFile } from '@fastify/multipart';
-import { validateFileMagicBytes } from './file-signature';
+import { validateFileMagicBytes } from './file-signature.js';
 
 export class UploadValidationError extends Error {
   constructor(
