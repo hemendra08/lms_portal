@@ -150,13 +150,6 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                 );
               })}
           </nav>
-
-          {/* Footer */}
-          <div className="pt-4 border-t border-border text-xs text-muted-foreground">
-            <p className="truncate">
-              Role: <span className="font-semibold text-foreground">{userRole}</span>
-            </p>
-          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

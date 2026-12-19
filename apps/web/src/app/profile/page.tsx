@@ -72,21 +72,6 @@ export default function ProfilePage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="border-t border-border/50 pt-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-              <div className="rounded-lg bg-muted/40 p-3 space-y-1">
-                <p className="text-xs text-muted-foreground">User ID</p>
-                <p className="font-mono text-xs truncate">{user?.id || '—'}</p>
-              </div>
-              <div className="rounded-lg bg-muted/40 p-3 space-y-1">
-                <p className="text-xs text-muted-foreground">Session Authentication</p>
-                <div className="flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span>Better Auth (Active HTTP-Only Cookie)</span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
         </Card>
 
         {/* Organization Memberships Card */}
@@ -115,9 +100,6 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <p className="font-medium text-foreground text-sm">{org.organizationName}</p>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        /t/{org.organizationSlug}
-                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

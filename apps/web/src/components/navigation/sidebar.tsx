@@ -117,14 +117,6 @@ export function Sidebar({ tenantSlug, userRole = 'STUDENT' }: SidebarProps) {
             );
           })}
       </nav>
-
-      <div className="border-t border-border p-4">
-        <div className="rounded-lg bg-secondary/50 p-3 text-xs text-muted-foreground space-y-1">
-          <p className="font-semibold text-foreground">Tenant Context</p>
-          <p className="truncate">Slug: {tenantSlug}</p>
-          <p className="font-medium text-primary">Role: {userRole}</p>
-        </div>
-      </div>
     </aside>
   );
 }

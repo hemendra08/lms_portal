@@ -32,7 +32,6 @@ import {
   GraduationCap,
   PlayCircle,
   Search,
-  Sparkles,
   User,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -630,39 +629,8 @@ export default function TenantDashboardPage() {
             )}
           </div>
 
-          {/* 7. Upcoming Assessments & Milestone 12 Coming Soon Notice */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Card className="border-border">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    <span>Upcoming Assessments</span>
-                  </CardTitle>
-                  <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                    Milestone 12
-                  </Badge>
-                </div>
-                <CardDescription className="text-xs">
-                  Scheduled quizzes, multiple-choice tests, and project evaluations.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="rounded-lg border border-dashed p-6 text-center">
-                  <Calendar className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                  <p className="text-xs font-semibold text-foreground">
-                    No upcoming quizzes scheduled
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-1 max-w-xs mx-auto">
-                    Assessment and Quiz engine will be delivered in Milestone 12. Quizzes assigned
-                    to your enrolled courses will appear here.
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* 8. Available Courses to Explore */}
-            <Card className="border-border">
+          {/* 7. Available Courses to Explore */}
+          <Card className="border-border">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base flex items-center gap-2">
@@ -714,21 +682,8 @@ export default function TenantDashboardPage() {
                 )}
               </CardContent>
             </Card>
-          </div>
         </>
       )}
-
-      {/* 9. Tenant Isolation Invariant Footer Badge */}
-      <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-muted-foreground border-t pt-4 gap-2">
-        <div className="flex items-center gap-1.5">
-          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <span>Tenant Context: {tenant?.name || tenantSlug}</span>
-          <span className="font-mono text-[11px]">
-            ({tenant?.id ? `id: ${tenant.id.substring(0, 12)}...` : ''})
-          </span>
-        </div>
-        <p className="text-[11px]">LearnSphere LMS Platform — Day-1 Strict Multi-Tenancy</p>
-      </div>
     </div>
   );
 }

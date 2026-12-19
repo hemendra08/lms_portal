@@ -306,7 +306,6 @@ export default function CourseDetailsPage() {
             <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
               {course.title}
             </h1>
-            <p className="font-mono text-xs text-muted-foreground">/courses/{course.slug}</p>
           </div>
         </div>
 
