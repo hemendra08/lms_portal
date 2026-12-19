@@ -267,9 +267,6 @@ export default function CoursesPage() {
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground z-10">
                     <GraduationCap className="h-4 w-4 text-primary" />
-                    <span className="font-mono text-[11px] truncate">
-                      /t/{tenantSlug}/courses/{course.slug}
-                    </span>
                   </div>
                 </div>
 

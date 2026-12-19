@@ -360,9 +360,6 @@ export default function OrganizationsPage() {
                         <CardTitle className="text-lg font-bold text-foreground group-hover:text-primary transition-colors">
                           {org.organizationName}
                         </CardTitle>
-                        <CardDescription className="font-mono text-xs text-muted-foreground mt-0.5">
-                          /t/{org.organizationSlug}
-                        </CardDescription>
                         {org.description && (
                           <p className="text-xs text-muted-foreground line-clamp-2 mt-2">
                             {org.description}
@@ -556,9 +553,6 @@ export default function OrganizationsPage() {
                               {org.name}
                             </CardTitle>
                             <div className="flex items-center gap-2 mt-1">
-                              <span className="font-mono text-xs text-muted-foreground">
-                                /t/{org.slug}
-                              </span>
                               <Badge variant="secondary" className="text-[10px] font-medium">
                                 {ORGANIZATION_TYPE_CONFIGS[org.organizationType]?.label ||
                                   org.organizationType}

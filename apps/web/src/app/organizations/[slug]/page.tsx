@@ -151,9 +151,6 @@ export default function PublicOrganizationProfilePage() {
                 <CardTitle className="text-2xl md:text-3xl font-extrabold text-foreground flex items-center gap-2">
                   <span>{org.name}</span>
                 </CardTitle>
-                <CardDescription className="font-mono text-xs text-muted-foreground mt-0.5">
-                  learnsphere.app/t/{org.slug}
-                </CardDescription>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

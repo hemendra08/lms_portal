@@ -39,7 +39,6 @@ import {
   Building,
   CheckCircle2,
   Compass,
-  Copy,
   FileCheck2,
   FileQuestion,
   FolderDown,
@@ -124,7 +123,6 @@ export default function TenantSettingsPage() {
     progressTracking: true,
   });
 
-  const [isCopied, setIsCopied] = React.useState(false);
   const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -146,14 +144,6 @@ export default function TenantSettingsPage() {
       }
     }
   }, [tenant]);
-
-  const handleCopySlug = () => {
-    if (tenant?.slug) {
-      navigator.clipboard.writeText(tenant.slug);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    }
-  };
 
   const handleTypeChange = (newType: OrganizationType) => {
     setOrganizationType(newType);
@@ -649,9 +639,9 @@ export default function TenantSettingsPage() {
             <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-start gap-3">
               <Shield className="h-5 w-5 text-primary shrink-0 mt-0.5" />
               <div className="text-xs">
-                <p className="font-semibold text-primary">Core Modules (Non-Disableable)</p>
+                <p className="font-semibold text-primary">Core Modules (Always Enabled)</p>
                 <p className="text-muted-foreground mt-0.5">
-                  Tenant Isolation, Multi-Tenant Auth, User Accounts, Course Management, and Member Rosters are architectural invariants and always active.
+                  User accounts, course management, and member rosters are core platform features and always remain active.
                 </p>
               </div>
             </div>
@@ -781,84 +771,6 @@ export default function TenantSettingsPage() {
         </Card>
       </form>
 
-      {/* Tenancy Technical Parameters (Immutable) */}
-      <Card className="border-border shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-lg font-bold flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            Tenancy Boundary Parameters
-          </CardTitle>
-          <CardDescription>
-            Permanent architectural parameters used for database isolation and route scoping.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            {/* Slug */}
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1.5">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                Workspace URL Slug
-              </span>
-              <div className="flex items-center justify-between gap-2">
-                <code className="text-xs font-mono font-bold text-foreground">
-                  /t/{tenant.slug}
-                </code>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleCopySlug}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {isCopied ? 'Copied!' : 'Copy'}
-                </Button>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Permanent Day-1 multi-tenancy identifier.
-              </p>
-            </div>
-
-            {/* Tenant ID */}
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1.5">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                Internal Tenant ID
-              </span>
-              <code className="text-xs font-mono font-medium text-foreground block truncate">
-                {tenant.id}
-              </code>
-              <p className="text-[11px] text-muted-foreground">
-                Composite foreign key scope for all courses, enrollments, and quiz attempts.
-              </p>
-            </div>
-
-            {/* Provisioned Date */}
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                Provisioned At
-              </span>
-              <span className="text-xs text-foreground font-medium">
-                {new Date(tenant.createdAt).toLocaleDateString(undefined, {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </span>
-            </div>
-
-            {/* Lifecycle Status */}
-            <div className="p-3.5 rounded-lg bg-muted/30 border border-border space-y-1">
-              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                Tenant Lifecycle Status
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-xs font-bold text-foreground">{tenant.status}</span>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

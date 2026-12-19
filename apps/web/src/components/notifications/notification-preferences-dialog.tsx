@@ -219,7 +219,7 @@ export function NotificationPreferencesDialog({
             <div className="flex items-start gap-2 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
               <ShieldCheck className="h-4 w-4 mt-0.5 text-primary shrink-0" />
               <span>
-                <strong>Mandatory Invariant:</strong> Security notices, organization membership decisions,
+                Security notices, organization membership decisions,
                 and invitation statuses cannot be disabled to protect your account safety.
               </span>
             </div>
