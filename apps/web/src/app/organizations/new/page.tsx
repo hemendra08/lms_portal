@@ -127,7 +127,7 @@ export default function NewOrganizationPage() {
             </div>
             <CardTitle className="text-2xl font-bold">Create New Organization</CardTitle>
             <CardDescription>
-              Set up an isolated multi-tenant workspace for your institution, company, or academy
+              Set up a learning space for your school, company, or academy
             </CardDescription>
           </CardHeader>
 
@@ -186,15 +186,12 @@ export default function NewOrganizationPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="org-slug">Workspace URL Identifier (Slug)</Label>
-                  <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                    <Sparkles className="h-3 w-3 text-primary" /> Auto-generated
+                  <Label htmlFor="org-slug">Organization Web Address</Label>
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Sparkles className="h-3 w-3 text-primary" /> Auto-filled
                   </span>
                 </div>
                 <div className="flex rounded-md shadow-sm border border-input bg-card overflow-hidden focus-within:ring-2 focus-within:ring-ring">
-                  <span className="flex select-none items-center px-3 text-xs text-muted-foreground bg-muted border-r border-border font-mono">
-                    /t/
-                  </span>
                   <input
                     id="org-slug"
                     type="text"
@@ -214,14 +211,11 @@ export default function NewOrganizationPage() {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Your team will access the workspace at:{' '}
-                  <span className="font-mono font-medium text-foreground">
-                    https://learnsphere.app/t/{slug || 'your-slug'}
-                  </span>
+                  Used as your organization&apos;s unique link (lowercase letters, numbers, and hyphens).
                 </p>
                 {isReserved && (
                   <p className="text-xs text-destructive font-medium">
-                    This slug is a reserved system keyword. Please pick a different one.
+                    This name is reserved. Please pick a different one.
                   </p>
                 )}
               </div>

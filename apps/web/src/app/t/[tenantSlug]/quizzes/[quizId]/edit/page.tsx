@@ -4,6 +4,7 @@ import { BulkImportQuestionsDialog } from '@/components/quizzes/bulk-import-ques
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -22,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import {
   useArchiveQuiz,
   useCreateQuizQuestion,
@@ -99,6 +101,10 @@ export default function QuizEditorPage() {
   const [settingsPassingScore, setSettingsPassingScore] = useState(70);
   const [settingsMaxAttempts, setSettingsMaxAttempts] = useState<number | undefined>();
   const [publishBannerError, setPublishBannerError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    { type: 'archive' } | { type: 'question'; id: string } | null
+  >(null);
+  const { toast } = useToast();
 
   // Open modal to add a new question
   const handleOpenAddQuestion = () => {
@@ -233,9 +239,17 @@ export default function QuizEditorPage() {
     if (!moved) return;
     reordered.splice(targetIndex, 0, moved);
 
-    await reorderQuestionsMutation.mutateAsync({
-      questionIds: reordered.map((q) => q.id),
-    });
+    try {
+      await reorderQuestionsMutation.mutateAsync({
+        questionIds: reordered.map((q) => q.id),
+      });
+    } catch (err) {
+      toast({
+        title: 'Failed to reorder questions',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
+    }
   };
 
   // Publish Quiz action
@@ -249,9 +263,27 @@ export default function QuizEditorPage() {
   };
 
   // Archive Quiz action
-  const handleArchive = async () => {
-    if (confirm('Are you sure you want to archive this quiz?')) {
-      await archiveMutation.mutateAsync();
+  const handleArchive = () => {
+    setConfirmAction({ type: 'archive' });
+  };
+
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+    try {
+      if (confirmAction.type === 'archive') {
+        await archiveMutation.mutateAsync();
+        toast({ title: 'Quiz archived' });
+      } else {
+        await deleteQuestionMutation.mutateAsync(confirmAction.id);
+        toast({ title: 'Question deleted' });
+      }
+      setConfirmAction(null);
+    } catch (err) {
+      toast({
+        title: 'Action failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
     }
   };
 
@@ -271,15 +303,20 @@ export default function QuizEditorPage() {
     try {
       await updateQuizMutation.mutateAsync({
         title: settingsTitle,
-        description: settingsDescription || undefined,
-        instructions: settingsInstructions || undefined,
-        timeLimitMinutes: settingsTimeLimit ? Number(settingsTimeLimit) : undefined,
+        description: settingsDescription.trim() || null,
+        instructions: settingsInstructions.trim() || null,
+        timeLimitMinutes: settingsTimeLimit ? Number(settingsTimeLimit) : null,
         passingScorePercentage: Number(settingsPassingScore),
-        maxAttempts: settingsMaxAttempts ? Number(settingsMaxAttempts) : undefined,
+        maxAttempts: settingsMaxAttempts ? Number(settingsMaxAttempts) : null,
       });
       setIsSettingsModalOpen(false);
+      toast({ title: 'Quiz settings saved' });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to update settings.');
+      toast({
+        title: 'Failed to update settings',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
     }
   };
 
@@ -543,11 +580,7 @@ export default function QuizEditorPage() {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                      onClick={() => {
-                        if (confirm('Delete this question?')) {
-                          deleteQuestionMutation.mutate(q.id);
-                        }
-                      }}
+                      onClick={() => setConfirmAction({ type: 'question', id: q.id })}
                       title="Delete Question"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -866,6 +899,22 @@ export default function QuizEditorPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={confirmAction?.type === 'archive' ? 'Archive this quiz?' : 'Delete this question?'}
+        description={
+          confirmAction?.type === 'archive'
+            ? 'Archived quizzes are hidden from new student attempts.'
+            : 'This question and its options will be permanently deleted.'
+        }
+        confirmLabel={confirmAction?.type === 'archive' ? 'Archive Quiz' : 'Delete Question'}
+        isPending={archiveMutation.isPending || deleteQuestionMutation.isPending}
+        onConfirm={handleConfirmAction}
+      />
     </div>
   );
 }

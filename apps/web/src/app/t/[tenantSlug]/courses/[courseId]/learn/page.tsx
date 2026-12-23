@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import type { ApiError } from '@/lib/api-client';
 import { useLessonDetails } from '@/lib/curriculum-query';
 import {
@@ -12,6 +13,7 @@ import {
   useRecordLessonAccess,
   useToggleLessonProgress,
 } from '@/lib/progress-query';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   ArrowLeft,
@@ -119,23 +121,24 @@ function StudentMarkdownViewer({ content }: { content: string }) {
  * Responsive Video Player Embed
  */
 function StudentVideoViewer({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl || safeUrl.startsWith('/')) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No video stream available for this lesson.
+        No valid video stream available for this lesson.
       </div>
     );
   }
 
-  let embedUrl = url;
-  if (url.includes('youtube.com/watch?v=')) {
-    const videoId = url.split('v=')[1]?.split('&')[0];
+  let embedUrl = safeUrl;
+  if (safeUrl.includes('youtube.com/watch?v=')) {
+    const videoId = safeUrl.split('v=')[1]?.split('&')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('youtu.be/')) {
-    const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('youtu.be/')) {
+    const videoId = safeUrl.split('youtu.be/')[1]?.split('?')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('vimeo.com/')) {
-    const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('vimeo.com/')) {
+    const videoId = safeUrl.split('vimeo.com/')[1]?.split('?')[0];
     embedUrl = `https://player.vimeo.com/video/${videoId}`;
   }
 
@@ -156,10 +159,11 @@ function StudentVideoViewer({ url }: { url: string }) {
  * Embedded PDF Document Viewer
  */
 function StudentDocumentViewer({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No document attachment found for this lesson.
+        No valid document attachment found for this lesson.
       </div>
     );
   }
@@ -167,12 +171,12 @@ function StudentDocumentViewer({ url }: { url: string }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
-        <iframe src={url} title="Document Reader" className="w-full h-full border-0" />
+        <iframe src={safeUrl} title="Document Reader" className="w-full h-full border-0" />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span className="truncate">Source Reference: {url}</span>
+        <span className="truncate">Source Reference: {safeUrl}</span>
         <Button variant="outline" size="sm" asChild className="gap-1 h-7 text-xs">
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={safeUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="h-3 w-3" />
             <span>Open in New Tab</span>
           </a>
@@ -198,6 +202,7 @@ export default function StudentLearnPage() {
   // Active selected lesson
   const initialLessonId = searchParams.get('lesson');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(initialLessonId);
+  const { toast } = useToast();
 
   // Toggle progress mutation
   const toggleProgressMutation = useToggleLessonProgress(tenantSlug, courseId);
@@ -233,10 +238,11 @@ export default function StudentLearnPage() {
     return list;
   }, [playerData?.modules]);
 
-  // Automatically select initial lesson if none selected
+  // Select initial lesson or recover if ?lesson= points to an unavailable/draft lesson
   useEffect(() => {
-    if (!activeLessonId && allLessons.length > 0) {
-      // Resume at first incomplete lesson if available, else first lesson
+    if (allLessons.length === 0) return;
+    const isValidSelection = activeLessonId && allLessons.some((l) => l.id === activeLessonId);
+    if (!isValidSelection) {
       const firstIncomplete = allLessons.find((l) => !l.isCompleted);
       const targetId = firstIncomplete?.id || allLessons[0]?.id;
       if (targetId) {
@@ -245,13 +251,13 @@ export default function StudentLearnPage() {
     }
   }, [activeLessonId, allLessons]);
 
-  // Record lesson access for resume learning
+  // Record lesson access only for valid published lessons in loaded syllabus
   const recordAccess = recordAccessMutation.mutate;
   useEffect(() => {
-    if (activeLessonId) {
+    if (!playerError && activeLessonId && allLessons.some((l) => l.id === activeLessonId)) {
       recordAccess(activeLessonId);
     }
-  }, [activeLessonId, recordAccess]);
+  }, [activeLessonId, allLessons, playerError, recordAccess]);
 
   // Fetch full details of current active lesson
   const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
@@ -271,14 +277,22 @@ export default function StudentLearnPage() {
   const handleToggleCurrentLesson = async (markComplete: boolean) => {
     if (!activeLessonId) return;
 
-    await toggleProgressMutation.mutateAsync({
-      lessonId: activeLessonId,
-      data: { completed: markComplete },
-    });
+    try {
+      await toggleProgressMutation.mutateAsync({
+        lessonId: activeLessonId,
+        data: { completed: markComplete },
+      });
 
-    // If marked as complete and there is a next lesson, advance to next lesson
-    if (markComplete && nextLesson) {
-      setActiveLessonId(nextLesson.id);
+      // If marked as complete and there is a next lesson, advance to next lesson
+      if (markComplete && nextLesson) {
+        setActiveLessonId(nextLesson.id);
+      }
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Progress update failed',
+        description: err instanceof Error ? err.message : 'Unable to update lesson status.',
+      });
     }
   };
 
@@ -678,7 +692,7 @@ export default function StudentLearnPage() {
                             className="gap-1 h-8 text-xs shrink-0 ml-2"
                           >
                             <a
-                              href={res.url}
+                              href={sanitizeHref(res.url) || '#'}
                               target="_blank"
                               rel="noopener noreferrer"
                               download={res.resourceType === 'FILE_ATTACHMENT'}

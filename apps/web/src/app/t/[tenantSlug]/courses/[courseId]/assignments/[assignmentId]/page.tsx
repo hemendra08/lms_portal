@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import {
   Table,
   TableBody,
@@ -38,7 +39,7 @@ import {
   useUpdateAssignment,
 } from '@/lib/assignment-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
-import type { AssignmentSubmissionResponse } from '@learnsphere/shared';
+import { type AssignmentSubmissionResponse, sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   ArrowLeft,
@@ -92,8 +93,10 @@ export default function AssignmentDetailPage() {
   const requestResubmissionMutation = useRequestResubmission(tenantSlug, assignmentId);
 
   // Student submission form states
+  const { toast } = useToast();
   const [submissionText, setSubmissionText] = React.useState('');
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [showResubmitForm, setShowResubmitForm] = React.useState(false);
@@ -119,7 +122,19 @@ export default function AssignmentDetailPage() {
   const handlePublishToggle = async () => {
     if (!assignment) return;
     const nextStatus = assignment.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
-    await updateAssignmentMutation.mutateAsync({ status: nextStatus });
+    try {
+      await updateAssignmentMutation.mutateAsync({ status: nextStatus });
+      toast({
+        variant: 'success',
+        title: nextStatus === 'PUBLISHED' ? 'Assignment published' : 'Assignment moved to draft',
+      });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Status update failed',
+        description: err instanceof Error ? err.message : 'Unable to update assignment status.',
+      });
+    }
   };
 
   const handleStudentSubmit = async (e: React.FormEvent) => {
@@ -153,6 +168,9 @@ export default function AssignmentDetailPage() {
       });
       setSubmissionText('');
       setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       setShowResubmitForm(false);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to submit assignment');
@@ -460,7 +478,7 @@ export default function AssignmentDetailPage() {
                       variant="ghost"
                       className="h-6 text-[11px] ml-auto gap-1"
                     >
-                      <a href={activeSubmission.attachmentUrl || '#'} download>
+                      <a href={sanitizeHref(activeSubmission.attachmentUrl) || '#'} download>
                         <Download className="h-3 w-3" />
                         <span>Download</span>
                       </a>
@@ -511,14 +529,21 @@ export default function AssignmentDetailPage() {
                   {assignment.allowFileUploads && (
                     <div className="space-y-1">
                       <Label htmlFor="subFile" className="text-xs font-semibold">
-                        File Attachment (.pdf, .docx, .zip, .txt — Max {assignment.maxFileSizeMb}MB)
+                        File Attachment (
+                        {(assignment.allowedFileTypes || ['pdf', 'docx', 'zip', 'txt'])
+                          .map((t) => `.${t}`)
+                          .join(', ')}{' '}
+                        — Max {assignment.maxFileSizeMb}MB)
                       </Label>
                       <Input
+                        ref={fileInputRef}
                         id="subFile"
                         type="file"
                         onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                         className="text-xs h-9 cursor-pointer"
-                        accept=".pdf,.docx,.zip,.txt"
+                        accept={(assignment.allowedFileTypes || ['pdf', 'docx', 'zip', 'txt'])
+                          .map((t) => `.${t}`)
+                          .join(',')}
                       />
                     </div>
                   )}
@@ -636,7 +661,11 @@ export default function AssignmentDetailPage() {
                                 variant="ghost"
                                 className="h-7 text-xs px-2"
                               >
-                                <a href={sub.attachmentUrl} download title="Download Student File">
+                                <a
+                                  href={sanitizeHref(sub.attachmentUrl) || '#'}
+                                  download
+                                  title="Download Student File"
+                                >
                                   <Download className="h-3.5 w-3.5" />
                                 </a>
                               </Button>
@@ -645,6 +674,7 @@ export default function AssignmentDetailPage() {
                               size="sm"
                               variant="outline"
                               onClick={() => {
+                                setGradeError(null);
                                 setGradingSubmission(sub);
                                 setGradePoints(sub.gradePoints ?? assignment.maxPoints);
                                 setFeedback(sub.feedback ?? '');
@@ -658,6 +688,7 @@ export default function AssignmentDetailPage() {
                               size="sm"
                               variant="ghost"
                               onClick={() => {
+                                setRevisionError(null);
                                 setRevisionSubmission(sub);
                                 setRevisionFeedback('');
                               }}

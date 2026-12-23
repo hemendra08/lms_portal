@@ -13,7 +13,7 @@ import {
   useNotificationPreferences,
   useUpdateNotificationPreferences,
 } from '@/lib/notifications-query';
-import { Bell, Check, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Bell, Check, Loader2, ShieldCheck } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 interface NotificationPreferencesDialogProps {
@@ -37,6 +37,7 @@ export function NotificationPreferencesDialog({
   });
 
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (prefs) {
@@ -50,18 +51,33 @@ export function NotificationPreferencesDialog({
     }
   }, [prefs]);
 
+  useEffect(() => {
+    if (open) {
+      setSaveError(null);
+      setSavedSuccess(false);
+    }
+  }, [open]);
+
   const handleToggle = (key: keyof typeof formState) => {
     setFormState((prev) => ({ ...prev, [key]: !prev[key] }));
     setSavedSuccess(false);
+    setSaveError(null);
   };
 
   const handleSave = async () => {
-    await updateMutation.mutateAsync(formState);
-    setSavedSuccess(true);
-    setTimeout(() => {
-      setSavedSuccess(false);
-      onOpenChange(false);
-    }, 800);
+    setSaveError(null);
+    try {
+      await updateMutation.mutateAsync(formState);
+      setSavedSuccess(true);
+      setTimeout(() => {
+        setSavedSuccess(false);
+        onOpenChange(false);
+      }, 800);
+    } catch (err: unknown) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Failed to save notification preferences.',
+      );
+    }
   };
 
   return (
@@ -223,6 +239,13 @@ export function NotificationPreferencesDialog({
                 and invitation statuses cannot be disabled to protect your account safety.
               </span>
             </div>
+
+            {saveError && (
+              <div className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{saveError}</span>
+              </div>
+            )}
           </div>
         )}
 

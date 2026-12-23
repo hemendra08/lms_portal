@@ -11,6 +11,7 @@ import {
   useMarkNotificationRead,
 } from '@/lib/notifications-query';
 import type { NotificationType } from '@learnsphere/shared';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   Bell,
@@ -67,8 +68,9 @@ export default function GlobalNotificationsPage() {
     } catch {
       // Non-fatal
     }
-    if (linkUrl) {
-      router.push(linkUrl);
+    const safeUrl = sanitizeHref(linkUrl);
+    if (safeUrl) {
+      router.push(safeUrl);
     }
   };
 
@@ -80,13 +82,12 @@ export default function GlobalNotificationsPage() {
         return <Megaphone className="h-5 w-5 text-amber-500" />;
       case 'MEMBERSHIP':
         return <Users className="h-5 w-5 text-emerald-500" />;
-      case 'SYSTEM':
       default:
         return <ShieldAlert className="h-5 w-5 text-purple-500" />;
     }
   };
 
-  const getBadgeVariant = (type: string) => {
+  const getBadgeVariant = (type: string): 'default' | 'secondary' | 'outline' | 'destructive' => {
     switch (type) {
       case 'ACADEMIC':
         return 'default';
@@ -94,7 +95,6 @@ export default function GlobalNotificationsPage() {
         return 'secondary';
       case 'MEMBERSHIP':
         return 'outline';
-      case 'SYSTEM':
       default:
         return 'destructive';
     }
@@ -204,7 +204,9 @@ export default function GlobalNotificationsPage() {
             <AlertCircle className="h-10 w-10 text-destructive mx-auto" />
             <h3 className="text-lg font-semibold text-destructive">Failed to Load Notifications</h3>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              {(error as any)?.message || 'A network error occurred while loading your notifications.'}
+              {error instanceof Error
+                ? error.message
+                : 'A network error occurred while loading your notifications.'}
             </p>
             <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
               <RefreshCw className="h-4 w-4" /> Try Again
@@ -273,7 +275,7 @@ export default function GlobalNotificationsPage() {
                           </Badge>
                         )}
                         <Badge
-                          variant={getBadgeVariant(notification.type) as any}
+                          variant={getBadgeVariant(notification.type)}
                           className="text-[10px] px-1.5 py-0 capitalize"
                         >
                           {notification.type.toLowerCase()}

@@ -12,9 +12,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import {
   useAnnouncementDetails,
   useDeleteAnnouncement,
+  useUpdateAnnouncement,
 } from '@/lib/notifications-query';
 import { useUserOrganizations } from '@/lib/tenancy-query';
 import {
@@ -23,6 +25,7 @@ import {
   Calendar,
   Loader2,
   RefreshCw,
+  Send,
   Trash2,
   User,
 } from 'lucide-react';
@@ -46,19 +49,49 @@ export default function AnnouncementDetailPage() {
     announcementId,
   );
 
+  const { toast } = useToast();
   const deleteMutation = useDeleteAnnouncement(tenantSlug);
+  const updateMutation = useUpdateAnnouncement(tenantSlug, announcementId);
+
+  const handlePublishNow = async () => {
+    try {
+      await updateMutation.mutateAsync({ status: 'PUBLISHED', scheduledFor: null });
+      toast({
+        variant: 'success',
+        title: 'Announcement published',
+        description: 'Notification alerts are being sent to target members.',
+      });
+    } catch (err: unknown) {
+      toast({
+        variant: 'error',
+        title: 'Publish failed',
+        description: err instanceof Error ? err.message : 'Unable to publish announcement.',
+      });
+    }
+  };
 
   const handleDelete = async () => {
     try {
       await deleteMutation.mutateAsync(announcementId);
+      toast({
+        variant: 'success',
+        title: 'Announcement deleted',
+      });
       router.push(`/t/${tenantSlug}/announcements`);
-    } catch {
-      // Non-fatal
+    } catch (err: unknown) {
+      toast({
+        variant: 'error',
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Unable to delete announcement.',
+      });
     }
   };
 
   const isStaff = userRole === 'OWNER' || userRole === 'ADMIN';
-  const canDelete = isStaff; // In addition to author handled by backend policy
+  const isAuthor =
+    userRole === 'INSTRUCTOR' &&
+    Boolean(announcement && currentMembership?.id && announcement.authorMembershipId === currentMembership.id);
+  const canDelete = isStaff || isAuthor;
 
   // 1. Error state
   if (isError) {
@@ -74,7 +107,9 @@ export default function AnnouncementDetailPage() {
           <AlertCircle className="h-10 w-10 text-destructive mx-auto" />
           <h2 className="text-lg font-semibold text-destructive">Announcement Not Found</h2>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            {(error as any)?.message || 'This announcement does not exist or you do not have permission to view it.'}
+            {error instanceof Error
+              ? error.message
+              : 'This announcement does not exist or you do not have permission to view it.'}
           </p>
           <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="h-4 w-4" /> Try Again
@@ -112,14 +147,32 @@ export default function AnnouncementDetailPage() {
         </Button>
 
         {canDelete && (
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleteDialogOpen(true)}
-            className="gap-2"
-          >
-            <Trash2 className="h-4 w-4" /> Delete Announcement
-          </Button>
+          <div className="flex items-center gap-2">
+            {announcement.status !== 'PUBLISHED' && announcement.status !== 'ARCHIVED' && (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handlePublishNow}
+                disabled={updateMutation.isPending}
+                className="gap-2"
+              >
+                {updateMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                Publish Now
+              </Button>
+            )}
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleteDialogOpen(true)}
+              className="gap-2"
+            >
+              <Trash2 className="h-4 w-4" /> Delete Announcement
+            </Button>
+          </div>
         )}
       </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { CourseThumbnail } from '@/components/courses/course-thumbnail';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +22,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { useDropEnrollment, useMyLearning, useSelfEnroll } from '@/lib/enrollment-query';
+import { useToast } from '@/components/ui/toast';
+import { apiFetch } from '@/lib/api-client';
+import { useDropEnrollment, useMyLearning } from '@/lib/enrollment-query';
+import type { EnrollmentResponse } from '@learnsphere/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   BookOpen,
@@ -46,11 +51,15 @@ export default function MyLearningPage() {
   const [activeTab, setActiveTab] = useState<'ALL' | 'ACTIVE' | 'COMPLETED' | 'DROPPED'>('ALL');
   const [search, setSearch] = useState('');
 
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
   // Drop course modal state
   const [dropModalOpen, setDropModalOpen] = useState(false);
   const [selectedEnrollmentId, setSelectedEnrollmentId] = useState<string | null>(null);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [dropReason, setDropReason] = useState('');
+  const [reenrollingCourseId, setReenrollingCourseId] = useState<string | null>(null);
 
   const filterStatus = activeTab === 'ALL' ? undefined : activeTab;
   const {
@@ -63,7 +72,19 @@ export default function MyLearningPage() {
   });
 
   const dropMutation = useDropEnrollment(tenantSlug, selectedCourseId || '');
-  const reenrollMutation = useSelfEnroll(tenantSlug, selectedCourseId || '');
+  const reenrollMutation = useMutation({
+    mutationFn: async (courseId: string) => {
+      return apiFetch<EnrollmentResponse>(`/api/v1/t/${tenantSlug}/courses/${courseId}/enroll`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    },
+    onSuccess: (_res, courseId) => {
+      queryClient.invalidateQueries({ queryKey: ['my-learning', tenantSlug] });
+      queryClient.invalidateQueries({ queryKey: ['my-enrollment', tenantSlug, courseId] });
+      queryClient.invalidateQueries({ queryKey: ['roster', tenantSlug, courseId] });
+    },
+  });
 
   const handleOpenDropModal = (enrollmentId: string, courseId: string) => {
     setSelectedEnrollmentId(enrollmentId);
@@ -74,16 +95,44 @@ export default function MyLearningPage() {
 
   const handleConfirmDrop = async () => {
     if (!selectedEnrollmentId || !selectedCourseId) return;
-    await dropMutation.mutateAsync({
-      enrollmentId: selectedEnrollmentId,
-      data: { reason: dropReason.trim() || undefined },
-    });
-    setDropModalOpen(false);
+    try {
+      await dropMutation.mutateAsync({
+        enrollmentId: selectedEnrollmentId,
+        data: { reason: dropReason.trim() || undefined },
+      });
+      setDropModalOpen(false);
+      toast({
+        variant: 'success',
+        title: 'Course dropped',
+        description: 'Your enrollment status has been updated to Dropped.',
+      });
+    } catch (err: unknown) {
+      toast({
+        variant: 'error',
+        title: 'Failed to drop course',
+        description: err instanceof Error ? err.message : 'Unable to drop this course.',
+      });
+    }
   };
 
   const handleReenroll = async (courseId: string) => {
-    setSelectedCourseId(courseId);
-    await reenrollMutation.mutateAsync();
+    try {
+      setReenrollingCourseId(courseId);
+      await reenrollMutation.mutateAsync(courseId);
+      toast({
+        variant: 'success',
+        title: 'Re-enrolled in course',
+        description: 'Your course access is active again.',
+      });
+    } catch (err: unknown) {
+      toast({
+        variant: 'error',
+        title: 'Re-enrollment failed',
+        description: err instanceof Error ? err.message : 'Unable to re-enroll in this course.',
+      });
+    } finally {
+      setReenrollingCourseId(null);
+    }
   };
 
   const filteredEnrollments = (enrollments || []).filter((e) => {
@@ -225,40 +274,40 @@ export default function MyLearningPage() {
             return (
               <Card
                 key={enrollment.id}
-                className="flex flex-col overflow-hidden hover:shadow-md transition-shadow"
+                className="group flex flex-col justify-between overflow-hidden hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md transition-all"
               >
-                {/* Course Header Banner */}
-                <div className="h-28 bg-gradient-to-br from-primary/15 via-muted to-muted/60 p-4 flex flex-col justify-between border-b">
-                  <div className="flex items-center justify-between">
-                    <Badge variant="secondary" className="text-[11px] font-semibold tracking-wide">
-                      {course.category}
+                <CourseThumbnail title={course.title} thumbnailUrl={course.thumbnailUrl} />
+
+                {/* Top Category & Status Row */}
+                <div className="p-5 pb-0 flex items-center justify-between gap-2">
+                  <Badge variant="secondary" className="text-xs font-semibold">
+                    {course.category}
+                  </Badge>
+                  {enrollment.status === 'ACTIVE' && (
+                    <Badge className="bg-primary text-primary-foreground gap-1 text-xs">
+                      <Clock className="h-3 w-3" />
+                      <span>In Progress</span>
                     </Badge>
-                    {enrollment.status === 'ACTIVE' && (
-                      <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-[11px]">
-                        <Clock className="h-3 w-3" />
-                        <span>In Progress</span>
-                      </Badge>
-                    )}
-                    {enrollment.status === 'COMPLETED' && (
-                      <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-[11px]">
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Completed</span>
-                      </Badge>
-                    )}
-                    {enrollment.status === 'DROPPED' && (
-                      <Badge
-                        variant="outline"
-                        className="border-destructive text-destructive gap-1 text-[11px]"
-                      >
-                        <span>Dropped</span>
-                      </Badge>
-                    )}
-                  </div>
+                  )}
+                  {enrollment.status === 'COMPLETED' && (
+                    <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-xs">
+                      <CheckCircle2 className="h-3 w-3" />
+                      <span>Completed</span>
+                    </Badge>
+                  )}
+                  {enrollment.status === 'DROPPED' && (
+                    <Badge
+                      variant="outline"
+                      className="border-destructive text-destructive gap-1 text-xs"
+                    >
+                      <span>Dropped</span>
+                    </Badge>
+                  )}
                 </div>
 
                 {/* Course Body */}
-                <CardHeader className="p-4 pb-2">
-                  <CardTitle className="text-base font-bold line-clamp-1">
+                <CardHeader className="p-5 pt-4 pb-2">
+                  <CardTitle className="text-lg font-bold line-clamp-1">
                     <Link
                       href={`/t/${tenantSlug}/courses/${course.id}`}
                       className="hover:text-primary transition-colors"
@@ -266,12 +315,12 @@ export default function MyLearningPage() {
                       {course.title}
                     </Link>
                   </CardTitle>
-                  <CardDescription className="line-clamp-2 text-xs">
+                  <CardDescription className="line-clamp-2 text-sm leading-relaxed">
                     {course.description || 'No description provided.'}
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-3">
+                <CardContent className="p-5 pt-2 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-3">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
@@ -357,9 +406,9 @@ export default function MyLearningPage() {
                       variant="outline"
                       className="w-full gap-1.5 text-primary hover:text-primary"
                       onClick={() => handleReenroll(course.id)}
-                      disabled={reenrollMutation.isPending}
+                      disabled={reenrollingCourseId === course.id}
                     >
-                      {reenrollMutation.isPending ? (
+                      {reenrollingCourseId === course.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <RotateCcw className="h-3.5 w-3.5" />

@@ -12,8 +12,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSession } from '@/lib/auth-client';
 import { usePublicOrganizationProfile } from '@/lib/tenancy-query';
-import { ORGANIZATION_TYPE_CONFIGS } from '@learnsphere/shared';
+import { ORGANIZATION_TYPE_CONFIGS, sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   ArrowLeft,
@@ -24,8 +25,6 @@ import {
   Globe,
   Lock,
   RefreshCw,
-  Shield,
-  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -36,8 +35,18 @@ export default function PublicOrganizationProfilePage() {
   const params = useParams();
   const slug = (params.slug as string) || '';
 
+  const { data: session } = useSession();
   const { data: org, isLoading, isError, error, refetch } = usePublicOrganizationProfile(slug);
   const [isJoinModalOpen, setIsJoinModalOpen] = React.useState(false);
+  const safeLogoUrl = sanitizeHref(org?.logo);
+
+  const handleJoinAction = () => {
+    if (!session?.user) {
+      router.push(`/login?redirect=${encodeURIComponent(`/organizations/${slug}`)}`);
+      return;
+    }
+    setIsJoinModalOpen(true);
+  };
 
   // 1. Loading State
   if (isLoading) {
@@ -120,7 +129,7 @@ export default function PublicOrganizationProfilePage() {
           </Button>
 
           <Badge variant="outline" className="text-xs capitalize font-medium">
-            {org.visibility.toLowerCase()} Workspace
+            {org.visibility.toLowerCase()}
           </Badge>
         </div>
 
@@ -128,17 +137,17 @@ export default function PublicOrganizationProfilePage() {
         <Card className="border-border shadow-lg overflow-hidden">
           <div className="h-28 bg-gradient-to-r from-primary/15 via-primary/5 to-transparent border-b border-border/50 relative">
             <div className="absolute -bottom-8 left-6">
-              {org.logo ? (
+              {safeLogoUrl ? (
                 <img
-                  src={org.logo}
+                  src={safeLogoUrl}
                   alt={org.name}
-                  className="h-18 w-18 rounded-2xl object-contain border-4 border-card bg-card shadow-md"
+                  className="h-[72px] w-[72px] rounded-2xl object-contain border-4 border-card bg-card shadow-md"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
                 />
               ) : (
-                <div className="h-18 w-18 rounded-2xl bg-primary text-primary-foreground font-extrabold text-2xl flex items-center justify-center border-4 border-card shadow-md">
+                <div className="h-[72px] w-[72px] rounded-2xl bg-primary text-primary-foreground font-extrabold text-2xl flex items-center justify-center border-4 border-card shadow-md">
                   {org.name.substring(0, 1).toUpperCase()}
                 </div>
               )}
@@ -186,41 +195,16 @@ export default function PublicOrganizationProfilePage() {
                 About the Organization
               </h3>
               <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-line">
-                {org.description || 'This organization has not published a detailed bio.'}
+                {org.description || 'No description provided yet.'}
               </p>
             </div>
 
-            {/* Type Overview Details */}
-            {typeConfig && (
-              <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  <span>Program Structure & Domain Vocabulary</span>
-                </div>
-                <p className="text-xs text-muted-foreground">{typeConfig.description}</p>
-                <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                  <div className="p-2 rounded bg-background border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Learner Term</span>
-                    <span className="font-medium text-foreground">{typeConfig.studentLabel}</span>
-                  </div>
-                  <div className="p-2 rounded bg-background border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Instructor Term</span>
-                    <span className="font-medium text-foreground">{typeConfig.instructorLabel}</span>
-                  </div>
-                  <div className="p-2 rounded bg-background border border-border/60">
-                    <span className="text-[10px] text-muted-foreground block">Curriculum Term</span>
-                    <span className="font-medium text-foreground">{typeConfig.courseLabel}</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Key Information Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-card">
                 <Globe className="h-4 w-4 text-primary shrink-0" />
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">Primary Language</span>
+                  <span className="text-muted-foreground block text-xs">Language</span>
                   <span className="font-medium uppercase">{org.defaultLanguage || 'EN'}</span>
                 </div>
               </div>
@@ -228,7 +212,7 @@ export default function PublicOrganizationProfilePage() {
               <div className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-card">
                 <Clock className="h-4 w-4 text-primary shrink-0" />
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">Official Timezone</span>
+                  <span className="text-muted-foreground block text-xs">Timezone</span>
                   <span className="font-medium">{org.timezone || 'UTC'}</span>
                 </div>
               </div>
@@ -236,7 +220,7 @@ export default function PublicOrganizationProfilePage() {
               <div className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-card">
                 <Calendar className="h-4 w-4 text-primary shrink-0" />
                 <div>
-                  <span className="text-muted-foreground block text-[11px]">Member Since</span>
+                  <span className="text-muted-foreground block text-xs">Established</span>
                   <span className="font-medium">
                     {new Date(org.createdAt).toLocaleDateString(undefined, {
                       year: 'numeric',
@@ -244,14 +228,6 @@ export default function PublicOrganizationProfilePage() {
                       day: 'numeric',
                     })}
                   </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 p-3 rounded-lg border border-border/60 bg-card">
-                <Shield className="h-4 w-4 text-primary shrink-0" />
-                <div>
-                  <span className="text-muted-foreground block text-[11px]">Security Isolation</span>
-                  <span className="font-medium">Tenant Isolated (Composite Key)</span>
                 </div>
               </div>
             </div>
@@ -306,7 +282,7 @@ export default function PublicOrganizationProfilePage() {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => setIsJoinModalOpen(true)}
+                  onClick={handleJoinAction}
                   className="gap-2 min-w-[160px]"
                   variant={isOpenJoin ? 'default' : 'secondary'}
                 >

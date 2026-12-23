@@ -40,6 +40,7 @@ export function BulkImportMembersDialog({ tenantSlug, isOwner }: BulkImportMembe
   const [sendWelcomeEmail, setSendWelcomeEmail] = React.useState(true);
   const [result, setResult] = React.useState<BulkMemberImportResult | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const bulkImport = useBulkImportMembers(tenantSlug);
 
@@ -133,6 +134,9 @@ export function BulkImportMembersDialog({ tenantSlug, isOwner }: BulkImportMembe
     setParseErrors([]);
     setResult(null);
     setSubmitError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -173,6 +177,7 @@ export function BulkImportMembersDialog({ tenantSlug, isOwner }: BulkImportMembe
           <div className="space-y-2">
             <Label htmlFor="bulk-members-csv">Select CSV File</Label>
             <Input
+              ref={fileInputRef}
               id="bulk-members-csv"
               type="file"
               accept=".csv,text/csv"

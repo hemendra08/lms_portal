@@ -15,6 +15,7 @@ import {
   useTenantNotifications,
   useTenantUnreadCount,
 } from '@/lib/notifications-query';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   Bell,
   BookOpen,
@@ -40,16 +41,21 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   // Queries: scoped to tenant if provided, else global
-  const { data: tenantUnread } = useTenantUnreadCount(tenantSlug || '');
-  const { data: globalUnread } = useGlobalUnreadCount();
+  const isTenantMode = Boolean(tenantSlug);
+  const { data: tenantUnread } = useTenantUnreadCount(tenantSlug || '', { enabled: isTenantMode });
+  const { data: globalUnread } = useGlobalUnreadCount({ enabled: !isTenantMode });
 
   const unreadCount = tenantSlug ? tenantUnread?.count ?? 0 : globalUnread?.count ?? 0;
 
   const { data: tenantNotifs, isLoading: tenantLoading } = useTenantNotifications(
     tenantSlug || '',
     { limit: 5 },
+    { enabled: isTenantMode },
   );
-  const { data: globalNotifs, isLoading: globalLoading } = useGlobalNotifications({ limit: 5 });
+  const { data: globalNotifs, isLoading: globalLoading } = useGlobalNotifications(
+    { limit: 5 },
+    { enabled: !isTenantMode },
+  );
 
   const notifications = tenantSlug ? tenantNotifs?.items : globalNotifs?.items;
   const isLoading = tenantSlug ? tenantLoading : globalLoading;
@@ -64,9 +70,10 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
       // Non-blocking
     }
 
-    if (linkUrl) {
+    const safeHref = sanitizeHref(linkUrl);
+    if (safeHref) {
       setDropdownOpen(false);
-      router.push(linkUrl);
+      router.push(safeHref);
     }
   };
 
@@ -78,7 +85,6 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
         return <Megaphone className="h-4 w-4 text-amber-500 shrink-0" />;
       case 'MEMBERSHIP':
         return <Users className="h-4 w-4 text-emerald-500 shrink-0" />;
-      case 'SYSTEM':
       default:
         return <ShieldAlert className="h-4 w-4 text-purple-500 shrink-0" />;
     }
@@ -166,10 +172,11 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
               </div>
             ) : (
               notifications.map((n) => (
-                <div
+                <button
+                  type="button"
                   key={n.id}
                   onClick={() => handleNotificationClick(n.id, n.linkUrl)}
-                  className={`flex items-start gap-3 p-3 transition-colors cursor-pointer hover:bg-muted/50 ${
+                  className={`w-full text-left flex items-start gap-3 p-3 transition-colors cursor-pointer hover:bg-muted/50 ${
                     !n.isRead ? 'bg-primary/[0.03]' : ''
                   }`}
                 >
@@ -199,7 +206,7 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
                       })}
                     </p>
                   </div>
-                </div>
+                </button>
               ))
             )}
           </div>

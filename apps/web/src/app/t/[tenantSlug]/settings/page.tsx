@@ -1,6 +1,5 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -246,25 +245,14 @@ export default function TenantSettingsPage() {
   return (
     <div className="space-y-8 max-w-4xl mx-auto pb-12">
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-5">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
-            <Building className="h-7 w-7 text-primary" />
-            <span>Organization Settings & Management</span>
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Configure organization type, branding, localization, discoverability, and feature modules
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
-            {tenant.status}
-          </Badge>
-          <Badge variant="secondary" className="text-xs uppercase font-medium">
-            Your Role: {userRole}
-          </Badge>
-        </div>
+      <div className="border-b border-border pb-5">
+        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2.5">
+          <Building className="h-7 w-7 text-primary" />
+          <span>Organization Settings</span>
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Configure organization profile, language and timezone, privacy, and enabled features
+        </p>
       </div>
 
       {/* Role Notice (if not owner) */}
@@ -339,12 +327,9 @@ export default function TenantSettingsPage() {
                 </SelectContent>
               </Select>
               {currentTypeConfig && (
-                <div className="p-3 rounded-lg bg-muted/40 border border-border text-xs space-y-1 max-w-xl">
-                  <p className="font-medium text-foreground">{currentTypeConfig.description}</p>
-                  <p className="text-muted-foreground">
-                    Domain Terminology: <strong>{currentTypeConfig.instructorLabel}</strong> (Instructor), <strong>{currentTypeConfig.studentLabel}</strong> (Learner), <strong>{currentTypeConfig.courseLabel}</strong> (Course).
-                  </p>
-                </div>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  {currentTypeConfig.description}
+                </p>
               )}
             </div>
 
@@ -576,11 +561,11 @@ export default function TenantSettingsPage() {
               </Select>
               <p className="text-xs text-muted-foreground">
                 {visibility === 'PUBLIC' &&
-                  'Any authenticated user can find this organization in the platform directory.'}
+                  'Anyone signed in can find this organization in the directory.'}
                 {visibility === 'UNLISTED' &&
-                  'Hidden from directory search, but prospective members with the link can view the public profile.'}
+                  'Hidden from search, but people with the link can still view this organization.'}
                 {visibility === 'PRIVATE' &&
-                  'Completely hidden. Unenrolled users attempting to view the profile receive 404 Not Found.'}
+                  'Completely hidden. Only invited or existing members can access this organization.'}
               </p>
             </div>
 
@@ -607,7 +592,7 @@ export default function TenantSettingsPage() {
                     Open Join (Self-service join immediately as learner)
                   </SelectItem>
                   <SelectItem value="INVITE_ONLY">
-                    Invite Only (Restricted to tokenized invitations)
+                    Invite Only (Invited members only)
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -631,7 +616,7 @@ export default function TenantSettingsPage() {
               Configurable Educational Modules
             </CardTitle>
             <CardDescription>
-              Toggle optional learning modules for this organization. Disabled features are enforced across both backend API routes and client menus.
+              Choose which learning tools are enabled for this organization.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

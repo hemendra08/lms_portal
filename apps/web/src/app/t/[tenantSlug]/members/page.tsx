@@ -34,12 +34,15 @@ export default function MembersPage() {
 
   const { data: members, isLoading, isError, error, refetch } = useTenantMembers(tenantSlug);
   const { data: userOrgs } = useUserOrganizations();
-  const { data: pendingRequests } = useTenantMembershipRequests(tenantSlug, 'PENDING');
 
   const currentOrg = userOrgs?.find((org) => org.organizationSlug === tenantSlug);
   const userRole = currentOrg?.role || 'STUDENT';
   const isOwner = userRole === 'OWNER';
   const isOwnerOrAdmin = userRole === 'OWNER' || userRole === 'ADMIN';
+
+  const { data: pendingRequests } = useTenantMembershipRequests(tenantSlug, 'PENDING', {
+    enabled: isOwnerOrAdmin,
+  });
 
   const [activeTab, setActiveTab] = React.useState<'roster' | 'requests'>('roster');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -104,7 +107,7 @@ export default function MembersPage() {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage user roles, invitations, and membership requests within this tenant
+            Manage members, roles, invitations, and join requests in this organization
           </p>
         </div>
 

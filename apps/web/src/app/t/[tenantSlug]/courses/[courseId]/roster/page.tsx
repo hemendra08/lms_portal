@@ -3,6 +3,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -37,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useToast } from '@/components/ui/toast';
 import {
   useAssignEnrollment,
   useCourseRoster,
@@ -119,6 +121,8 @@ export default function CourseRosterPage() {
   const dropMutation = useDropEnrollment(tenantSlug, courseId);
   const updateStatusMutation = useUpdateEnrollmentStatus(tenantSlug, courseId);
   const deleteMutation = useDeleteEnrollment(tenantSlug, courseId);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const { toast } = useToast();
 
   // Filter members available for assignment (exclude actively enrolled members)
   const enrolledMemberIds = new Set(
@@ -134,14 +138,23 @@ export default function CourseRosterPage() {
     e.preventDefault();
     if (!selectedMemberId) return;
 
-    await assignMutation.mutateAsync({
-      learnerMembershipId: selectedMemberId,
-      reason: assignReason.trim() || undefined,
-    });
+    try {
+      await assignMutation.mutateAsync({
+        learnerMembershipId: selectedMemberId,
+        reason: assignReason.trim() || undefined,
+      });
 
-    setIsAssignOpen(false);
-    setSelectedMemberId('');
-    setAssignReason('');
+      setIsAssignOpen(false);
+      setSelectedMemberId('');
+      setAssignReason('');
+      toast({ variant: 'success', title: 'Student enrolled in course' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to enroll student',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   const handleOpenDrop = (enrollmentId: string, studentName: string) => {
@@ -152,28 +165,54 @@ export default function CourseRosterPage() {
 
   const handleConfirmDrop = async () => {
     if (!dropEnrollmentId) return;
-    await dropMutation.mutateAsync({
-      enrollmentId: dropEnrollmentId,
-      data: { reason: dropReason.trim() || undefined },
-    });
-    setDropEnrollmentId(null);
+    try {
+      await dropMutation.mutateAsync({
+        enrollmentId: dropEnrollmentId,
+        data: { reason: dropReason.trim() || undefined },
+      });
+      setDropEnrollmentId(null);
+      toast({ variant: 'success', title: 'Student dropped from course' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to drop student',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   const handleMarkStatus = async (
     enrollmentId: string,
     status: 'ACTIVE' | 'COMPLETED' | 'DROPPED',
   ) => {
-    await updateStatusMutation.mutateAsync({
-      enrollmentId,
-      data: { status },
-    });
+    try {
+      await updateStatusMutation.mutateAsync({
+        enrollmentId,
+        data: { status },
+      });
+      toast({ variant: 'success', title: `Enrollment marked as ${status.toLowerCase()}` });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to update enrollment status',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
-  const handleDelete = async (enrollmentId: string) => {
-    if (!confirm('Are you sure you want to permanently remove this student enrollment record?')) {
-      return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetId) return;
+    try {
+      await deleteMutation.mutateAsync(deleteTargetId);
+      setDeleteTargetId(null);
+      toast({ title: 'Enrollment record removed' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to remove enrollment',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
     }
-    await deleteMutation.mutateAsync(enrollmentId);
   };
 
   const handleOpenHistory = (enrollmentId: string, studentName: string) => {
@@ -480,7 +519,7 @@ export default function CourseRosterPage() {
 
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          onClick={() => handleDelete(e.id)}
+                          onClick={() => setDeleteTargetId(e.id)}
                           className="gap-2 cursor-pointer text-destructive focus:text-destructive"
                         >
                           <span>Remove Record</span>
@@ -807,6 +846,18 @@ export default function CourseRosterPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTargetId)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetId(null);
+        }}
+        title="Remove enrollment record?"
+        description="This will permanently remove this student's enrollment record from the course."
+        confirmLabel="Remove Record"
+        isPending={deleteMutation.isPending}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

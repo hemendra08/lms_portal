@@ -5,12 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api-client';
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useTenantNotifications,
 } from '@/lib/notifications-query';
 import type { NotificationType } from '@learnsphere/shared';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   Bell,
@@ -69,8 +71,9 @@ export default function TenantNotificationsPage() {
     } catch {
       // Non-fatal
     }
-    if (linkUrl) {
-      router.push(linkUrl);
+    const safeUrl = sanitizeHref(linkUrl);
+    if (safeUrl) {
+      router.push(safeUrl);
     }
   };
 
@@ -82,13 +85,12 @@ export default function TenantNotificationsPage() {
         return <Megaphone className="h-5 w-5 text-amber-500" />;
       case 'MEMBERSHIP':
         return <Users className="h-5 w-5 text-emerald-500" />;
-      case 'SYSTEM':
       default:
         return <ShieldAlert className="h-5 w-5 text-purple-500" />;
     }
   };
 
-  const getBadgeVariant = (type: string) => {
+  const getBadgeVariant = (type: string): 'default' | 'secondary' | 'outline' | 'destructive' => {
     switch (type) {
       case 'ACADEMIC':
         return 'default';
@@ -96,7 +98,6 @@ export default function TenantNotificationsPage() {
         return 'secondary';
       case 'MEMBERSHIP':
         return 'outline';
-      case 'SYSTEM':
       default:
         return 'destructive';
     }
@@ -104,7 +105,8 @@ export default function TenantNotificationsPage() {
 
   // 1. Error State
   if (isError) {
-    const isForbidden = (error as any)?.status === 403 || (error as any)?.status === 404;
+    const errStatus = error instanceof ApiError ? error.status : undefined;
+    const isForbidden = errStatus === 403 || errStatus === 404;
     return (
       <div className="flex-1 p-6 md:p-10 max-w-4xl mx-auto space-y-6">
         <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center space-y-3">
@@ -115,7 +117,9 @@ export default function TenantNotificationsPage() {
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
             {isForbidden
               ? 'You do not have active membership in this organization.'
-              : (error as any)?.message || 'A network error occurred while retrieving your notifications.'}
+              : error instanceof Error
+                ? error.message
+                : 'A network error occurred while retrieving your notifications.'}
           </p>
           {!isForbidden ? (
             <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
@@ -281,7 +285,7 @@ export default function TenantNotificationsPage() {
                       >
                         {notification.title}
                       </span>
-                      <Badge variant={getBadgeVariant(notification.type) as any} className="text-[10px] px-1.5 py-0 capitalize">
+                      <Badge variant={getBadgeVariant(notification.type)} className="text-[10px] px-1.5 py-0 capitalize">
                         {notification.type.toLowerCase()}
                       </Badge>
                     </div>
