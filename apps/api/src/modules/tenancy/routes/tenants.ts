@@ -9,13 +9,16 @@ import {
   InviteMemberSchema,
   MemberResponseSchema,
   ORGANIZATION_TYPE_CONFIGS,
+  type OrganizationFeatures,
   OrganizationResponseSchema,
+  type OrganizationType,
+  type OrganizationVisibility,
   UpdateMemberRoleSchema,
   UpdateOrganizationSchema,
   UserOrganizationResponseSchema,
   toCsv,
 } from '@learnsphere/shared';
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -174,11 +177,11 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         id: newOrg.id,
         name: newOrg.name,
         slug: newOrg.slug,
-        organizationType: (newOrg.organizationType || 'ONLINE_ACADEMY') as any,
+        organizationType: (newOrg.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
         logo: newOrg.logo,
         description: newOrg.description,
         status: newOrg.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
-        visibility: (newOrg.visibility || (newOrg.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
+        visibility: (newOrg.visibility || (newOrg.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as OrganizationVisibility,
         isDiscoverable: newOrg.isDiscoverable,
         membershipPolicy: newOrg.membershipPolicy as
           | 'INVITE_ONLY'
@@ -188,7 +191,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         timezone: newOrg.timezone || 'UTC',
         dateFormat: newOrg.dateFormat || 'YYYY-MM-DD',
         primaryColor: newOrg.primaryColor,
-        features: (newOrg.features as any) || initialFeatures,
+        features: (newOrg.features as OrganizationFeatures | null) || initialFeatures,
         createdAt: newOrg.createdAt.toISOString(),
       });
     },
@@ -247,7 +250,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           organizationId: r.organizationId,
           organizationName: r.organizationName,
           organizationSlug: r.organizationSlug,
-          organizationType: (r.organizationType || 'ONLINE_ACADEMY') as any,
+          organizationType: (r.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
           logo: r.logo,
           description: r.description,
           role: r.role as 'OWNER' | 'ADMIN' | 'INSTRUCTOR' | 'STUDENT',
@@ -287,11 +290,11 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         id: tenant.id,
         name: tenant.name,
         slug: tenant.slug,
-        organizationType: (tenant.organizationType || 'ONLINE_ACADEMY') as any,
+        organizationType: (tenant.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
         logo: tenant.logo,
         description: tenant.description,
         status: tenant.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
-        visibility: (tenant.visibility || (tenant.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
+        visibility: (tenant.visibility || (tenant.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as OrganizationVisibility,
         isDiscoverable: tenant.isDiscoverable,
         membershipPolicy: tenant.membershipPolicy as
           | 'INVITE_ONLY'
@@ -301,7 +304,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         timezone: tenant.timezone || 'UTC',
         dateFormat: tenant.dateFormat || 'YYYY-MM-DD',
         primaryColor: tenant.primaryColor,
-        features: (tenant.features as any) || {
+        features: (tenant.features as OrganizationFeatures | null) || {
           quizzes: true,
           assignments: true,
           resources: true,
@@ -396,9 +399,12 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
           progressTracking: true,
         };
         updateData.features = {
-          ...existingFeatures,
-          ...features,
-        } as any;
+          quizzes: features.quizzes ?? existingFeatures.quizzes ?? true,
+          assignments: features.assignments ?? existingFeatures.assignments ?? true,
+          resources: features.resources ?? existingFeatures.resources ?? true,
+          selfEnrollment: features.selfEnrollment ?? existingFeatures.selfEnrollment ?? true,
+          progressTracking: features.progressTracking ?? existingFeatures.progressTracking ?? true,
+        };
       }
 
       const [updated] = await db
@@ -427,11 +433,11 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         id: updated.id,
         name: updated.name,
         slug: updated.slug,
-        organizationType: (updated.organizationType || 'ONLINE_ACADEMY') as any,
+        organizationType: (updated.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
         logo: updated.logo,
         description: updated.description,
         status: updated.status as 'ACTIVE' | 'SUSPENDED' | 'ARCHIVED',
-        visibility: (updated.visibility || (updated.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as any,
+        visibility: (updated.visibility || (updated.isDiscoverable ? 'PUBLIC' : 'PRIVATE')) as OrganizationVisibility,
         isDiscoverable: updated.isDiscoverable,
         membershipPolicy: updated.membershipPolicy as
           | 'INVITE_ONLY'
@@ -441,7 +447,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
         timezone: updated.timezone || 'UTC',
         dateFormat: updated.dateFormat || 'YYYY-MM-DD',
         primaryColor: updated.primaryColor,
-        features: (updated.features as any) || {
+        features: (updated.features as OrganizationFeatures | null) || {
           quizzes: true,
           assignments: true,
           resources: true,
@@ -1052,6 +1058,7 @@ export const tenancyRoutes: FastifyPluginAsync = async (fastify) => {
             .onConflictDoUpdate({
               target: [tenantMemberships.organizationId, tenantMemberships.userId],
               set: {
+                role: sql`excluded.role`,
                 status: 'ACTIVE',
                 updatedAt: new Date(),
               },

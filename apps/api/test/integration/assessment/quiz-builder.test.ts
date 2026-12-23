@@ -83,17 +83,18 @@ describe('Assessment - Quiz Builder & Authoring Lifecycle', () => {
       payload: { token: tokenStud },
     });
 
-    // 3. Create a course in Tenant A
+    // 3. Create a course in Tenant A (created by instructorA so instructorA owns course editing rights)
     const resCourse = await app.inject({
       method: 'POST',
       url: `/api/v1/t/${slugA}/courses`,
-      headers: { authorization: ownerA.authHeader },
+      headers: { authorization: instructorA.authHeader },
       payload: {
         title: 'Cloud Architecture & Security',
         slug: 'cloud-architecture-and-security',
         category: 'ENGINEERING',
       },
     });
+    expect(resCourse.statusCode).toBe(201);
     courseId = JSON.parse(resCourse.payload).id;
   });
 

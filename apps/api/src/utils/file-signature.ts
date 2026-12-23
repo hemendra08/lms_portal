@@ -3,13 +3,18 @@
  * Returns true if valid or if extension does not require signature checks (e.g. .txt).
  */
 export function validateFileMagicBytes(buffer: Buffer, extWithDot: string): boolean {
-  if (buffer.length < 4) {
-    return false;
-  }
-
   const ext = extWithDot.toLowerCase().startsWith('.')
     ? extWithDot.toLowerCase().slice(1)
     : extWithDot.toLowerCase();
+
+  if (ext === 'txt' || ext === 'doc') {
+    // Plain text or legacy doc format can be shorter than 4 bytes
+    return buffer.length > 0;
+  }
+
+  if (buffer.length < 4) {
+    return false;
+  }
 
   switch (ext) {
     case 'pdf':

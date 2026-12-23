@@ -588,13 +588,21 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const quiz = await findTenantQuiz(tenant.id, quizId);
+      if (!quiz) {
+        return reply.status(404).send({
+          code: 'QUIZ_NOT_FOUND',
+          message: 'Quiz not found in this organization.',
+        });
+      }
+
       const [attempt] = await db
         .select()
         .from(quizAttempts)
         .where(
           and(
             eq(quizAttempts.tenantId, tenant.id),
-            eq(quizAttempts.quizId, quizId),
+            eq(quizAttempts.quizId, quiz.id),
             eq(quizAttempts.id, attemptId),
             eq(quizAttempts.learnerMembershipId, membership.id),
           ),
@@ -635,7 +643,7 @@ export const attemptRoutes: FastifyPluginAsync = async (fastify) => {
         .where(
           and(
             eq(quizQuestions.tenantId, tenant.id),
-            eq(quizQuestions.quizId, quizId),
+            eq(quizQuestions.quizId, quiz.id),
             eq(quizQuestions.id, questionId),
           ),
         )

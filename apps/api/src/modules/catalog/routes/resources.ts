@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { basename, extname } from 'node:path';
-import { type Course, type Lesson, contentResources, courses, db, lessons } from '@learnsphere/db';
+import {
+  type Course,
+  type Lesson,
+  type TenantMembership,
+  contentResources,
+  courseEnrollments,
+  courses,
+  db,
+  lessons,
+} from '@learnsphere/db';
 import {
   ApiErrorResponseSchema,
   CreateResourceSchema,
@@ -15,7 +24,7 @@ import { storage } from '../../../utils/storage.js';
 import { UploadValidationError } from '../../../utils/stream-upload.js';
 import { requireTenantFeature } from '../../tenancy/policies/features.js';
 import { logAuditEvent } from '../../tenancy/services/audit.js';
-import { canManageCurriculum, canViewLesson } from '../policies/course-policy.js';
+import { canEditCourse, canManageCurriculum, canViewLesson } from '../policies/course-policy.js';
 
 export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
@@ -41,6 +50,34 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
       .limit(1);
 
     return result ?? null;
+  }
+
+  /**
+   * Helper: Enforce enrollment (or authoring privileges) before returning lesson resources
+   */
+  async function canMemberAccessLesson(
+    tenantId: string,
+    membership: TenantMembership,
+    course: Course,
+    lessonStatus: string,
+  ): Promise<boolean> {
+    if (canEditCourse(membership, course)) {
+      return true;
+    }
+
+    const [enrollment] = await db
+      .select({ status: courseEnrollments.status })
+      .from(courseEnrollments)
+      .where(
+        and(
+          eq(courseEnrollments.tenantId, tenantId),
+          eq(courseEnrollments.courseId, course.id),
+          eq(courseEnrollments.learnerMembershipId, membership.id),
+        ),
+      )
+      .limit(1);
+
+    return canViewLesson(membership, course, lessonStatus, enrollment ?? null);
   }
 
   /**
@@ -90,10 +127,10 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      if (!canViewLesson(membership, pair.course, pair.lesson.status)) {
+      if (!(await canMemberAccessLesson(tenant.id, membership, pair.course, pair.lesson.status))) {
         return reply.status(403).send({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to view resources for this lesson',
+          code: 'ENROLLMENT_REQUIRED',
+          message: 'You must be enrolled in this course to view resources for this lesson',
         });
       }
 
@@ -392,10 +429,10 @@ export const resourceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      if (!canViewLesson(membership, pair.course, pair.lesson.status)) {
+      if (!(await canMemberAccessLesson(tenant.id, membership, pair.course, pair.lesson.status))) {
         return reply.status(403).send({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to access this resource',
+          code: 'ENROLLMENT_REQUIRED',
+          message: 'You must be enrolled in this course to access this resource',
         });
       }
 

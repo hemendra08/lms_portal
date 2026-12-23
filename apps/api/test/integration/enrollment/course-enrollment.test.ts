@@ -454,4 +454,46 @@ describe('Enrollment - Course Enrollment & Multi-Tenant Access Control', () => {
     });
     expect(resCross3.statusCode).toBe(404);
   });
+
+  it('11. Concurrent self-enrollment requests respect maxCapacity without exceeding seat limit', async () => {
+    const capRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Single Seat Seminar',
+        slug: `single-seat-${Date.now()}`,
+        category: 'ENGINEERING',
+        capacity: 1,
+      },
+    });
+    expect(capRes.statusCode).toBe(201);
+    const singleSeatCourseId = JSON.parse(capRes.payload).id;
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/t/${slugA}/courses/${singleSeatCourseId}`,
+      headers: { authorization: ownerA.authHeader },
+      payload: { status: 'PUBLISHED' },
+    });
+
+    const [r1, r2] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/t/${slugA}/courses/${singleSeatCourseId}/enroll`,
+        headers: { authorization: studentA1.authHeader },
+        payload: {},
+      }),
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/t/${slugA}/courses/${singleSeatCourseId}/enroll`,
+        headers: { authorization: studentA2.authHeader },
+        payload: {},
+      }),
+    ]);
+
+    const statuses = [r1.statusCode, r2.statusCode].sort((a, b) => a - b);
+    expect(statuses[0]).toBe(201);
+    expect(statuses[1]).toBe(400);
+  });
 });

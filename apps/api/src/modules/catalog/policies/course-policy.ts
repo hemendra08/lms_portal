@@ -52,12 +52,19 @@ export function canViewLesson(
   membership: TenantMembership,
   course: Course,
   lessonStatus: string,
+  enrollment?: { status: string } | null,
 ): boolean {
   if (membership.status !== 'ACTIVE') return false;
 
-  if (course.status === 'PUBLISHED' && lessonStatus === 'PUBLISHED') {
+  if (canEditCourse(membership, course)) {
     return true;
   }
 
-  return canEditCourse(membership, course);
+  if (course.status === 'PUBLISHED' && lessonStatus === 'PUBLISHED') {
+    return Boolean(
+      enrollment && (enrollment.status === 'ACTIVE' || enrollment.status === 'COMPLETED'),
+    );
+  }
+
+  return false;
 }

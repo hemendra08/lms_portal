@@ -26,6 +26,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { canEditCourse } from '../../catalog/policies/course-policy.js';
+import { requireTenantFeature } from '../../tenancy/policies/features.js';
 import { logAuditEvent } from '../../tenancy/services/audit.js';
 import { canAccessLearningPlayer, canViewStudentProgress } from '../policies/enrollment-policy.js';
 
@@ -59,7 +61,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/player',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: 'Get course player data including syllabus and learner completion state',
         tags: ['Enrollment'],
@@ -129,14 +131,24 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
 
       const moduleIds = modules.map((m) => m.id);
 
+      const isStaffViewer = canEditCourse(membership, course);
       let allLessons: Array<typeof lessons.$inferSelect> = [];
       if (moduleIds.length > 0) {
+        const lessonConditions = [
+          eq(lessons.tenantId, tenant.id),
+          inArray(lessons.moduleId, moduleIds),
+        ];
+        if (!isStaffViewer) {
+          lessonConditions.push(eq(lessons.status, 'PUBLISHED'));
+        }
         allLessons = await db
           .select()
           .from(lessons)
-          .where(and(eq(lessons.tenantId, tenant.id), inArray(lessons.moduleId, moduleIds)))
+          .where(and(...lessonConditions))
           .orderBy(asc(lessons.sortOrder));
       }
+
+      const visibleLessonIds = new Set(allLessons.map((l) => l.id));
 
       // Query completed lessons for this enrollment (if enrollment exists)
       const completedLessonIds = new Set<string>();
@@ -152,7 +164,9 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
             ),
           );
         for (const p of progressRows) {
-          completedLessonIds.add(p.lessonId);
+          if (visibleLessonIds.has(p.lessonId)) {
+            completedLessonIds.add(p.lessonId);
+          }
         }
       }
 
@@ -232,7 +246,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/progress',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: 'Get calculated learning completion percentage and lesson progress',
         tags: ['Enrollment'],
@@ -284,15 +298,22 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Total lessons
+      // Total published lessons
       const courseLessonList = await db
         .select({ id: lessons.id })
         .from(lessons)
-        .where(and(eq(lessons.tenantId, tenant.id), eq(lessons.courseId, course.id)));
+        .where(
+          and(
+            eq(lessons.tenantId, tenant.id),
+            eq(lessons.courseId, course.id),
+            eq(lessons.status, 'PUBLISHED'),
+          ),
+        );
 
       const totalLessons = courseLessonList.length;
+      const publishedLessonIds = new Set(courseLessonList.map((l) => l.id));
 
-      // Completed lessons
+      // Completed published lessons
       let completedLessonIds: string[] = [];
       if (enrollment) {
         const progressList = await db
@@ -305,7 +326,9 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
               eq(lessonProgress.completed, true),
             ),
           );
-        completedLessonIds = progressList.map((p) => p.lessonId);
+        completedLessonIds = progressList
+          .map((p) => p.lessonId)
+          .filter((id) => publishedLessonIds.has(id));
       }
 
       const completedLessons = completedLessonIds.length;
@@ -338,7 +361,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/access',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: 'Record that a learner accessed a lesson for resume learning tracking',
         tags: ['Enrollment'],
@@ -417,6 +440,13 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      if (!canEditCourse(membership, course) && lesson.status !== 'PUBLISHED') {
+        return reply.status(404).send({
+          code: 'LESSON_NOT_FOUND',
+          message: 'Lesson not found in this course.',
+        });
+      }
+
       const now = new Date();
 
       // Update enrollment last accessed lesson
@@ -456,7 +486,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.post(
     '/t/:tenantSlug/courses/:courseId/lessons/:lessonId/progress',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: 'Toggle or update lesson completion status and recalculate course progress',
         tags: ['Enrollment'],
@@ -541,6 +571,13 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      if (lesson.status !== 'PUBLISHED') {
+        return reply.status(404).send({
+          code: 'LESSON_NOT_FOUND',
+          message: 'Lesson not found in this course.',
+        });
+      }
+
       const now = new Date();
 
       // Query existing progress record
@@ -561,7 +598,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           .update(lessonProgress)
           .set({
             completed,
-            completedAt: completed ? now : existingProgress.completedAt,
+            completedAt: completed ? now : null,
             updatedAt: now,
           })
           .where(
@@ -574,7 +611,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           enrollmentId: enrollment.id,
           lessonId: lesson.id,
           completed,
-          completedAt: now,
+          completedAt: completed ? now : null,
         });
       }
 
@@ -600,13 +637,20 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           and(eq(courseEnrollments.tenantId, tenant.id), eq(courseEnrollments.id, enrollment.id)),
         );
 
-      // Recalculate course progress
+      // Recalculate course progress across published lessons
       const courseLessonList = await db
         .select({ id: lessons.id })
         .from(lessons)
-        .where(and(eq(lessons.tenantId, tenant.id), eq(lessons.courseId, course.id)));
+        .where(
+          and(
+            eq(lessons.tenantId, tenant.id),
+            eq(lessons.courseId, course.id),
+            eq(lessons.status, 'PUBLISHED'),
+          ),
+        );
 
       const totalLessons = courseLessonList.length;
+      const publishedLessonIds = new Set(courseLessonList.map((l) => l.id));
 
       const completedProgressRows = await db
         .select({ lessonId: lessonProgress.lessonId })
@@ -619,7 +663,9 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           ),
         );
 
-      const completedLessonIds = completedProgressRows.map((p) => p.lessonId);
+      const completedLessonIds = completedProgressRows
+        .map((p) => p.lessonId)
+        .filter((id) => publishedLessonIds.has(id));
       const completedLessons = completedLessonIds.length;
       const remainingLessons = Math.max(0, totalLessons - completedLessons);
       const progressPercentage =
@@ -723,7 +769,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/progress/history',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: "Get current learner's learning activity timeline in this course",
         tags: ['Enrollment'],
@@ -818,7 +864,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/t/:tenantSlug/courses/:courseId/enrollments/:enrollmentId/progress',
     {
-      preHandler: [verifyTenantContext],
+      preHandler: [verifyTenantContext, requireTenantFeature('progressTracking')],
       schema: {
         summary: "Instructor/Admin view of an enrolled student's detailed progress breakdown",
         tags: ['Enrollment'],
@@ -905,11 +951,17 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
       const allLessons = await db
         .select({ id: lessons.id, title: lessons.title })
         .from(lessons)
-        .where(and(eq(lessons.tenantId, tenant.id), eq(lessons.courseId, course.id)));
+        .where(
+          and(
+            eq(lessons.tenantId, tenant.id),
+            eq(lessons.courseId, course.id),
+            eq(lessons.status, 'PUBLISHED'),
+          ),
+        );
 
       const totalLessons = allLessons.length;
 
-      // Query completed lessons for this student
+      // Query completed published lessons for this student
       const progressRecords = await db
         .select({
           lessonId: lessonProgress.lessonId,
@@ -923,6 +975,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
           and(
             eq(lessonProgress.lessonId, lessons.id),
             eq(lessonProgress.tenantId, lessons.tenantId),
+            eq(lessons.status, 'PUBLISHED'),
           ),
         )
         .where(
@@ -996,7 +1049,7 @@ export const progressRoutes: FastifyPluginAsync = async (fastify) => {
         completedLessonsList: progressRecords.map((p) => ({
           lessonId: p.lessonId,
           title: p.title,
-          completedAt: p.completedAt.toISOString(),
+          completedAt: (p.completedAt ?? new Date()).toISOString(),
         })),
         recentActivity: activityRows.map((a) => ({
           id: a.history.id,

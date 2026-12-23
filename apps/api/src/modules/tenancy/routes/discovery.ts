@@ -4,6 +4,8 @@ import {
   DiscoverOrganizationsQuerySchema,
   DiscoverOrganizationsResponseSchema,
   DiscoverableOrgItemSchema,
+  type OrganizationType,
+  type OrganizationVisibility,
 } from '@learnsphere/shared';
 import { and, count, eq, ilike, inArray, or } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
@@ -130,10 +132,10 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
           id: o.id,
           name: o.name,
           slug: o.slug,
-          organizationType: (o.organizationType || 'ONLINE_ACADEMY') as any,
+          organizationType: (o.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
           logo: o.logo,
           description: o.description,
-          visibility: (o.visibility || 'PUBLIC') as any,
+          visibility: (o.visibility || 'PUBLIC') as OrganizationVisibility,
           membershipPolicy: o.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
           defaultLanguage: o.defaultLanguage || 'en',
           timezone: o.timezone || 'UTC',
@@ -160,27 +162,18 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
   app.get(
     '/organizations/discover/:slug',
     {
-      preHandler: [requireAuth],
       schema: {
         summary: 'Get public organization discovery profile',
         tags: ['Tenancy Discovery'],
         params: z.object({ slug: z.string() }),
         response: {
           200: DiscoverableOrgItemSchema,
-          401: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
         },
       },
     },
     async (request, reply) => {
       const user = request.user;
-      if (!user) {
-        return reply.status(401).send({
-          code: 'UNAUTHORIZED',
-          message: 'Authentication required',
-        });
-      }
-
       const { slug } = request.params;
 
       const [org] = await db
@@ -205,31 +198,36 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Check caller's active membership
-      const [membership] = await db
-        .select()
-        .from(tenantMemberships)
-        .where(
-          and(
-            eq(tenantMemberships.organizationId, org.id),
-            eq(tenantMemberships.userId, user.id),
-            eq(tenantMemberships.status, 'ACTIVE'),
-          ),
-        )
-        .limit(1);
+      let membership: { role: string } | undefined;
+      let pendingRequest: { id: string } | undefined;
 
-      // Check caller's pending request
-      const [pendingRequest] = await db
-        .select()
-        .from(tenantMembershipRequests)
-        .where(
-          and(
-            eq(tenantMembershipRequests.organizationId, org.id),
-            eq(tenantMembershipRequests.userId, user.id),
-            eq(tenantMembershipRequests.status, 'PENDING'),
-          ),
-        )
-        .limit(1);
+      if (user) {
+        const [foundMembership] = await db
+          .select({ role: tenantMemberships.role })
+          .from(tenantMemberships)
+          .where(
+            and(
+              eq(tenantMemberships.organizationId, org.id),
+              eq(tenantMemberships.userId, user.id),
+              eq(tenantMemberships.status, 'ACTIVE'),
+            ),
+          )
+          .limit(1);
+        membership = foundMembership;
+
+        const [foundPending] = await db
+          .select({ id: tenantMembershipRequests.id })
+          .from(tenantMembershipRequests)
+          .where(
+            and(
+              eq(tenantMembershipRequests.organizationId, org.id),
+              eq(tenantMembershipRequests.userId, user.id),
+              eq(tenantMembershipRequests.status, 'PENDING'),
+            ),
+          )
+          .limit(1);
+        pendingRequest = foundPending;
+      }
 
       let membershipStatus: 'ACTIVE_MEMBER' | 'REQUEST_PENDING' | 'NONE' = 'NONE';
       if (membership) {
@@ -242,10 +240,10 @@ export const discoveryRoutes: FastifyPluginAsync = async (fastify) => {
         id: org.id,
         name: org.name,
         slug: org.slug,
-        organizationType: (org.organizationType || 'ONLINE_ACADEMY') as any,
+        organizationType: (org.organizationType || 'ONLINE_ACADEMY') as OrganizationType,
         logo: org.logo,
         description: org.description,
-        visibility: (org.visibility || 'PUBLIC') as any,
+        visibility: (org.visibility || 'PUBLIC') as OrganizationVisibility,
         membershipPolicy: org.membershipPolicy as 'INVITE_ONLY' | 'REQUEST_APPROVAL' | 'OPEN_JOIN',
         defaultLanguage: org.defaultLanguage || 'en',
         timezone: org.timezone || 'UTC',

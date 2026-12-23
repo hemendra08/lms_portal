@@ -4,6 +4,7 @@ import {
   type Quiz,
   type QuizQuestion,
   type QuizQuestionOption,
+  courseEnrollments,
   courses,
   db,
   lessons,
@@ -34,6 +35,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context.js';
+import { canEditCourse } from '../../catalog/policies/course-policy.js';
 import { requireTenantFeature } from '../../tenancy/policies/features.js';
 import { logAuditEvent } from '../../tenancy/services/audit.js';
 import {
@@ -171,6 +173,12 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
             message: 'Assigned course not found in this organization.',
           });
         }
+        if (!canEditCourse(membership, course)) {
+          return reply.status(403).send({
+            code: 'FORBIDDEN',
+            message: 'You do not have permission to attach quizzes to this course.',
+          });
+        }
         courseTitle = course.title;
       }
 
@@ -187,6 +195,19 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.status(404).send({
             code: 'LESSON_NOT_FOUND',
             message: 'Assigned lesson not found in this organization.',
+          });
+        }
+        if (data.courseId && lesson.courseId !== data.courseId) {
+          return reply.status(400).send({
+            code: 'LESSON_COURSE_MISMATCH',
+            message: 'Assigned lesson does not belong to the selected course.',
+          });
+        }
+        const lessonCourse = await getQuizCourse(tenant.id, lesson.courseId);
+        if (!lessonCourse || !canEditCourse(membership, lessonCourse)) {
+          return reply.status(403).send({
+            code: 'FORBIDDEN',
+            message: 'You do not have permission to attach quizzes to this lesson.',
           });
         }
         lessonTitle = lesson.title;
@@ -272,6 +293,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const tenant = request.tenant;
+      const membership = request.membership;
       const query = request.query as {
         courseId?: string;
         lessonId?: string;
@@ -279,7 +301,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         search?: string;
       };
 
-      if (!tenant) {
+      if (!tenant || !membership) {
         return reply.status(404).send({
           code: 'ORGANIZATION_NOT_FOUND',
           message: 'Organization not found',
@@ -299,6 +321,8 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
           quiz: quizzes,
           authorName: users.name,
           courseTitle: courses.title,
+          courseStatus: courses.status,
+          courseInstructorMembershipId: courses.instructorMembershipId,
           lessonTitle: lessons.title,
         })
         .from(quizzes)
@@ -315,12 +339,44 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(...conditions))
         .orderBy(desc(quizzes.createdAt));
 
-      if (quizRows.length === 0) {
+      let visibleRows = quizRows;
+      if (!['OWNER', 'ADMIN'].includes(membership.role)) {
+        if (membership.role === 'INSTRUCTOR') {
+          visibleRows = quizRows.filter(
+            (r) =>
+              r.quiz.authorMembershipId === membership.id ||
+              (r.quiz.courseId !== null && r.courseInstructorMembershipId === membership.id) ||
+              (r.quiz.status === 'PUBLISHED' &&
+                (!r.quiz.courseId || r.courseStatus === 'PUBLISHED')),
+          );
+        } else {
+          const enrollments = await db
+            .select({ courseId: courseEnrollments.courseId })
+            .from(courseEnrollments)
+            .where(
+              and(
+                eq(courseEnrollments.tenantId, tenant.id),
+                eq(courseEnrollments.learnerMembershipId, membership.id),
+                inArray(courseEnrollments.status, ['ACTIVE', 'COMPLETED']),
+              ),
+            );
+          const enrolledCourseIds = new Set(enrollments.map((e) => e.courseId));
+
+          visibleRows = quizRows.filter(
+            (r) =>
+              r.quiz.status === 'PUBLISHED' &&
+              (!r.quiz.courseId ||
+                (r.courseStatus === 'PUBLISHED' && enrolledCourseIds.has(r.quiz.courseId))),
+          );
+        }
+      }
+
+      if (visibleRows.length === 0) {
         return reply.status(200).send([]);
       }
 
       // Query question counts and points
-      const quizIds = quizRows.map((r) => r.quiz.id);
+      const quizIds = visibleRows.map((r) => r.quiz.id);
       const questionStats = await db
         .select({
           quizId: quizQuestions.quizId,
@@ -337,7 +393,7 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       return reply.status(200).send(
-        quizRows.map((r) => ({
+        visibleRows.map((r) => ({
           id: r.quiz.id,
           tenantId: r.quiz.tenantId,
           courseId: r.quiz.courseId,
@@ -751,6 +807,16 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(eq(quizzes.tenantId, tenant.id), eq(quizzes.id, quiz.id)))
         .returning();
 
+      const [archivedStats] = await db
+        .select({
+          count: sql<number>`count(*)::int`,
+          points: sql<number>`coalesce(sum(${quizQuestions.points}), 0)::int`,
+        })
+        .from(quizQuestions)
+        .where(
+          and(eq(quizQuestions.tenantId, tenant.id), eq(quizQuestions.quizId, archivedQuiz.id)),
+        );
+
       return reply.status(200).send({
         id: archivedQuiz.id,
         tenantId: archivedQuiz.tenantId,
@@ -767,8 +833,8 @@ export const quizRoutes: FastifyPluginAsync = async (fastify) => {
         shuffleQuestions: archivedQuiz.shuffleQuestions,
         showCorrectAnswersOnSubmission: archivedQuiz.showCorrectAnswersOnSubmission,
         authorMembershipId: archivedQuiz.authorMembershipId,
-        totalQuestions: 0,
-        totalPoints: 0,
+        totalQuestions: archivedStats?.count ?? 0,
+        totalPoints: archivedStats?.points ?? 0,
         createdAt: archivedQuiz.createdAt.toISOString(),
         updatedAt: archivedQuiz.updatedAt.toISOString(),
       });

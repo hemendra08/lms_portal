@@ -31,6 +31,106 @@ import { notifyAnnouncementPublished } from '../services/notification-service.js
 export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
+  async function dispatchAnnouncementNotifications(params: {
+    tenantId: string;
+    orgSlug: string;
+    announcementId: string;
+    title: string;
+    content: string;
+    courseId: string | null;
+    targetAudience: string;
+    authorMembershipId: string;
+    logger: Parameters<typeof notifyAnnouncementPublished>[0]['logger'];
+  }): Promise<void> {
+    let recipientUserIds: string[] = [];
+
+    if (params.courseId) {
+      if (params.targetAudience === 'INSTRUCTORS_ONLY') {
+        const [course] = await db
+          .select({ instructorMembershipId: courses.instructorMembershipId })
+          .from(courses)
+          .where(and(eq(courses.tenantId, params.tenantId), eq(courses.id, params.courseId)))
+          .limit(1);
+
+        if (course?.instructorMembershipId) {
+          const [inst] = await db
+            .select({ userId: tenantMemberships.userId, membershipId: tenantMemberships.id })
+            .from(tenantMemberships)
+            .where(
+              and(
+                eq(tenantMemberships.id, course.instructorMembershipId),
+                eq(tenantMemberships.organizationId, params.tenantId),
+                eq(tenantMemberships.status, 'ACTIVE'),
+              ),
+            )
+            .limit(1);
+          if (inst && inst.membershipId !== params.authorMembershipId) {
+            recipientUserIds = [inst.userId];
+          }
+        }
+      } else {
+        const enrolled = await db
+          .select({
+            userId: tenantMemberships.userId,
+            membershipId: tenantMemberships.id,
+          })
+          .from(courseEnrollments)
+          .innerJoin(
+            tenantMemberships,
+            eq(courseEnrollments.learnerMembershipId, tenantMemberships.id),
+          )
+          .where(
+            and(
+              eq(courseEnrollments.tenantId, params.tenantId),
+              eq(courseEnrollments.courseId, params.courseId),
+              inArray(courseEnrollments.status, ['ACTIVE', 'COMPLETED']),
+              eq(tenantMemberships.status, 'ACTIVE'),
+            ),
+          );
+        recipientUserIds = enrolled
+          .filter((e) => e.membershipId !== params.authorMembershipId)
+          .map((e) => e.userId);
+      }
+    } else {
+      const roleCondition =
+        params.targetAudience === 'STUDENTS_ONLY'
+          ? inArray(tenantMemberships.role, ['STUDENT', 'LEARNER'])
+          : params.targetAudience === 'INSTRUCTORS_ONLY'
+            ? inArray(tenantMemberships.role, ['OWNER', 'ADMIN', 'INSTRUCTOR'])
+            : undefined;
+
+      const conditions = [
+        eq(tenantMemberships.organizationId, params.tenantId),
+        eq(tenantMemberships.status, 'ACTIVE'),
+      ];
+      if (roleCondition) conditions.push(roleCondition);
+
+      const members = await db
+        .select({
+          userId: tenantMemberships.userId,
+          membershipId: tenantMemberships.id,
+        })
+        .from(tenantMemberships)
+        .where(and(...conditions));
+
+      recipientUserIds = members
+        .filter((m) => m.membershipId !== params.authorMembershipId)
+        .map((m) => m.userId);
+    }
+
+    if (recipientUserIds.length > 0) {
+      await notifyAnnouncementPublished({
+        recipientUserIds: Array.from(new Set(recipientUserIds)),
+        announcementTitle: params.title,
+        announcementId: params.announcementId,
+        snippet: params.content,
+        orgSlug: params.orgSlug,
+        tenantId: params.tenantId,
+        logger: params.logger,
+      });
+    }
+  }
+
   /**
    * 1. List Announcements in Active Tenant
    */
@@ -66,16 +166,38 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
       const offset = (page - 1) * limit;
 
       // 1. Just-in-time publication sweep for scheduled announcements
-      await db
+      const dueScheduled = await db
         .update(announcements)
-        .set({ status: 'PUBLISHED', publishedAt: new Date() })
+        .set({ status: 'PUBLISHED', publishedAt: new Date(), updatedAt: new Date() })
         .where(
           and(
             eq(announcements.tenantId, tenant.id),
             eq(announcements.status, 'SCHEDULED'),
             sql`${announcements.scheduledFor} <= NOW()`,
           ),
-        );
+        )
+        .returning();
+
+      for (const item of dueScheduled) {
+        try {
+          await dispatchAnnouncementNotifications({
+            tenantId: tenant.id,
+            orgSlug: tenant.slug,
+            announcementId: item.id,
+            title: item.title,
+            content: item.content,
+            courseId: item.courseId,
+            targetAudience: item.targetAudience,
+            authorMembershipId: item.authorMembershipId,
+            logger: request.log,
+          });
+        } catch (notifErr) {
+          request.log.warn(
+            { err: notifErr, announcementId: item.id },
+            'Failed to dispatch scheduled announcement notifications',
+          );
+        }
+      }
 
       // 2. Resolve learner enrollments if caller is STUDENT
       let enrolledCourseIds: string[] = [];
@@ -104,12 +226,11 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (!isStaff) {
         // Students and Instructors can only see PUBLISHED announcements (or their own authored items)
-        conditions.push(
-          or(
-            eq(announcements.status, 'PUBLISHED'),
-            eq(announcements.authorMembershipId, membership.id),
-          )!,
+        const visibilityClause = or(
+          eq(announcements.status, 'PUBLISHED'),
+          eq(announcements.authorMembershipId, membership.id),
         );
+        if (visibilityClause) conditions.push(visibilityClause);
 
         if (membership.role === 'STUDENT') {
           // Audience restrictions: general org announcement OR enrolled course announcement
@@ -129,28 +250,27 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
             );
           }
 
-          conditions.push(or(...audienceFilters)!);
+          const audienceClause = or(...audienceFilters);
+          if (audienceClause) conditions.push(audienceClause);
         } else if (membership.role === 'INSTRUCTOR') {
           // Instructors see: ALL_MEMBERS, INSTRUCTORS_ONLY, or their authored course announcements
-          conditions.push(
-            or(
-              inArray(announcements.targetAudience, ['ALL_MEMBERS', 'INSTRUCTORS_ONLY']),
-              eq(announcements.authorMembershipId, membership.id),
-            )!,
+          const instructorClause = or(
+            inArray(announcements.targetAudience, ['ALL_MEMBERS', 'INSTRUCTORS_ONLY']),
+            eq(announcements.authorMembershipId, membership.id),
           );
+          if (instructorClause) conditions.push(instructorClause);
         }
       } else if (status && status !== 'ALL') {
         conditions.push(eq(announcements.status, status));
       }
 
-      if (search && search.trim()) {
+      if (search?.trim()) {
         const pattern = `%${search.trim()}%`;
-        conditions.push(
-          or(
-            ilike(announcements.title, pattern),
-            ilike(announcements.content, pattern),
-          )!,
+        const searchClause = or(
+          ilike(announcements.title, pattern),
+          ilike(announcements.content, pattern),
         );
+        if (searchClause) conditions.push(searchClause);
       }
 
       const whereClause = and(...conditions);
@@ -276,8 +396,16 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
 
       const announcementId = randomUUID();
       const now = new Date();
+      if (status === 'SCHEDULED') {
+        if (!scheduledFor || Number.isNaN(new Date(scheduledFor).getTime()) || new Date(scheduledFor) <= now) {
+          return reply.status(400).send({
+            code: 'INVALID_SCHEDULE_TIME',
+            message: 'Scheduled announcements require a valid future date and time.',
+          });
+        }
+      }
       const isPublished = status === 'PUBLISHED';
-      const isScheduled = status === 'SCHEDULED' && scheduledFor && new Date(scheduledFor) > now;
+      const isScheduled = status === 'SCHEDULED';
 
       const [newAnnouncement] = await db
         .insert(announcements)
@@ -289,9 +417,9 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
           title,
           content,
           targetAudience,
-          status: isScheduled ? 'SCHEDULED' : status,
+          status,
           publishedAt: isPublished ? now : null,
-          scheduledFor: isScheduled ? new Date(scheduledFor!) : null,
+          scheduledFor: isScheduled && scheduledFor ? new Date(scheduledFor) : null,
           createdAt: now,
           updatedAt: now,
         })
@@ -300,48 +428,15 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
       // If published immediately, dispatch notifications to matching members
       if (isPublished) {
         try {
-          let recipientUserIds: string[] = [];
-
-          if (courseId) {
-            // Find enrolled students in this course
-            const enrolled = await db
-              .select({ userId: tenantMemberships.userId })
-              .from(courseEnrollments)
-              .innerJoin(tenantMemberships, eq(courseEnrollments.learnerMembershipId, tenantMemberships.id))
-              .where(
-                and(
-                  eq(courseEnrollments.tenantId, tenant.id),
-                  eq(courseEnrollments.courseId, courseId),
-                  eq(courseEnrollments.status, 'ACTIVE'),
-                ),
-              );
-            recipientUserIds = enrolled.map((e) => e.userId);
-          } else {
-            // Organization-wide recipients based on targetAudience
-            const memberQuery = db
-              .select({ userId: tenantMemberships.userId })
-              .from(tenantMemberships)
-              .where(
-                and(
-                  eq(tenantMemberships.organizationId, tenant.id),
-                  eq(tenantMemberships.status, 'ACTIVE'),
-                ),
-              );
-
-            const allMembers = await memberQuery;
-            recipientUserIds = allMembers.map((m) => m.userId);
-          }
-
-          // Do not notify the author
-          recipientUserIds = recipientUserIds.filter((uid) => uid !== user.id);
-
-          await notifyAnnouncementPublished({
-            recipientUserIds,
-            announcementTitle: title,
-            announcementId,
-            snippet: content,
-            orgSlug: tenant.slug,
+          await dispatchAnnouncementNotifications({
             tenantId: tenant.id,
+            orgSlug: tenant.slug,
+            announcementId,
+            title,
+            content,
+            courseId: courseId || null,
+            targetAudience,
+            authorMembershipId: membership.id,
             logger: request.log,
           });
         } catch (notifErr) {
@@ -380,6 +475,7 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
         }),
         response: {
           200: AnnouncementResponseSchema,
+          400: ApiErrorResponseSchema,
           401: ApiErrorResponseSchema,
           403: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
@@ -490,6 +586,7 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
         body: UpdateAnnouncementSchema,
         response: {
           200: AnnouncementResponseSchema,
+          400: ApiErrorResponseSchema,
           401: ApiErrorResponseSchema,
           403: ApiErrorResponseSchema,
           404: ApiErrorResponseSchema,
@@ -534,17 +631,41 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const now = new Date();
       const updates: Partial<typeof announcements.$inferInsert> = {
-        updatedAt: new Date(),
+        updatedAt: now,
       };
+
+      const nextStatus = request.body.status ?? existing.status;
+      const nextScheduledForStr =
+        request.body.scheduledFor !== undefined
+          ? request.body.scheduledFor
+          : existing.scheduledFor
+            ? existing.scheduledFor.toISOString()
+            : null;
+
+      if (nextStatus === 'SCHEDULED') {
+        if (
+          !nextScheduledForStr ||
+          Number.isNaN(new Date(nextScheduledForStr).getTime()) ||
+          new Date(nextScheduledForStr) <= now
+        ) {
+          return reply.status(400).send({
+            code: 'INVALID_SCHEDULE_TIME',
+            message: 'Scheduled announcements require a valid future date and time.',
+          });
+        }
+      }
 
       if (request.body.title !== undefined) updates.title = request.body.title;
       if (request.body.content !== undefined) updates.content = request.body.content;
-      if (request.body.targetAudience !== undefined) updates.targetAudience = request.body.targetAudience;
+      if (request.body.targetAudience !== undefined) {
+        updates.targetAudience = request.body.targetAudience;
+      }
       if (request.body.status !== undefined) {
         updates.status = request.body.status;
         if (request.body.status === 'PUBLISHED' && !existing.publishedAt) {
-          updates.publishedAt = new Date();
+          updates.publishedAt = now;
         }
       }
       if (request.body.scheduledFor !== undefined) {
@@ -557,9 +678,41 @@ export const announcementRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(announcements.id, existing.id))
         .returning();
 
+      if (
+        request.body.status === 'PUBLISHED' &&
+        existing.status !== 'PUBLISHED' &&
+        !existing.publishedAt
+      ) {
+        try {
+          await dispatchAnnouncementNotifications({
+            tenantId: tenant.id,
+            orgSlug: tenant.slug,
+            announcementId: updated.id,
+            title: updated.title,
+            content: updated.content,
+            courseId: updated.courseId,
+            targetAudience: updated.targetAudience,
+            authorMembershipId: updated.authorMembershipId,
+            logger: request.log,
+          });
+        } catch (notifErr) {
+          request.log.warn({ err: notifErr }, 'Failed to dispatch published announcement alerts');
+        }
+      }
+
+      let resolvedCourseTitle: string | null = null;
+      if (updated.courseId) {
+        const [courseRow] = await db
+          .select({ title: courses.title })
+          .from(courses)
+          .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, updated.courseId)))
+          .limit(1);
+        resolvedCourseTitle = courseRow?.title ?? null;
+      }
+
       return reply.status(200).send({
         ...updated,
-        courseTitle: null,
+        courseTitle: resolvedCourseTitle,
         authorName: user.name,
         authorRole: membership.role,
         targetAudience: updated.targetAudience as 'ALL_MEMBERS' | 'STUDENTS_ONLY' | 'INSTRUCTORS_ONLY' | 'ENROLLED_STUDENTS',

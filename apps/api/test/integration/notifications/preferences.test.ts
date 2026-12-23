@@ -99,11 +99,12 @@ describe('Notification Preferences Integration (SCR-PREF-01)', () => {
     });
 
     expect(mandatoryId).not.toBeNull();
+    if (!mandatoryId) return;
 
     const [saved] = await db
       .select()
       .from(notifications)
-      .where(eq(notifications.id, mandatoryId!));
+      .where(eq(notifications.id, mandatoryId));
     expect(saved).toBeDefined();
     expect(saved.title).toBe('Security Alert: Password Changed');
   });

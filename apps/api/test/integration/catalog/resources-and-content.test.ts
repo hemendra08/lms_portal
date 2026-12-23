@@ -176,7 +176,7 @@ describe('Catalog - Lesson Learning Content & Resources Multi-Tenant Isolation',
     expect(body.status).toBe('PUBLISHED');
   });
 
-  it('4. Enrolled student can view published lesson and its attached resources', async () => {
+  it('4. Un-enrolled student is denied access, then enrolled student can view published lesson and its attached resources', async () => {
     // Publish course first so students can access it
     await app.inject({
       method: 'PATCH',
@@ -184,6 +184,30 @@ describe('Catalog - Lesson Learning Content & Resources Multi-Tenant Isolation',
       headers: { authorization: instructorA.authHeader },
       payload: { status: 'PUBLISHED' },
     });
+
+    // Un-enrolled student must be denied with 403 ENROLLMENT_REQUIRED
+    const deniedLessonRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}`,
+      headers: { authorization: studentA.authHeader },
+    });
+    expect(deniedLessonRes.statusCode).toBe(403);
+
+    const deniedResList = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lessonId}/resources`,
+      headers: { authorization: studentA.authHeader },
+    });
+    expect(deniedResList.statusCode).toBe(403);
+
+    // Enroll student
+    const enrollRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/enroll`,
+      headers: { authorization: studentA.authHeader },
+      payload: {},
+    });
+    expect(enrollRes.statusCode).toBe(201);
 
     const res = await app.inject({
       method: 'GET',

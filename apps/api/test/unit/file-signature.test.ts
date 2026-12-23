@@ -50,8 +50,10 @@ describe('File Signature & Magic Bytes Validator (SEC-004)', () => {
     expect(validateFileMagicBytes(truncated, '.pdf')).toBe(false);
   });
 
-  it('allows plain text files without strict signature requirement', () => {
+  it('allows plain text files without strict signature requirement, including <4 byte non-empty files', () => {
     const txtBuffer = Buffer.from('Hello world plain text');
     expect(validateFileMagicBytes(txtBuffer, '.txt')).toBe(true);
+    expect(validateFileMagicBytes(Buffer.from('Hi'), '.txt')).toBe(true);
+    expect(validateFileMagicBytes(Buffer.from(''), '.txt')).toBe(false);
   });
 });

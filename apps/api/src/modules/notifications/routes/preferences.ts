@@ -98,33 +98,32 @@ export const notificationPreferencesRoutes: FastifyPluginAsync = async (fastify)
         .from(userNotificationPreferences)
         .where(eq(userNotificationPreferences.userId, user.id));
 
-      let result;
-      if (existing) {
-        const [updated] = await db
-          .update(userNotificationPreferences)
-          .set({
-            ...request.body,
-            updatedAt: new Date(),
-          })
-          .where(eq(userNotificationPreferences.userId, user.id))
-          .returning();
-        result = updated;
-      } else {
-        const [created] = await db
-          .insert(userNotificationPreferences)
-          .values({
-            id: crypto.randomUUID(),
-            userId: user.id,
-            emailAlerts: request.body.emailAlerts ?? true,
-            announcements: request.body.announcements ?? true,
-            assignmentUpdates: request.body.assignmentUpdates ?? true,
-            quizResults: request.body.quizResults ?? true,
-            courseEnrollments: request.body.courseEnrollments ?? true,
-            updatedAt: new Date(),
-          })
-          .returning();
-        result = created;
-      }
+      const result = existing
+        ? (
+            await db
+              .update(userNotificationPreferences)
+              .set({
+                ...request.body,
+                updatedAt: new Date(),
+              })
+              .where(eq(userNotificationPreferences.userId, user.id))
+              .returning()
+          )[0]
+        : (
+            await db
+              .insert(userNotificationPreferences)
+              .values({
+                id: crypto.randomUUID(),
+                userId: user.id,
+                emailAlerts: request.body.emailAlerts ?? true,
+                announcements: request.body.announcements ?? true,
+                assignmentUpdates: request.body.assignmentUpdates ?? true,
+                quizResults: request.body.quizResults ?? true,
+                courseEnrollments: request.body.courseEnrollments ?? true,
+                updatedAt: new Date(),
+              })
+              .returning()
+          )[0];
 
       return reply.status(200).send({
         userId: result.userId,

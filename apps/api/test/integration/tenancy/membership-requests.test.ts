@@ -252,11 +252,37 @@ describe('Tenancy - Organization Discovery & Membership Requests Lifecycle Suite
     expect(body.code).toBe('ALREADY_MEMBER');
   });
 
-  // 7. Invite-Only Policy Rejection
-  it('7. Invite-only enforcement: user cannot request to join an INVITE_ONLY organization', async () => {
-    const res = await app.inject({
+  // 7. Invite-Only & Private Organization Policy Rejection
+  it('7. Invite-only & private enforcement: rejects join requests appropriately', async () => {
+    // Private non-discoverable org hides existence with 404
+    const privateRes = await app.inject({
       method: 'POST',
       url: `/api/v1/organizations/${orgBId}/requests`,
+      headers: { authorization: newApplicant1.authHeader },
+      payload: { message: 'Let me in' },
+    });
+    expect(privateRes.statusCode).toBe(404);
+
+    // Public discoverable INVITE_ONLY org returns 403 ORGANIZATION_INVITE_ONLY
+    const publicInviteSlug = `invite-public-${Date.now()}`;
+    const createPubInviteRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/organizations',
+      headers: { authorization: ownerB.authHeader },
+      payload: {
+        name: 'Public Invite Institute',
+        slug: publicInviteSlug,
+        isDiscoverable: true,
+        visibility: 'PUBLIC',
+        membershipPolicy: 'INVITE_ONLY',
+      },
+    });
+    expect(createPubInviteRes.statusCode).toBe(201);
+    const publicInviteOrgId = JSON.parse(createPubInviteRes.payload).id;
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/organizations/${publicInviteOrgId}/requests`,
       headers: { authorization: newApplicant1.authHeader },
       payload: { message: 'Let me in' },
     });
@@ -481,5 +507,23 @@ describe('Tenancy - Organization Discovery & Membership Requests Lifecycle Suite
     });
     const orgs = JSON.parse(orgsRes.payload) as UserOrganizationResponse[];
     expect(orgs.some((o) => o.organizationSlug === slugC)).toBe(true);
+  });
+
+  // 17. Unauthenticated public profile works while private orgs return 404
+  it('17. Public discovery profile allows anonymous inspection while private orgs stay hidden (404)', async () => {
+    const publicRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/organizations/discover/${slugA}`,
+    });
+    expect(publicRes.statusCode).toBe(200);
+    const pubBody = JSON.parse(publicRes.payload);
+    expect(pubBody.slug).toBe(slugA);
+    expect(pubBody.membershipStatus).toBe('NONE');
+
+    const privateRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/organizations/discover/${slugB}`,
+    });
+    expect(privateRes.statusCode).toBe(404);
   });
 });

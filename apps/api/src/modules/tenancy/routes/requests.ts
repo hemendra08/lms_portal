@@ -84,7 +84,7 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(organizations.id, organizationId))
         .limit(1);
 
-      if (!org || org.status !== 'ACTIVE') {
+      if (!org || org.status !== 'ACTIVE' || org.visibility === 'PRIVATE') {
         return reply.status(404).send({
           code: 'ORGANIZATION_NOT_FOUND',
           message: 'Organization not found or currently unavailable',
@@ -100,7 +100,7 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // 3. Verify user is not already an active member
+      // 3. Verify user does not already hold an active or suspended membership
       const [existingMember] = await db
         .select()
         .from(tenantMemberships)
@@ -108,15 +108,21 @@ export const membershipRequestRoutes: FastifyPluginAsync = async (fastify) => {
           and(
             eq(tenantMemberships.organizationId, org.id),
             eq(tenantMemberships.userId, user.id),
-            eq(tenantMemberships.status, 'ACTIVE'),
           ),
         )
         .limit(1);
 
-      if (existingMember) {
+      if (existingMember?.status === 'ACTIVE') {
         return reply.status(409).send({
           code: 'ALREADY_MEMBER',
           message: 'You are already an active member of this organization.',
+        });
+      }
+
+      if (existingMember?.status === 'SUSPENDED') {
+        return reply.status(403).send({
+          code: 'MEMBERSHIP_SUSPENDED',
+          message: 'Your membership in this organization has been suspended.',
         });
       }
 
