@@ -381,72 +381,117 @@ export function MembershipRequestsTab({ tenantSlug, isOwner }: MembershipRequest
           )}
 
           {!isHistoryLoading && pastRequests.length > 0 && (
-            <div className="overflow-x-auto border border-border rounded-lg">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 uppercase text-muted-foreground border-b border-border">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">
-                      Applicant
-                    </th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">
-                      Status
-                    </th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">
-                      Role / Notes
-                    </th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">
-                      Submitted
-                    </th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">
-                      Decided
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {pastRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-muted/20">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-foreground">{req.userName}</div>
-                        <div className="text-muted-foreground">{req.userEmail}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={
-                            req.status === 'APPROVED'
-                              ? 'default'
-                              : req.status === 'REJECTED'
-                                ? 'destructive'
-                                : 'secondary'
-                          }
-                          className="text-[10px] uppercase font-bold"
-                        >
-                          {req.status}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 max-w-xs">
-                        {req.status === 'APPROVED' ? (
-                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                            Granted {req.appliedRole}
-                          </span>
-                        ) : req.reviewNotes ? (
-                          <span className="text-muted-foreground italic truncate block">
-                            &ldquo;{req.reviewNotes}&rdquo;
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(req.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {req.reviewedAt ? new Date(req.reviewedAt).toLocaleDateString() : '—'}
-                      </td>
+            <>
+              {/* Mobile Stacked Cards */}
+              <div className="md:hidden space-y-2.5">
+                {pastRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-lg border border-border bg-card p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-foreground truncate">{req.userName}</div>
+                        <div className="text-muted-foreground truncate">{req.userEmail}</div>
+                      </div>
+                      <Badge
+                        variant={
+                          req.status === 'APPROVED'
+                            ? 'default'
+                            : req.status === 'REJECTED'
+                              ? 'destructive'
+                              : 'secondary'
+                        }
+                        className="text-[10px] uppercase font-bold shrink-0"
+                      >
+                        {req.status}
+                      </Badge>
+                    </div>
+                    {req.status === 'APPROVED' ? (
+                      <div className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        Granted {req.appliedRole}
+                      </div>
+                    ) : req.reviewNotes ? (
+                      <p className="text-muted-foreground italic">&ldquo;{req.reviewNotes}&rdquo;</p>
+                    ) : null}
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/60">
+                      <span>Submitted {new Date(req.createdAt).toLocaleDateString()}</span>
+                      <span>
+                        Decided {req.reviewedAt ? new Date(req.reviewedAt).toLocaleDateString() : '—'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto border border-border rounded-lg">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/50 uppercase text-muted-foreground border-b border-border">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">
+                        Applicant
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">
+                        Role / Notes
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">
+                        Submitted
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">
+                        Decided
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {pastRequests.map((req) => (
+                      <tr key={req.id} className="hover:bg-muted/20">
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-foreground">{req.userName}</div>
+                          <div className="text-muted-foreground">{req.userEmail}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant={
+                              req.status === 'APPROVED'
+                                ? 'default'
+                                : req.status === 'REJECTED'
+                                  ? 'destructive'
+                                  : 'secondary'
+                            }
+                            className="text-[10px] uppercase font-bold"
+                          >
+                            {req.status}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          {req.status === 'APPROVED' ? (
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              Granted {req.appliedRole}
+                            </span>
+                          ) : req.reviewNotes ? (
+                            <span className="text-muted-foreground italic truncate block">
+                              &ldquo;{req.reviewNotes}&rdquo;
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {new Date(req.createdAt).toLocaleDateString()}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {req.reviewedAt ? new Date(req.reviewedAt).toLocaleDateString() : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

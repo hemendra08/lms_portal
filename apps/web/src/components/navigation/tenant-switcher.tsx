@@ -42,7 +42,7 @@ export function TenantSwitcher({ currentTenantSlug, currentTenantName }: TenantS
         <Button
           variant="outline"
           size="sm"
-          className="flex h-10 w-full max-w-[240px] items-center justify-between gap-2 border-border bg-card px-3 text-left font-normal shadow-sm hover:bg-accent"
+          className="flex h-11 sm:h-10 w-full max-w-[165px] sm:max-w-[240px] min-w-0 items-center justify-between gap-2 border-border bg-card px-2.5 sm:px-3 text-left font-normal shadow-sm hover:bg-accent"
         >
           <div className="flex items-center gap-2 overflow-hidden">
             <OrgAvatar
@@ -64,7 +64,7 @@ export function TenantSwitcher({ currentTenantSlug, currentTenantName }: TenantS
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-64 p-1.5" align="start">
+      <DropdownMenuContent className="w-64 max-w-[calc(100vw-1.5rem)] p-1.5" align="start">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
           Organizations
         </DropdownMenuLabel>

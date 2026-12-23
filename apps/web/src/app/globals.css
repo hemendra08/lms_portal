@@ -103,6 +103,10 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
   * {
     @apply border-border;
   }
@@ -111,6 +115,7 @@
     @apply bg-background text-foreground;
     line-height: 1.55;
     text-align: start;
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -119,11 +124,41 @@
     font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
     text-wrap: balance;
   }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  img,
+  video {
+    max-inline-size: 100%;
+  }
+
+  :where(a, code) {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (pointer: coarse) {
+  :where(
+    nav a,
+    [role='menuitem'],
+    label:has(input[type='checkbox'], input[type='radio'])
+  ) {
+    min-block-size: 44px;
+  }
 }
 
 @layer utilities {
   .text-pretty {
     text-wrap: pretty;
+  }
+  .pb-safe {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
   }
 }
 
