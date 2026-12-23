@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpUrlSchema } from './url';
 
 export const RESERVED_SLUGS = [
   'api',
@@ -198,7 +199,7 @@ export const CreateOrganizationSchema = z.object({
       message: 'This organization slug is reserved by the system',
     }),
   organizationType: z.enum(ORGANIZATION_TYPES).optional().default('ONLINE_ACADEMY'),
-  logo: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  logo: httpUrlSchema.optional().or(z.literal('')).nullable(),
   description: z.string().max(500).optional().or(z.literal('')).nullable(),
   visibility: z.enum(ORGANIZATION_VISIBILITIES).optional(),
   isDiscoverable: z.boolean().optional(),
@@ -221,7 +222,7 @@ export type CreateOrganizationInput = z.input<typeof CreateOrganizationSchema>;
 export const UpdateOrganizationSchema = z.object({
   name: z.string().min(3, 'Name must be at least 3 characters').max(100).optional(),
   organizationType: z.enum(ORGANIZATION_TYPES).optional(),
-  logo: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  logo: httpUrlSchema.optional().or(z.literal('')).nullable(),
   description: z.string().max(500).optional().or(z.literal('')).nullable(),
   visibility: z.enum(ORGANIZATION_VISIBILITIES).optional(),
   isDiscoverable: z.boolean().optional(),

@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   index,
   integer,
   pgTable,
@@ -28,7 +29,9 @@ export const courses = pgTable(
     category: varchar('category', { length: 64 }).default('OTHER').notNull(),
     status: varchar('status', { length: 32 }).default('DRAFT').notNull(), // 'DRAFT', 'PUBLISHED', 'ARCHIVED'
     capacity: integer('capacity'), // Maximum allowed active learners, null = unlimited
-    prerequisiteCourseId: text('prerequisite_course_id'), // Prerequisite course in same tenant
+    prerequisiteCourseId: text('prerequisite_course_id').references((): AnyPgColumn => courses.id, {
+      onDelete: 'set null',
+    }), // Prerequisite course in same tenant
     instructorMembershipId: text('instructor_membership_id')
       .notNull()
       .references(() => tenantMemberships.id, { onDelete: 'restrict' }),

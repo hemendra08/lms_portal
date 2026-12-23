@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CreateAssignmentSchema,
+  CreateCourseSchema,
   CreateOrganizationSchema,
+  CreateResourceSchema,
   HealthResponseSchema,
   PaginationQuerySchema,
+  isSafeHttpOrAppPathUrl,
+  isSafeHttpUrl,
+  sanitizeHref,
 } from '../src/index';
 
 describe('Shared Contracts & Validation', () => {
@@ -65,5 +71,59 @@ describe('Shared Contracts & Validation', () => {
       slug: 'test_org!',
     });
     expect(invalidChars.success).toBe(false);
+  });
+
+  it('blocks unsafe URL protocols and allows valid HTTP(S) or single-slash relative URLs', () => {
+    expect(isSafeHttpUrl('https://cdn.example.com/image.png')).toBe(true);
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+    expect(isSafeHttpUrl('/uploads/doc.pdf')).toBe(false);
+
+    expect(isSafeHttpOrAppPathUrl('/uploads/doc.pdf')).toBe(true);
+    expect(isSafeHttpOrAppPathUrl('//evil.com/phish')).toBe(false);
+
+    expect(sanitizeHref('javascript:alert(1)')).toBeNull();
+    expect(sanitizeHref('https://example.com/path')).toBe('https://example.com/path');
+    expect(sanitizeHref('/t/acme/courses')).toBe('/t/acme/courses');
+
+    expect(
+      CreateCourseSchema.safeParse({
+        title: 'Course',
+        slug: 'course-1',
+        thumbnailUrl: 'javascript:alert(1)',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CreateResourceSchema.safeParse({
+        title: 'Notes',
+        resourceType: 'URL_LINK',
+        url: '/api/v1/t/acme/resources/file.pdf',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('enforces valid assignment grading thresholds and submission channels', () => {
+    expect(
+      CreateAssignmentSchema.safeParse({
+        title: 'Essay',
+        instructions: 'Write essay',
+        maxPoints: 100,
+        passingPoints: 110,
+        allowFileUploads: false,
+        allowTextSubmissions: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      CreateAssignmentSchema.safeParse({
+        title: 'Disabled',
+        instructions: 'No channel',
+        maxPoints: 100,
+        passingPoints: 70,
+        allowFileUploads: false,
+        allowTextSubmissions: false,
+      }).success,
+    ).toBe(false);
   });
 });

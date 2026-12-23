@@ -18,7 +18,7 @@ export const tenantInvitations = pgTable(
     tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(), // SHA-256 of raw invitation token
     invitedByUserId: text('invited_by_user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },

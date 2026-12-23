@@ -15,20 +15,29 @@ export type AssignmentSubmissionStatus = z.infer<typeof AssignmentSubmissionStat
 /**
  * Create Assignment Input Schema
  */
-export const CreateAssignmentSchema = z.object({
-  title: z.string().trim().min(3, 'Title must be at least 3 characters').max(255),
-  slug: z.string().trim().min(2).max(255).optional(),
-  moduleId: z.string().nullable().optional(),
-  instructions: z.string().trim().min(5, 'Instructions must be at least 5 characters'),
-  maxPoints: z.number().int().min(1).max(1000).default(100),
-  passingPoints: z.number().int().min(1).max(1000).default(70),
-  dueDate: z.string().datetime().nullable().optional(),
-  allowedAttempts: z.number().int().min(1).max(10).default(1),
-  allowFileUploads: z.boolean().default(true),
-  allowTextSubmissions: z.boolean().default(true),
-  maxFileSizeMb: z.number().int().min(1).max(50).default(15),
-  allowedFileTypes: z.array(z.string()).default(['pdf', 'docx', 'zip', 'txt']),
-});
+export const CreateAssignmentSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Title must be at least 3 characters').max(255),
+    slug: z.string().trim().min(2).max(255).optional(),
+    moduleId: z.string().nullable().optional(),
+    instructions: z.string().trim().min(5, 'Instructions must be at least 5 characters'),
+    maxPoints: z.number().int().min(1).max(1000).default(100),
+    passingPoints: z.number().int().min(1).max(1000).default(70),
+    dueDate: z.string().datetime().nullable().optional(),
+    allowedAttempts: z.number().int().min(1).max(10).default(1),
+    allowFileUploads: z.boolean().default(true),
+    allowTextSubmissions: z.boolean().default(true),
+    maxFileSizeMb: z.number().int().min(1).max(50).default(15),
+    allowedFileTypes: z.array(z.string()).default(['pdf', 'docx', 'zip', 'txt']),
+  })
+  .refine((data) => data.allowFileUploads || data.allowTextSubmissions, {
+    message: 'At least one submission method (file upload or text notes) must be enabled',
+    path: ['allowTextSubmissions'],
+  })
+  .refine((data) => data.passingPoints <= data.maxPoints, {
+    message: 'Passing points cannot exceed maximum points',
+    path: ['passingPoints'],
+  });
 export type CreateAssignmentInput = z.infer<typeof CreateAssignmentSchema>;
 
 /**
@@ -55,10 +64,6 @@ export type UpdateAssignmentInput = z.infer<typeof UpdateAssignmentSchema>;
  */
 export const SubmitAssignmentSchema = z.object({
   submissionText: z.string().max(25000).optional(),
-  attachmentUrl: z.string().optional(),
-  attachmentFilename: z.string().max(255).optional(),
-  attachmentMimeType: z.string().max(128).optional(),
-  attachmentSizeBytes: z.number().int().min(0).optional(),
 });
 export type SubmitAssignmentInput = z.infer<typeof SubmitAssignmentSchema>;
 
