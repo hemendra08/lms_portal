@@ -15,7 +15,7 @@
 - **BUILD NOW (Priority 0):** 13 / 13 Milestones Completed (100%)
   - *Phase 1: Foundation & Multi-Tenancy:* 7 / 7 Completed (100%)
   - *Phase 2: Core Educational LMS:* 6 / 6 Completed (100% — Courses, Curriculum, Content Resources, Course Enrollment, Student Learning Progress, Quiz Engine, Role Dashboards & Mobile UX delivered)
-- **BUILD NEXT (Priority 1):** 4 / 8 Milestones Completed (50% — M14 Organization Configuration & Management, M15 Assignments & Rubrics, M17 Notifications & Announcements, M21 Organization Discovery & Membership Requests delivered)
+- **BUILD NEXT (Priority 1):** 4 / 6 Milestones Completed (67% — M14 Organization Configuration & Management, M15 Assignments & Rubrics, M17 Notifications & Announcements, M21 Organization Discovery & Membership Requests delivered)
 - **LATER (Priority 2):** 0 / 8 Milestones Completed (0%)
 - **FUTURE (Priority 3):** 0 / 4 (Excluded from current delivery cycle)
 
@@ -183,9 +183,6 @@
   - [x] Fastify routes (`/t/:tenantSlug/notifications`, `/notifications`, `/t/:tenantSlug/announcements`, `/users/me/notification-preferences`)
   - [x] Next.js interactive UI (`NotificationBell`, `NotificationPreferencesDialog`, `/t/[tenantSlug]/notifications`, `/notifications`, `/t/[tenantSlug]/announcements`, `/t/[tenantSlug]/announcements/[announcementId]`) with 5 mandatory UI states
   - [x] 100% automated integration test coverage (16 tests in `apps/api/test/integration/notifications/`, 177 total API tests passing)
-- [ ] **M18: Forums & Community** (Course discussion threads `F01`, announcements, instructor moderation)
-- [ ] **M19: Mentors & Cohorts** (Corporate cohort manager role `M01`, scoped team learning reports)
-- [ ] **M20: Tenant Custom Branding** (Custom logo upload, primary/accent color picker, custom theme override `T05`)
 - [x] **M21: Organization Discovery & Membership Requests** (Public directory `T07`, join requests, and admin approval queue `T08`)
 
 ---
