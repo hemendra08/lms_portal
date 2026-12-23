@@ -1,6 +1,7 @@
 'use client';
 
 import { Header } from '@/components/navigation/header';
+import { MobileBottomNav } from '@/components/navigation/mobile-bottom-nav';
 import { Sidebar } from '@/components/navigation/sidebar';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,7 +34,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
   // 1. Loading State: Display skeleton shell
   if (isTenantLoading || isOrgsLoading) {
     return (
-      <div className="flex h-screen w-full bg-background">
+      <div className="flex h-dvh w-full bg-background">
         <div className="hidden md:flex w-64 flex-col border-r border-border p-4 space-y-4">
           <div className="flex items-center gap-2 pb-4 border-b border-border">
             <Skeleton className="h-8 w-8 rounded-lg" />
@@ -76,7 +77,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
         (tenantError as { status?: unknown }).status === 404);
 
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-secondary/30 p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-gradient-to-b from-background to-secondary/30 p-4">
         <Card className="max-w-md w-full border-destructive/20 shadow-xl text-center p-6">
           <CardHeader className="space-y-3 items-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
@@ -114,7 +115,7 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
 
   // 3. Success State: Interactive Modular Shell
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden">
+    <div className="flex h-dvh w-full bg-background overflow-hidden">
       {/* Role-Aware Sidebar */}
       <Sidebar tenantSlug={tenantSlug} userRole={userRole} />
 
@@ -128,10 +129,13 @@ export default function TenantLayout({ children }: { children: React.ReactNode }
         />
 
         {/* Dynamic Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-8 bg-muted/20">
+        <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-8 md:pb-8 bg-muted/20">
           <div className="max-w-6xl mx-auto space-y-6">{children}</div>
         </main>
       </div>
+
+      {/* Mobile Bottom Thumb-Zone Navigation */}
+      <MobileBottomNav tenantSlug={tenantSlug} />
     </div>
   );
 }

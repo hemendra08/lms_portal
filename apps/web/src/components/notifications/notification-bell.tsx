@@ -93,7 +93,7 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="relative h-9 w-9 rounded-full text-muted-foreground hover:text-foreground"
+            className="relative h-11 w-11 md:h-9 md:w-9 rounded-full text-muted-foreground hover:text-foreground"
             aria-label="View notifications"
           >
             <Bell className="h-5 w-5" />
@@ -107,7 +107,7 @@ export function NotificationBell({ tenantSlug }: NotificationBellProps) {
 
         <DropdownMenuContent
           align="end"
-          className="w-80 sm:w-96 p-0 shadow-lg border rounded-xl overflow-hidden"
+          className="w-[calc(100vw-1.5rem)] max-w-sm sm:w-96 p-0 shadow-lg border rounded-xl overflow-hidden"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b bg-card">

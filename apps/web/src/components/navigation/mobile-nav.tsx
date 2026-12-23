@@ -93,7 +93,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden h-9 w-9 text-muted-foreground hover:text-foreground"
+          className="md:hidden h-11 w-11 text-muted-foreground hover:text-foreground shrink-0"
           aria-label="Open Navigation Menu"
         >
           <Menu className="h-5 w-5" />
@@ -102,7 +102,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[80vw] flex-col border-r border-border bg-card p-6 shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200">
+        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200">
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-border">
             <div className="flex items-center gap-2">
@@ -119,7 +119,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
               </div>
             </div>
 
-            <DialogPrimitive.Close className="rounded-sm p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
+            <DialogPrimitive.Close className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-opacity hover:bg-accent hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
               <X className="h-5 w-5" />
               <span className="sr-only">Close</span>
             </DialogPrimitive.Close>
@@ -138,7 +138,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                     href={item.href}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                      'flex items-center gap-3 rounded-lg px-3 py-3 min-h-[44px] text-sm font-medium transition-colors',
                       isActive
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',

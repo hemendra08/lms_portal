@@ -345,106 +345,168 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
               No courses matched your search query.
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-md border border-border">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead>Course</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Instructor</TableHead>
-                    <TableHead className="text-center">Lessons</TableHead>
-                    <TableHead className="text-center">Enrolled</TableHead>
-                    <TableHead className="text-center w-40">Completion Rate</TableHead>
-                    <TableHead className="text-center">Quizzes / Avg Score</TableHead>
-                    <TableHead className="text-right">Manage</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredCourses.map((course) => (
-                    <TableRow key={course.id} className="hover:bg-muted/40 transition-colors">
-                      <TableCell className="font-medium">
-                        <div>
-                          <Link
-                            href={`/t/${tenantSlug}/courses/${course.id}`}
-                            className="text-foreground hover:underline font-semibold"
-                          >
-                            {course.title}
-                          </Link>
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            {course.category}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            course.status === 'PUBLISHED'
-                              ? 'default'
-                              : course.status === 'DRAFT'
-                                ? 'secondary'
-                                : 'outline'
-                          }
-                          className="text-xs"
+            <>
+              {/* Mobile Stacked Course Cards */}
+              <div className="md:hidden space-y-3">
+                {filteredCourses.map((course) => (
+                  <div
+                    key={course.id}
+                    className="rounded-lg border border-border bg-card p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link
+                          href={`/t/${tenantSlug}/courses/${course.id}`}
+                          className="text-sm font-semibold text-foreground hover:underline block truncate"
                         >
-                          {course.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {course.instructorName || 'Unassigned'}
-                      </TableCell>
-                      <TableCell className="text-center text-sm font-medium">
-                        {course.lessonsCount}
-                      </TableCell>
-                      <TableCell className="text-center text-sm">
-                        <span className="font-semibold text-foreground">
-                          {course.activeEnrolled}
-                        </span>
-                        <span className="text-muted-foreground text-xs">
-                          {' '}
-                          / {course.totalEnrolled}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-semibold">{course.completionRate}%</span>
-                            <span className="text-muted-foreground">
-                              ({course.completedEnrolled} done)
-                            </span>
-                          </div>
-                          <Progress value={course.completionRate} className="h-1.5" />
+                          {course.title}
+                        </Link>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {course.category} · {course.instructorName || 'Unassigned'}
                         </div>
-                      </TableCell>
-                      <TableCell className="text-center text-sm">
-                        {course.quizzesCount === 0 ? (
-                          <span className="text-muted-foreground text-xs">None</span>
-                        ) : (
-                          <div>
-                            <span className="font-medium">{course.quizzesCount} quiz</span>
-                            {course.averageQuizScore !== null &&
-                            course.averageQuizScore !== undefined ? (
-                              <div className="text-xs text-muted-foreground">
-                                {course.averageQuizScore}% avg
-                              </div>
-                            ) : (
-                              <div className="text-xs text-muted-foreground">No attempts</div>
-                            )}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button asChild variant="ghost" size="sm" className="h-8 gap-1">
-                          <Link href={`/t/${tenantSlug}/courses/${course.id}`}>
-                            View
-                            <ExternalLink className="h-3.5 w-3.5" />
-                          </Link>
-                        </Button>
-                      </TableCell>
+                      </div>
+                      <Badge
+                        variant={
+                          course.status === 'PUBLISHED'
+                            ? 'default'
+                            : course.status === 'DRAFT'
+                              ? 'secondary'
+                              : 'outline'
+                        }
+                        className="text-[10px] shrink-0"
+                      >
+                        {course.status}
+                      </Badge>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Completion</span>
+                        <span className="font-semibold">
+                          {course.completionRate}% ({course.completedEnrolled} done)
+                        </span>
+                      </div>
+                      <Progress value={course.completionRate} className="h-1.5" />
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-border/60">
+                      <span className="text-muted-foreground">
+                        {course.lessonsCount} lessons · {course.activeEnrolled}/{course.totalEnrolled}{' '}
+                        enrolled
+                      </span>
+                      <Button asChild variant="outline" size="sm" className="h-9 gap-1">
+                        <Link href={`/t/${tenantSlug}/courses/${course.id}`}>
+                          View
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto rounded-md border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30">
+                      <TableHead>Course</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Instructor</TableHead>
+                      <TableHead className="text-center">Lessons</TableHead>
+                      <TableHead className="text-center">Enrolled</TableHead>
+                      <TableHead className="text-center w-40">Completion Rate</TableHead>
+                      <TableHead className="text-center">Quizzes / Avg Score</TableHead>
+                      <TableHead className="text-right">Manage</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCourses.map((course) => (
+                      <TableRow key={course.id} className="hover:bg-muted/40 transition-colors">
+                        <TableCell className="font-medium">
+                          <div>
+                            <Link
+                              href={`/t/${tenantSlug}/courses/${course.id}`}
+                              className="text-foreground hover:underline font-semibold"
+                            >
+                              {course.title}
+                            </Link>
+                            <div className="text-xs text-muted-foreground mt-0.5">
+                              {course.category}
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              course.status === 'PUBLISHED'
+                                ? 'default'
+                                : course.status === 'DRAFT'
+                                  ? 'secondary'
+                                  : 'outline'
+                            }
+                            className="text-xs"
+                          >
+                            {course.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {course.instructorName || 'Unassigned'}
+                        </TableCell>
+                        <TableCell className="text-center text-sm font-medium">
+                          {course.lessonsCount}
+                        </TableCell>
+                        <TableCell className="text-center text-sm">
+                          <span className="font-semibold text-foreground">
+                            {course.activeEnrolled}
+                          </span>
+                          <span className="text-muted-foreground text-xs">
+                            {' '}
+                            / {course.totalEnrolled}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold">{course.completionRate}%</span>
+                              <span className="text-muted-foreground">
+                                ({course.completedEnrolled} done)
+                              </span>
+                            </div>
+                            <Progress value={course.completionRate} className="h-1.5" />
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-center text-sm">
+                          {course.quizzesCount === 0 ? (
+                            <span className="text-muted-foreground text-xs">None</span>
+                          ) : (
+                            <div>
+                              <span className="font-medium">{course.quizzesCount} quiz</span>
+                              {course.averageQuizScore !== null &&
+                              course.averageQuizScore !== undefined ? (
+                                <div className="text-xs text-muted-foreground">
+                                  {course.averageQuizScore}% avg
+                                </div>
+                              ) : (
+                                <div className="text-xs text-muted-foreground">No attempts</div>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild variant="ghost" size="sm" className="h-8 gap-1">
+                            <Link href={`/t/${tenantSlug}/courses/${course.id}`}>
+                              View
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

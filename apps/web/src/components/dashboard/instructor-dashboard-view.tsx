@@ -293,95 +293,171 @@ export function InstructorDashboardView({
               )}
             </div>
           ) : (
-            <div className="rounded-lg border overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50 text-xs">
-                    <TableHead className="font-semibold">Course Title</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold text-center">Lessons</TableHead>
-                    <TableHead className="font-semibold text-center">Students</TableHead>
-                    <TableHead className="font-semibold text-center">Quizzes</TableHead>
-                    <TableHead className="font-semibold text-right">Shortcuts</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredCourses.map((c) => (
-                    <TableRow key={c.id} className="text-xs hover:bg-muted/30">
-                      <TableCell className="font-medium">
-                        <div className="space-y-0.5">
-                          <Link
-                            href={`/t/${tenantSlug}/courses/${c.id}`}
-                            className="font-semibold text-foreground hover:text-primary transition-colors hover:underline"
-                          >
-                            {c.title}
-                          </Link>
-                          <div className="text-[11px] text-muted-foreground">{c.category}</div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] font-semibold ${
-                            c.status === 'PUBLISHED'
-                              ? 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
-                              : 'border-amber-500/30 text-amber-600 bg-amber-500/10'
-                          }`}
-                        >
-                          {c.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center font-medium">{c.lessonsCount}</TableCell>
-                      <TableCell className="text-center font-medium">
+            <>
+              {/* Mobile Stacked Course Cards */}
+              <div className="md:hidden space-y-3">
+                {filteredCourses.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-lg border border-border bg-card p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
                         <Link
-                          href={`/t/${tenantSlug}/courses/${c.id}/roster`}
-                          className="hover:text-primary hover:underline"
+                          href={`/t/${tenantSlug}/courses/${c.id}`}
+                          className="font-semibold text-sm text-foreground hover:text-primary hover:underline block truncate"
                         >
-                          {c.enrolledCount}
+                          {c.title}
                         </Link>
-                      </TableCell>
-                      <TableCell className="text-center font-medium">{c.quizzesCount}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-[11px] px-2.5"
-                          >
-                            <Link href={`/t/${tenantSlug}/courses/${c.id}/builder`}>
-                              <Layers className="h-3 w-3 mr-1 text-primary" />
-                              Builder
-                            </Link>
-                          </Button>
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="h-7 text-[11px] px-2.5"
-                          >
-                            <Link href={`/t/${tenantSlug}/courses/${c.id}/roster`}>
-                              <Users className="h-3 w-3 mr-1 text-blue-600" />
-                              Roster
-                            </Link>
-                          </Button>
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[11px] px-2"
-                          >
-                            <Link href={`/t/${tenantSlug}/courses/${c.id}/edit`}>
-                              <PenSquare className="h-3 w-3" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </TableCell>
+                        <div className="text-xs text-muted-foreground">{c.category}</div>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-semibold shrink-0 ${
+                          c.status === 'PUBLISHED'
+                            ? 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
+                            : 'border-amber-500/30 text-amber-600 bg-amber-500/10'
+                        }`}
+                      >
+                        {c.status}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/40 p-2.5 text-center text-xs">
+                      <div>
+                        <div className="font-semibold text-foreground">{c.lessonsCount}</div>
+                        <div className="text-[11px] text-muted-foreground">Lessons</div>
+                      </div>
+                      <div>
+                        <div className="font-semibold text-foreground">{c.enrolledCount}</div>
+                        <div className="text-[11px] text-muted-foreground">Students</div>
+                      </div>
+                      <div>
+                        <div className="font-semibold text-foreground">{c.quizzesCount}</div>
+                        <div className="text-[11px] text-muted-foreground">Quizzes</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="flex-1 h-10 text-xs">
+                        <Link href={`/t/${tenantSlug}/courses/${c.id}/builder`}>
+                          <Layers className="h-3.5 w-3.5 mr-1.5 text-primary" />
+                          Builder
+                        </Link>
+                      </Button>
+                      <Button asChild size="sm" variant="outline" className="flex-1 h-10 text-xs">
+                        <Link href={`/t/${tenantSlug}/courses/${c.id}/roster`}>
+                          <Users className="h-3.5 w-3.5 mr-1.5 text-blue-600" />
+                          Roster
+                        </Link>
+                      </Button>
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="ghost"
+                        className="h-10 w-10 px-0 shrink-0"
+                        aria-label={`Edit ${c.title}`}
+                      >
+                        <Link href={`/t/${tenantSlug}/courses/${c.id}/edit`}>
+                          <PenSquare className="h-4 w-4" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block rounded-lg border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 text-xs">
+                      <TableHead className="font-semibold">Course Title</TableHead>
+                      <TableHead className="font-semibold">Status</TableHead>
+                      <TableHead className="font-semibold text-center">Lessons</TableHead>
+                      <TableHead className="font-semibold text-center">Students</TableHead>
+                      <TableHead className="font-semibold text-center">Quizzes</TableHead>
+                      <TableHead className="font-semibold text-right">Shortcuts</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredCourses.map((c) => (
+                      <TableRow key={c.id} className="text-xs hover:bg-muted/30">
+                        <TableCell className="font-medium">
+                          <div className="space-y-0.5">
+                            <Link
+                              href={`/t/${tenantSlug}/courses/${c.id}`}
+                              className="font-semibold text-foreground hover:text-primary transition-colors hover:underline"
+                            >
+                              {c.title}
+                            </Link>
+                            <div className="text-[11px] text-muted-foreground">{c.category}</div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-semibold ${
+                              c.status === 'PUBLISHED'
+                                ? 'border-emerald-500/30 text-emerald-600 bg-emerald-500/10'
+                                : 'border-amber-500/30 text-amber-600 bg-amber-500/10'
+                            }`}
+                          >
+                            {c.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center font-medium">{c.lessonsCount}</TableCell>
+                        <TableCell className="text-center font-medium">
+                          <Link
+                            href={`/t/${tenantSlug}/courses/${c.id}/roster`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {c.enrolledCount}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="text-center font-medium">{c.quizzesCount}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px] px-2.5"
+                            >
+                              <Link href={`/t/${tenantSlug}/courses/${c.id}/builder`}>
+                                <Layers className="h-3 w-3 mr-1 text-primary" />
+                                Builder
+                              </Link>
+                            </Button>
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px] px-2.5"
+                            >
+                              <Link href={`/t/${tenantSlug}/courses/${c.id}/roster`}>
+                                <Users className="h-3 w-3 mr-1 text-blue-600" />
+                                Roster
+                              </Link>
+                            </Button>
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-[11px] px-2"
+                            >
+                              <Link href={`/t/${tenantSlug}/courses/${c.id}/edit`}>
+                                <PenSquare className="h-3 w-3" />
+                              </Link>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

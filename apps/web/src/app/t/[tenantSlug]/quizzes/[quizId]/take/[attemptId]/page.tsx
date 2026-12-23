@@ -187,20 +187,22 @@ export default function QuizRunnerPage() {
   const currentSelected = selectedAnswers[currentQuestion.id] || [];
 
   return (
-    <div className="container mx-auto max-w-4xl space-y-6 p-6">
+    <div className="container mx-auto max-w-4xl space-y-5 p-4 sm:p-6 pb-24 sm:pb-6">
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
-        <div>
+      <div className="sticky top-16 z-30 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-b flex flex-col sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pb-4 sm:bg-transparent sm:flex-row sm:items-center justify-between gap-3">
+        <div className="min-w-0">
           <span className="text-xs uppercase font-semibold text-muted-foreground">
             Attempt #{attempt.attemptNumber}
           </span>
-          <h1 className="text-xl font-bold text-foreground">{attempt.quizTitle}</h1>
+          <h1 className="text-lg sm:text-xl font-bold text-foreground truncate">
+            {attempt.quizTitle}
+          </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between sm:justify-end gap-3">
           {timeLeftSeconds !== null && (
             <div
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-sm font-semibold border ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono tabular-nums text-sm font-semibold border ${
                 timeLeftSeconds < 120
                   ? 'border-destructive bg-destructive/10 text-destructive animate-pulse'
                   : 'border-border bg-card text-foreground'
@@ -214,7 +216,7 @@ export default function QuizRunnerPage() {
           <Button
             size="sm"
             onClick={() => setIsSubmitModalOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 font-medium"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 font-medium min-h-[40px]"
           >
             <Send className="h-4 w-4" />
             Submit Quiz
@@ -249,7 +251,7 @@ export default function QuizRunnerPage() {
                 key={q.id}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`h-8 w-8 rounded text-xs font-semibold transition-all ${
+                className={`h-10 w-10 sm:h-8 sm:w-8 rounded text-xs font-semibold transition-all ${
                   isCurrent
                     ? 'ring-2 ring-primary ring-offset-2 bg-primary text-primary-foreground'
                     : isAnswered
@@ -303,7 +305,7 @@ export default function QuizRunnerPage() {
                 type="button"
                 key={opt.id}
                 onClick={() => handleSelectOption(opt.id)}
-                className={`w-full text-left flex items-center gap-3.5 rounded-lg border p-3.5 cursor-pointer transition-all ${
+                className={`w-full min-h-[52px] text-left flex items-center gap-3.5 rounded-lg border p-4 cursor-pointer transition-all ${
                   isSelected
                     ? 'border-primary bg-primary/5 text-foreground shadow-sm'
                     : 'border-border bg-card hover:bg-muted/50 text-foreground'
@@ -336,13 +338,13 @@ export default function QuizRunnerPage() {
           })}
         </CardContent>
 
-        <CardFooter className="border-t pt-4 flex justify-between items-center">
+        <CardFooter className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex justify-between items-center gap-3 sm:static sm:bg-transparent sm:px-6 sm:py-4 sm:pt-4">
           <Button
             variant="outline"
             size="sm"
             disabled={currentIndex === 0}
             onClick={() => setCurrentIndex((prev) => prev - 1)}
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-1.5 min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial"
           >
             <ArrowLeft className="h-4 w-4" />
             Previous
@@ -352,7 +354,7 @@ export default function QuizRunnerPage() {
             <Button
               size="sm"
               onClick={() => setCurrentIndex((prev) => prev + 1)}
-              className="flex items-center gap-1.5"
+              className="flex items-center gap-1.5 min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial"
             >
               Next
               <ArrowRight className="h-4 w-4" />
@@ -361,7 +363,7 @@ export default function QuizRunnerPage() {
             <Button
               size="sm"
               onClick={() => setIsSubmitModalOpen(true)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 min-h-[44px] sm:min-h-0 flex-1 sm:flex-initial"
             >
               Finish & Review
               <Send className="h-4 w-4" />

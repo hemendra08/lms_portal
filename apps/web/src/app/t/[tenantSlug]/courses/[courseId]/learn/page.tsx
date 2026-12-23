@@ -3,6 +3,13 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ApiError } from '@/lib/api-client';
@@ -198,6 +205,7 @@ export default function StudentLearnPage() {
   // Active selected lesson
   const initialLessonId = searchParams.get('lesson');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(initialLessonId);
+  const [isMobileSyllabusOpen, setIsMobileSyllabusOpen] = useState(false);
 
   // Toggle progress mutation
   const toggleProgressMutation = useToggleLessonProgress(tenantSlug, courseId);
@@ -410,17 +418,92 @@ export default function StudentLearnPage() {
             </div>
           </div>
 
-          {/* Quick Lesson Switcher Controls */}
+          {/* Quick Lesson Switcher & Mobile Syllabus Trigger */}
           <div className="flex items-center gap-2">
+            <Dialog open={isMobileSyllabusOpen} onOpenChange={setIsMobileSyllabusOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="lg:hidden gap-1.5 min-h-[44px] px-3 text-xs font-medium"
+                >
+                  <Layers className="h-4 w-4 text-primary" />
+                  <span>Syllabus ({allLessons.length})</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="w-[calc(100%-1.5rem)] max-w-md max-h-[80dvh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="px-4 py-3 border-b bg-muted/20 text-left">
+                  <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-primary" />
+                    <span>Course Syllabus</span>
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="p-3 space-y-3 overflow-y-auto flex-1">
+                  {modules.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
+                      No syllabus modules published for this course yet.
+                    </div>
+                  ) : (
+                    modules.map((mod, modIdx) => (
+                      <div key={mod.id} className="space-y-1.5">
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 pt-1">
+                          {modIdx + 1}. {mod.title}
+                        </div>
+                        <div className="space-y-1">
+                          {mod.lessons.map((les) => {
+                            const isActive = activeLessonId === les.id;
+                            return (
+                              <button
+                                key={les.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveLessonId(les.id);
+                                  setIsMobileSyllabusOpen(false);
+                                }}
+                                className={`w-full flex items-center justify-between p-2.5 min-h-[44px] rounded-md text-xs text-left transition-colors ${
+                                  isActive
+                                    ? 'bg-primary text-primary-foreground font-medium shadow-sm'
+                                    : 'hover:bg-muted text-foreground'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 truncate flex-1 min-w-0">
+                                  {les.isCompleted ? (
+                                    <CheckCircle2
+                                      className={`h-4 w-4 shrink-0 ${
+                                        isActive ? 'text-primary-foreground' : 'text-emerald-500'
+                                      }`}
+                                    />
+                                  ) : (
+                                    <Circle
+                                      className={`h-4 w-4 shrink-0 ${
+                                        isActive
+                                          ? 'text-primary-foreground/60'
+                                          : 'text-muted-foreground/40'
+                                      }`}
+                                    />
+                                  )}
+                                  <span className="truncate">{les.title}</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+
             {prevLesson && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveLessonId(prevLesson.id)}
-                className="gap-1 text-xs"
+                className="hidden sm:inline-flex gap-1 text-xs"
               >
                 <ChevronLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Previous</span>
+                <span>Previous</span>
               </Button>
             )}
 
@@ -429,9 +512,9 @@ export default function StudentLearnPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveLessonId(nextLesson.id)}
-                className="gap-1 text-xs"
+                className="hidden sm:inline-flex gap-1 text-xs"
               >
-                <span className="hidden sm:inline">Next</span>
+                <span>Next</span>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             )}
@@ -484,9 +567,9 @@ export default function StudentLearnPage() {
       )}
 
       {/* Main Learning Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Syllabus Navigation Sidebar with Progression Icons */}
-        <div className="lg:col-span-4 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-20 lg:pb-0">
+        {/* Left Column: Desktop Syllabus Navigation Sidebar */}
+        <div className="hidden lg:block lg:col-span-4 space-y-3">
           <Card className="border shadow-sm">
             <CardHeader className="py-3 px-4 border-b bg-muted/20">
               <div className="flex items-center justify-between">
@@ -747,8 +830,8 @@ export default function StudentLearnPage() {
             </Card>
           )}
 
-          {/* Bottom Previous / Next Lesson Navigation */}
-          <div className="flex items-center justify-between pt-2">
+          {/* Bottom Previous / Next Lesson Navigation (Desktop) */}
+          <div className="hidden lg:flex items-center justify-between pt-2">
             {prevLesson ? (
               <Button
                 variant="outline"
@@ -789,6 +872,54 @@ export default function StudentLearnPage() {
           </div>
         </div>
       </div>
+
+      {/* Sticky Mobile Bottom Action Bar */}
+      {activeLesson && (
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!prevLesson}
+              onClick={() => prevLesson && setActiveLessonId(prevLesson.id)}
+              className="min-h-[44px] px-3 gap-1 shrink-0"
+              aria-label="Previous lesson"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="text-xs">Prev</span>
+            </Button>
+
+            {isCurrentLessonCompleted ? (
+              nextLesson ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setActiveLessonId(nextLesson.id)}
+                  className="flex-1 min-h-[44px] gap-1.5 text-xs font-semibold"
+                >
+                  <span>Next Lesson</span>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" asChild className="flex-1 min-h-[44px] text-xs">
+                  <Link href={`/t/${tenantSlug}/my-learning`}>Return to My Learning</Link>
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => handleToggleCurrentLesson(true)}
+                disabled={toggleProgressMutation.isPending}
+                className="flex-1 min-h-[44px] gap-1.5 text-xs font-semibold"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{nextLesson ? 'Complete & Next' : 'Complete Lesson'}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

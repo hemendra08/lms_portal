@@ -44,8 +44,8 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
     : 'U';
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-4 md:px-6 backdrop-blur">
-      <div className="flex items-center gap-2 sm:gap-4">
+    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between gap-2 border-b border-border bg-card/85 px-3 sm:px-4 md:px-6 backdrop-blur pt-[env(safe-area-inset-top,0px)]">
+      <div className="flex items-center gap-1.5 sm:gap-4 min-w-0 flex-1">
         {currentTenantSlug && (
           <MobileNav
             tenantSlug={currentTenantSlug}
@@ -61,12 +61,12 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <NotificationBell tenantSlug={currentTenantSlug} />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+            <Button variant="ghost" className="relative h-11 w-11 md:h-9 md:w-9 rounded-full">
               <Avatar className="h-9 w-9 border border-border">
                 <AvatarImage
                   src={session?.user?.image || undefined}
