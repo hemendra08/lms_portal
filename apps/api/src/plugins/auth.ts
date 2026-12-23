@@ -1,9 +1,40 @@
 import { db } from '@learnsphere/db';
 import * as schema from '@learnsphere/db/schema';
-import { betterAuth } from 'better-auth';
+import { type BetterAuthPlugin, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { emailOTP } from 'better-auth/plugins';
 import { authSecret } from '../config.js';
 import { emailService } from '../modules/notifications/services/email-service.js';
+
+const emailOtpPlugin: BetterAuthPlugin = emailOTP({
+  otpLength: 6,
+  expiresIn: 600,
+  sendVerificationOnSignUp: true,
+  overrideDefaultEmailVerification: true,
+  async sendVerificationOTP({ email, otp, type }) {
+    const isReset = type === 'forget-password';
+    const title = isReset
+      ? 'Your LearnSphere password reset code'
+      : 'Your LearnSphere verification code';
+    const message = isReset
+      ? `Use this 6-digit code to reset your password: ${otp}. It expires in 10 minutes.`
+      : `Use this 6-digit code to verify your email address: ${otp}. It expires in 10 minutes.`;
+
+    const { html, text } = emailService.buildNotificationEmail({
+      userName: email,
+      title,
+      message,
+    });
+
+    await emailService.sendEmail({
+      to: email,
+      subject: title,
+      html,
+      text,
+      metadata: { type },
+    });
+  },
+});
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:4000',
@@ -29,7 +60,8 @@ export const auth = betterAuth({
       const { html, text } = emailService.buildNotificationEmail({
         userName: user.name || user.email,
         title: 'Reset your LearnSphere password',
-        message: 'We received a request to reset your password. Click the button below to choose a new password.',
+        message:
+          'We received a request to reset your password. Click the button below to choose a new password.',
         actionUrl: url,
         actionLabel: 'Reset Password',
       });
@@ -44,23 +76,9 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    async sendVerificationEmail({ user, url }) {
-      const { html, text } = emailService.buildNotificationEmail({
-        userName: user.name || user.email,
-        title: 'Verify your email address',
-        message: 'Welcome to LearnSphere! Please verify your email address to activate all features.',
-        actionUrl: url,
-        actionLabel: 'Verify Email',
-      });
-      await emailService.sendEmail({
-        to: user.email,
-        subject: 'Verify your LearnSphere email address',
-        html,
-        text,
-      });
-    },
   },
   secret: authSecret,
+  plugins: [emailOtpPlugin],
 });
 
 export type AuthInstance = typeof auth;

@@ -3,8 +3,8 @@ import { dirname, join, resolve } from 'node:path';
 import * as dotenv from 'dotenv';
 
 /**
- * Loads the single root/package .env file from cwd up to the monorepo root.
- * Existing process.env variables (e.g. from hosting providers) are never overwritten.
+ * Loads .env files from cwd up to the monorepo root without overwriting
+ * existing process.env or closer package-level .env values.
  */
 export function loadEnv(): void {
   let current = resolve(process.cwd());
@@ -12,7 +12,6 @@ export function loadEnv(): void {
     const envPath = join(current, '.env');
     if (existsSync(envPath)) {
       dotenv.config({ path: envPath, override: false });
-      return;
     }
     const parent = dirname(current);
     if (parent === current) break;
