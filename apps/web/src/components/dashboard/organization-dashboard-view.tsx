@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { useOrganizationDashboard } from '@/lib/tenancy-query';
+import { useOrganizationDashboard, useTenantProfile } from '@/lib/tenancy-query';
 import {
   AlertCircle,
   Award,
@@ -28,7 +28,6 @@ import {
   RefreshCw,
   Search,
   Settings,
-  Shield,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -43,6 +42,7 @@ interface OrganizationDashboardViewProps {
 
 export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardViewProps) {
   const { data, isLoading, isError, error, refetch } = useOrganizationDashboard(tenantSlug);
+  const { data: tenantProfile } = useTenantProfile(tenantSlug);
 
   const [courseSearch, setCourseSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<
@@ -107,7 +107,6 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
   }
 
   const {
-    tenant,
     memberStats,
     courseStats,
     enrollmentStats,
@@ -116,6 +115,36 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
     courses,
     recentActivity,
   } = data;
+
+  const isBrandConfigured = Boolean(tenantProfile?.logo || tenantProfile?.description);
+  const hasCourse = courses.length > 0;
+  const hasTeamOrLearners = memberStats.totalMembers > 1;
+  const showQuickSetup = !hasCourse || !hasTeamOrLearners;
+
+  const setupSteps = [
+    {
+      title: 'Customize branding & profile',
+      description: 'Add a logo, bio, and accent color for your portal.',
+      done: isBrandConfigured,
+      href: `/t/${tenantSlug}/settings`,
+      cta: 'Open Settings',
+    },
+    {
+      title: 'Create your first course',
+      description: 'Add modules, lessons, videos, or downloadable notes.',
+      done: hasCourse,
+      href: `/t/${tenantSlug}/courses/new`,
+      cta: 'Create Course',
+    },
+    {
+      title: 'Invite instructors or learners',
+      description: 'Send invite links or open self-registration.',
+      done: hasTeamOrLearners,
+      href: `/t/${tenantSlug}/members`,
+      cta: 'Invite Members',
+    },
+  ];
+  const completedSetupCount = setupSteps.filter((s) => s.done).length;
 
   // Filtered courses
   const filteredCourses = courses.filter((c) => {
@@ -130,26 +159,14 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
 
   return (
     <div className="space-y-8">
-      {/* 1. Header & Quick Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">{tenant.name}</h1>
-            <Badge
-              variant="outline"
-              className="text-xs bg-primary/10 text-primary border-primary/20"
-            >
-              {tenant.status}
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Real-time aggregate organization health, learner completion, and course performance.
-          </p>
-        </div>
+      {/* 1. Quick Actions Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-sm">
+        <p className="text-sm text-muted-foreground">
+          Overview of members, courses, and learner progress.
+        </p>
 
-        {/* Action shortcuts */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm" className="gap-1.5 shadow-sm">
+          <Button asChild size="sm" className="gap-1.5">
             <Link href={`/t/${tenantSlug}/courses/new`}>
               <PlusCircle className="h-4 w-4" />
               New Course
@@ -176,8 +193,61 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
         </div>
       </div>
 
+      {/* Quick Setup Checklist for Newly Created Organizations */}
+      {showQuickSetup && (
+        <Card className="border-primary/25 bg-accent/35 shadow-xs">
+          <CardHeader className="pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <CardTitle className="text-lg font-bold">Getting Started Checklist</CardTitle>
+                <CardDescription>
+                  Complete these quick steps to launch your learning organization.
+                </CardDescription>
+              </div>
+              <Badge variant="secondary" className="w-fit text-xs font-semibold">
+                {completedSetupCount} of {setupSteps.length} completed
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {setupSteps.map((step) => (
+              <div
+                key={step.title}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2
+                      className={`h-4 w-4 shrink-0 ${
+                        step.done ? 'text-emerald-600' : 'text-muted-foreground/40'
+                      }`}
+                    />
+                    <span
+                      className={`text-sm font-semibold ${
+                        step.done ? 'line-through text-muted-foreground' : 'text-foreground'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {step.description}
+                  </p>
+                </div>
+
+                {!step.done && (
+                  <Button asChild size="sm" variant="outline" className="w-full">
+                    <Link href={step.href}>{step.cta}</Link>
+                  </Button>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {/* 2. Top-Level Metric Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* Members Card */}
         <Card className="border-border shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -282,11 +352,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           <div>
             <CardTitle className="text-lg font-semibold text-foreground flex items-center gap-2">
               <Layers className="h-5 w-5 text-primary" />
-              Course Performance Breakdown
+              Courses Overview
             </CardTitle>
             <CardDescription>
-              Detailed roster, lesson count, completion rate, and quiz scores for all tenant
-              courses.
+              Enrollments, completion rates, and quiz scores across your courses.
             </CardDescription>
           </div>
 
@@ -456,10 +525,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Clock className="h-4 w-4 text-primary" />
-              Recent Learning Activity
+              Recent Activity
             </CardTitle>
             <CardDescription>
-              Chronological log of lessons accessed and completed by learners.
+              Latest lessons opened and completed by learners.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -516,10 +585,10 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
         <Card className="border-border shadow-sm">
           <CardHeader>
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary" />
-              Workspace Composition
+              <Users className="h-4 w-4 text-primary" />
+              Members
             </CardTitle>
-            <CardDescription>Role breakdown and access distribution.</CardDescription>
+            <CardDescription>Active members by role.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-3">
@@ -552,7 +621,7 @@ export function OrganizationDashboardView({ tenantSlug }: OrganizationDashboardV
               <Button asChild variant="outline" size="sm" className="w-full gap-2">
                 <Link href={`/t/${tenantSlug}/members`}>
                   <Users className="h-4 w-4" />
-                  Manage Roster & Roles
+                  Manage Members
                 </Link>
               </Button>
             </div>

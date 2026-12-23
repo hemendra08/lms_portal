@@ -50,7 +50,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       show: true,
     },
     {
-      title: 'Course Catalog',
+      title: 'Courses',
       href: `/t/${tenantSlug}/courses`,
       icon: BookOpen,
       show: true,
@@ -68,19 +68,19 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       show: true,
     },
     {
-      title: 'Quizzes & Tests',
+      title: 'Quizzes',
       href: `/t/${tenantSlug}/quizzes`,
       icon: FileQuestion,
       show: isInstructorOrHigher && isQuizzesEnabled,
     },
     {
-      title: 'Members Roster',
+      title: 'Members',
       href: `/t/${tenantSlug}/members`,
       icon: Users,
       show: isInstructorOrHigher,
     },
     {
-      title: 'Organization Settings',
+      title: 'Settings',
       href: `/t/${tenantSlug}/settings`,
       icon: Settings,
       show: isOwner,
@@ -110,11 +110,8 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold tracking-tight text-foreground truncate max-w-[140px]">
+                <span className="text-sm font-bold tracking-tight text-foreground truncate max-w-[160px]">
                   {tenantName || 'LearnSphere'}
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">
-                  Workspace Menu
                 </span>
               </div>
             </div>
@@ -130,7 +127,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
             {navItems
               .filter((item) => item.show)
               .map((item) => {
-                const isActive = pathname === item.href;
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
                 return (
                   <Link
@@ -138,13 +135,13 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                     href={item.href}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                      'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors',
                       isActive
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                        ? 'bg-accent text-accent-foreground font-semibold'
+                        : 'text-muted-foreground font-medium hover:bg-secondary/70 hover:text-foreground',
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : '')} />
                     <span>{item.title}</span>
                   </Link>
                 );

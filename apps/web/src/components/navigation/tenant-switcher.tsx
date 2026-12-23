@@ -10,9 +10,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { OrgAvatar } from '@/components/ui/org-avatar';
 import { useUserOrganizations } from '@/lib/tenancy-query';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -44,9 +45,11 @@ export function TenantSwitcher({ currentTenantSlug, currentTenantName }: TenantS
           className="flex h-10 w-full max-w-[240px] items-center justify-between gap-2 border-border bg-card px-3 text-left font-normal shadow-sm hover:bg-accent"
         >
           <div className="flex items-center gap-2 overflow-hidden">
-            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Building2 className="h-3.5 w-3.5" />
-            </div>
+            <OrgAvatar
+              name={currentTenantName || currentOrg?.organizationName || 'Organization'}
+              logo={currentOrg?.logo}
+              className="h-6 w-6 rounded-md text-xs"
+            />
             <div className="truncate">
               <div className="truncate text-xs font-semibold leading-tight text-foreground">
                 {currentTenantName || currentOrg?.organizationName || 'Select Organization'}
@@ -79,9 +82,11 @@ export function TenantSwitcher({ currentTenantSlug, currentTenantName }: TenantS
                 className="flex items-center justify-between py-2 cursor-pointer"
               >
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-bold">
-                    {org.organizationName.substring(0, 1).toUpperCase()}
-                  </div>
+                  <OrgAvatar
+                    name={org.organizationName}
+                    logo={org.logo}
+                    className="h-5 w-5 rounded text-[10px]"
+                  />
                   <span className="truncate text-sm font-medium">{org.organizationName}</span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">

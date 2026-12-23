@@ -4,65 +4,101 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    color-scheme: light dark;
+
+    --background: 36 33% 98%;
+    --foreground: 222 28% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 222 28% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 222 28% 12%;
 
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 168 74% 25%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 36 22% 93%;
+    --secondary-foreground: 222 28% 16%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 36 20% 94%;
+    --muted-foreground: 215 16% 42%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 168 35% 93%;
+    --accent-foreground: 168 74% 20%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 74% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 221 83% 53%;
+    --border: 34 18% 86%;
+    --input: 34 18% 82%;
+    --ring: 168 74% 28%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
+    color-scheme: dark;
 
-    --card: 222 47% 11%;
-    --card-foreground: 210 40% 98%;
+    --background: 220 24% 9%;
+    --foreground: 36 25% 96%;
 
-    --popover: 222 47% 11%;
-    --popover-foreground: 210 40% 98%;
+    --card: 220 22% 12%;
+    --card-foreground: 36 25% 96%;
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
+    --popover: 220 22% 12%;
+    --popover-foreground: 36 25% 96%;
 
-    --secondary: 217 19% 27%;
-    --secondary-foreground: 210 40% 98%;
+    --primary: 166 64% 42%;
+    --primary-foreground: 220 24% 9%;
 
-    --muted: 217 19% 27%;
-    --muted-foreground: 215 20% 65%;
+    --secondary: 220 18% 18%;
+    --secondary-foreground: 36 25% 94%;
 
-    --accent: 217 19% 27%;
-    --accent-foreground: 210 40% 98%;
+    --muted: 220 18% 18%;
+    --muted-foreground: 215 16% 68%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --accent: 168 32% 19%;
+    --accent-foreground: 166 64% 72%;
 
-    --border: 217 19% 27%;
-    --input: 217 19% 27%;
-    --ring: 224 76% 48%;
+    --destructive: 0 68% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 16% 22%;
+    --input: 220 16% 24%;
+    --ring: 166 64% 42%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+      --background: 220 24% 9%;
+      --foreground: 36 25% 96%;
+      --card: 220 22% 12%;
+      --card-foreground: 36 25% 96%;
+      --popover: 220 22% 12%;
+      --popover-foreground: 36 25% 96%;
+      --primary: 166 64% 42%;
+      --primary-foreground: 220 24% 9%;
+      --secondary: 220 18% 18%;
+      --secondary-foreground: 36 25% 94%;
+      --muted: 220 18% 18%;
+      --muted-foreground: 215 16% 68%;
+      --accent: 168 32% 19%;
+      --accent-foreground: 166 64% 72%;
+      --destructive: 0 68% 46%;
+      --destructive-foreground: 0 0% 100%;
+      --border: 220 16% 22%;
+      --input: 220 16% 24%;
+      --ring: 166 64% 42%;
+    }
   }
 }
 
@@ -70,7 +106,29 @@
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
+    line-height: 1.55;
+    text-align: start;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  .text-pretty {
+    text-wrap: pretty;
+  }
+}
+
+@media (forced-colors: active) {
+  * {
+    forced-color-adjust: auto;
   }
 }

@@ -126,8 +126,8 @@ export function InstructorDashboardView({
           <GraduationCap className="h-5 w-5 text-primary" />
           <span className="text-sm font-semibold text-foreground">
             {['OWNER', 'ADMIN'].includes(userRole)
-              ? 'Organization Oversight Cockpit'
-              : 'Instructor Teaching Dashboard'}
+              ? 'Teaching Overview'
+              : 'Instructor Dashboard'}
           </span>
           <Badge variant="outline" className="text-xs">
             {stats.totalCourses} {stats.totalCourses === 1 ? 'Course' : 'Courses'}
@@ -538,10 +538,10 @@ export function InstructorDashboardView({
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
-            <span>Recent Student Activity Feed</span>
+            <span>Recent Student Activity</span>
           </CardTitle>
           <CardDescription className="text-xs">
-            Live audit log of student lesson completions and workspace interactions.
+            Recent lesson completions by your students.
           </CardDescription>
         </CardHeader>
         <CardContent>

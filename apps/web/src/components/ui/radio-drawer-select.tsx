@@ -54,16 +54,10 @@ export function RadioDrawerSelect({
       onMouseLeave={() => setIsOpen(false)}
     >
       {/* Selected Header Trigger */}
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setIsOpen((prev) => !prev);
-          }
-        }}
         className={cn(
           'min-w-[140px] bg-card hover:bg-muted/70 text-foreground px-3.5 py-1.5 rounded-md',
           'flex items-center justify-between gap-3 text-xs font-medium shadow-sm cursor-pointer',
@@ -83,7 +77,7 @@ export function RadioDrawerSelect({
         >
           <path d="M233.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L256 338.7 86.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z" />
         </svg>
-      </div>
+      </button>
 
       {/* Drawer Options List */}
       <div
@@ -117,10 +111,6 @@ export function RadioDrawerSelect({
               />
               <label
                 htmlFor={`${name}-${opt.value}`}
-                onClick={() => {
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
                 className={cn(
                   'block w-full px-2.5 py-1.5 rounded-sm text-xs font-medium text-foreground/90',
                   'hover:bg-accent hover:text-accent-foreground transition-colors duration-150 cursor-pointer text-left'
