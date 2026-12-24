@@ -90,6 +90,14 @@ export default function CourseAssignmentsPage() {
       setCreateError('Instructions must be at least 5 characters long');
       return;
     }
+    if (!allowFileUploads && !allowTextSubmissions) {
+      setCreateError('Enable at least one submission type (File Uploads or Text Submissions)');
+      return;
+    }
+    if (Number(passingPoints) > Number(maxPoints)) {
+      setCreateError('Passing points cannot exceed max points');
+      return;
+    }
 
     try {
       await createAssignmentMutation.mutateAsync({

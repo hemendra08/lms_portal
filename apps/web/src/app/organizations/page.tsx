@@ -1,7 +1,7 @@
 'use client';
 
-import { JoinRequestModal } from '@/components/organizations/join-request-modal';
 import { NotificationBell } from '@/components/notifications/notification-bell';
+import { JoinRequestModal } from '@/components/organizations/join-request-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,9 +12,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
+import { OrgAvatar } from '@/components/ui/org-avatar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { signOut, useSession } from '@/lib/auth-client';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { useToast } from '@/components/ui/toast';
+import { useQueryClient } from '@tanstack/react-query';
+import { authClient, signOut, useSession } from '@/lib/auth-client';
 import {
   useCancelMembershipRequest,
   useDiscoverOrganizations,
@@ -23,8 +28,8 @@ import {
 } from '@/lib/tenancy-query';
 import {
   type DiscoverableOrgItem,
-  ORGANIZATION_TYPE_CONFIGS,
   ORGANIZATION_TYPES,
+  ORGANIZATION_TYPE_CONFIGS,
   type OrganizationType,
 } from '@learnsphere/shared';
 import {
@@ -37,7 +42,6 @@ import {
   FileQuestion,
   GraduationCap,
   Inbox,
-  Loader2,
   LogOut,
   PlusCircle,
   RefreshCw,
@@ -53,7 +57,14 @@ type HubTab = 'workspaces' | 'discover' | 'requests';
 
 export default function OrganizationsPage() {
   const router = useRouter();
-  const { data: session, isPending: isSessionPending } = useSession();
+  const queryClient = useQueryClient();
+  const hasAutoSelectedTabRef = React.useRef(false);
+  const {
+    data: session,
+    isPending: isSessionPending,
+    isRefetching: isSessionRefetching,
+    refetch: refetchSession,
+  } = useSession();
 
   // Active Tab state
   const [activeTab, setActiveTab] = React.useState<HubTab>('workspaces');
@@ -97,6 +108,8 @@ export default function OrganizationsPage() {
   } = useUserMembershipRequests();
 
   const cancelMutation = useCancelMembershipRequest();
+  const [cancelRequestId, setCancelRequestId] = React.useState<string | null>(null);
+  const { toast } = useToast();
 
   // Debounce search input
   React.useEffect(() => {
@@ -106,27 +119,42 @@ export default function OrganizationsPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Auth guard: If session resolved and not authenticated, redirect to login
+  // Auth guard: confirm with server before redirecting so stale client session cache never bounces post-login
   React.useEffect(() => {
-    if (!isSessionPending && !session?.user) {
-      router.push('/login');
-    }
-  }, [isSessionPending, session, router]);
+    if (isSessionPending || isSessionRefetching || session?.user) return;
+    let cancelled = false;
+    authClient
+      .getSession({ fetchOptions: { cache: 'no-store' } })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.data?.user) {
+          await refetchSession();
+        } else {
+          router.replace('/login');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          router.replace('/login');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSessionPending, isSessionRefetching, session?.user, refetchSession, router]);
 
-  // If user has 0 workspaces and requests tab is empty, default to discover tab for better UX
+  // Default newly registered users with 0 workspaces to discover tab once on first load
   React.useEffect(() => {
-    if (
-      !isOrgsLoading &&
-      organizations &&
-      organizations.length === 0 &&
-      activeTab === 'workspaces'
-    ) {
+    if (hasAutoSelectedTabRef.current || isOrgsLoading || !organizations) return;
+    hasAutoSelectedTabRef.current = true;
+    if (organizations.length === 0 && activeTab === 'workspaces') {
       setActiveTab('discover');
     }
   }, [isOrgsLoading, organizations, activeTab]);
 
   const handleSignOut = async () => {
     await signOut();
+    queryClient.clear();
     router.push('/login');
   };
 
@@ -135,35 +163,41 @@ export default function OrganizationsPage() {
     setIsJoinModalOpen(true);
   };
 
-  const handleCancelRequest = async (requestId: string) => {
-    if (confirm('Are you sure you want to cancel this membership request?')) {
-      try {
-        await cancelMutation.mutateAsync(requestId);
-      } catch (err) {
-        console.error('Failed to cancel request:', err);
-      }
+  const handleConfirmCancelRequest = async () => {
+    if (!cancelRequestId) return;
+    try {
+      await cancelMutation.mutateAsync(cancelRequestId);
+      setCancelRequestId(null);
+      toast({ title: 'Membership request cancelled' });
+    } catch (err) {
+      toast({
+        title: 'Failed to cancel request',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
     }
   };
 
   const pendingRequestsCount = userRequests?.filter((r) => r.status === 'PENDING').length || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-secondary/20 flex flex-col">
+    <div className="min-h-dvh bg-background flex flex-col">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-6 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold">
+      <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-border/70 bg-background/85 px-6 backdrop-blur-md">
+        <Link href="/" className="flex items-center gap-2.5 hover:opacity-85 transition-opacity">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-xs">
             <GraduationCap className="h-5 w-5" />
           </div>
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-foreground">LearnSphere</h1>
-            <p className="text-[10px] text-muted-foreground uppercase font-medium">
-              Personal Hub & Workspaces
-            </p>
-          </div>
-        </div>
+          <span className="font-display text-base font-bold tracking-tight text-foreground">
+            LearnSphere
+          </span>
+        </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
+            <Link href="/">Home</Link>
+          </Button>
+          <ThemeToggle />
           <NotificationBell />
           <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex gap-2">
             <Link href="/profile">
@@ -184,20 +218,19 @@ export default function OrganizationsPage() {
       </header>
 
       {/* Main Hub Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-6 md:p-10 space-y-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8 md:py-12 space-y-8">
         {/* Header Hero */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl border border-border/80 bg-card p-6 sm:p-8 shadow-xs">
           <div>
-            <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
-              {session?.user?.name ? `Welcome, ${session.user.name}` : 'Workspaces Hub'}
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Access your enrolled organizations, discover new institutions, or create your own
-              tenant
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
+              {session?.user?.name ? `Welcome, ${session.user.name}` : 'Your Organizations'}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1.5">
+              Open your organizations, discover public ones, or create your own.
             </p>
           </div>
 
-          <Button asChild className="gap-2 shrink-0">
+          <Button asChild size="lg" className="gap-2 shrink-0">
             <Link href="/organizations/new">
               <PlusCircle className="h-4 w-4" />
               <span>Create Organization</span>
@@ -205,21 +238,21 @@ export default function OrganizationsPage() {
           </Button>
         </div>
 
-        {/* Tab Navigation Controls */}
-        <div className="flex items-center gap-2 border-b border-border pb-1">
+        {/* Segmented Tab Navigation Controls */}
+        <div className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl bg-secondary/70 p-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('workspaces')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-t-lg transition-colors border-b-2 -mb-[6px] ${
+            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
               activeTab === 'workspaces'
-                ? 'border-primary text-primary bg-card/50'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Building2 className="h-4 w-4" />
-            <span>My Workspaces</span>
+            <Building2 className="h-4 w-4 text-primary" />
+            <span>My Organizations</span>
             {organizations && organizations.length > 0 && (
-              <span className="ml-1.5 rounded-full bg-secondary px-2 py-0.5 text-xs font-mono text-secondary-foreground">
+              <span className="ml-1 rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
                 {organizations.length}
               </span>
             )}
@@ -228,29 +261,29 @@ export default function OrganizationsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('discover')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-t-lg transition-colors border-b-2 -mb-[6px] ${
+            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
               activeTab === 'discover'
-                ? 'border-primary text-primary bg-card/50'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Compass className="h-4 w-4" />
-            <span>Discover Organizations</span>
+            <Compass className="h-4 w-4 text-primary" />
+            <span>Explore Directory</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('requests')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-t-lg transition-colors border-b-2 -mb-[6px] ${
+            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl transition-all ${
               activeTab === 'requests'
-                ? 'border-primary text-primary bg-card/50'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-card text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Inbox className="h-4 w-4" />
-            <span>My Requests</span>
+            <Inbox className="h-4 w-4 text-primary" />
+            <span>Join Requests</span>
             {pendingRequestsCount > 0 && (
-              <span className="ml-1.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 px-2 py-0.5 text-xs font-medium">
+              <span className="ml-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2 py-0.5 text-xs font-medium">
                 {pendingRequestsCount}
               </span>
             )}
@@ -346,9 +379,11 @@ export default function OrganizationsPage() {
                   >
                     <CardHeader className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg border border-primary/20">
-                          {org.organizationName.substring(0, 1).toUpperCase()}
-                        </div>
+                        <OrgAvatar
+                          name={org.organizationName}
+                          logo={org.logo}
+                          className="h-12 w-12 text-lg"
+                        />
                         <Badge
                           variant={org.role === 'OWNER' ? 'default' : 'secondary'}
                           className="text-[11px] font-semibold uppercase"
@@ -517,9 +552,11 @@ export default function OrganizationsPage() {
                       >
                         <CardHeader className="space-y-3">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg border border-primary/20">
-                              {org.name.substring(0, 1).toUpperCase()}
-                            </div>
+                            <OrgAvatar
+                              name={org.name}
+                              logo={org.logo}
+                              className="h-12 w-12 text-lg"
+                            />
                             <div className="flex flex-col items-end gap-1">
                               {isMember && (
                                 <Badge
@@ -703,9 +740,6 @@ export default function OrganizationsPage() {
                               <CardTitle className="text-base font-bold text-foreground">
                                 {req.organizationName}
                               </CardTitle>
-                              <span className="text-xs font-mono text-muted-foreground">
-                                /t/{req.organizationSlug}
-                              </span>
                             </div>
                             <p className="text-xs text-muted-foreground mt-0.5">
                               Submitted on {new Date(req.createdAt).toLocaleDateString()}
@@ -744,15 +778,11 @@ export default function OrganizationsPage() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handleCancelRequest(req.id)}
+                                onClick={() => setCancelRequestId(req.id)}
                                 disabled={cancelMutation.isPending}
                                 className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10"
                               >
-                                {cancelMutation.isPending ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  'Cancel'
-                                )}
+                                Cancel
                               </Button>
                             )}
 
@@ -809,6 +839,18 @@ export default function OrganizationsPage() {
           refetchRequests();
           refetchOrgs();
         }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(cancelRequestId)}
+        onOpenChange={(open) => {
+          if (!open) setCancelRequestId(null);
+        }}
+        title="Cancel join request?"
+        description="Your pending membership request for this organization will be withdrawn."
+        confirmLabel="Cancel Request"
+        isPending={cancelMutation.isPending}
+        onConfirm={handleConfirmCancelRequest}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpUrlSchema } from './url';
 
 /**
  * Course Lifecycle Status
@@ -30,7 +31,7 @@ export const CreateCourseSchema = z.object({
     .max(128)
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase alphanumeric with hyphens'),
   description: z.string().max(2000).optional(),
-  thumbnailUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  thumbnailUrl: httpUrlSchema.optional().or(z.literal('')),
   category: CourseCategoryEnum.default('OTHER'),
   capacity: z.number().int().positive().nullable().optional(),
   prerequisiteCourseId: z.string().nullable().optional(),
@@ -44,7 +45,7 @@ export type CreateCourseInput = z.infer<typeof CreateCourseSchema>;
 export const UpdateCourseSchema = z.object({
   title: z.string().min(3, 'Course title must be at least 3 characters').max(120).optional(),
   description: z.string().max(2000).optional(),
-  thumbnailUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
+  thumbnailUrl: httpUrlSchema.optional().or(z.literal('')).nullable(),
   category: CourseCategoryEnum.optional(),
   status: CourseStatusEnum.optional(),
   capacity: z.number().int().positive().nullable().optional(),

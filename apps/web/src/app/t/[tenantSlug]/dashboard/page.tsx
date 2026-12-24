@@ -1,5 +1,6 @@
 'use client';
 
+import { CourseThumbnail } from '@/components/courses/course-thumbnail';
 import { InstructorDashboardView } from '@/components/dashboard/instructor-dashboard-view';
 import { OrganizationDashboardView } from '@/components/dashboard/organization-dashboard-view';
 import { Badge } from '@/components/ui/badge';
@@ -112,96 +113,78 @@ export default function TenantDashboardPage() {
 
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
-      {/* 1. Welcome & Role Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-2xl bg-card border border-border p-6 shadow-sm">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-foreground">
-              {tenant ? tenant.name : 'Loading Learning Workspace...'}
-            </h1>
-            {tenant?.status && (
-              <Badge
-                variant="outline"
-                className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10 font-semibold text-xs"
-              >
-                {tenant.status}
-              </Badge>
-            )}
-          </div>
-          <div className="text-sm text-muted-foreground flex items-center gap-1.5">
-            <span>Welcome back,</span>
-            <span className="font-semibold text-foreground">
-              {session?.user?.name || 'Student'}
-            </span>
-            <span>—</span>
-            <span>Your role in this workspace is</span>
-            <Badge variant="secondary" className="font-semibold text-[11px] uppercase">
-              {userRole}
-            </Badge>
-          </div>
+      {/* 1. Editorial Page Header */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-2">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
+            Welcome back, {session?.user?.name || 'there'}
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            {tenant ? tenant.name : 'Dashboard'}
+          </h1>
         </div>
 
         {/* Action Controls & Role Switcher */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isOrgAdmin ? (
-            <div className="flex items-center bg-muted/70 p-1 rounded-lg border text-xs">
+            <div className="flex items-center bg-secondary/80 p-1 rounded-xl text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('ORGANIZATION')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg font-medium transition-all ${
                   viewMode === 'ORGANIZATION'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    ? 'bg-card shadow-xs text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Organization Overview
+                Overview
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('INSTRUCTOR')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg font-medium transition-all ${
                   viewMode === 'INSTRUCTOR'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    ? 'bg-card shadow-xs text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Instructor Hub
+                Teaching
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('STUDENT')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg font-medium transition-all ${
                   viewMode === 'STUDENT'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    ? 'bg-card shadow-xs text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Student View
+                Learning
               </button>
             </div>
           ) : isInstructorOrHigher ? (
-            <div className="flex items-center bg-muted/70 p-1 rounded-lg border text-xs">
+            <div className="flex items-center bg-secondary/80 p-1 rounded-xl text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('INSTRUCTOR')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg font-medium transition-all ${
                   viewMode === 'INSTRUCTOR'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    ? 'bg-card shadow-xs text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Instructor Hub
+                Teaching
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('STUDENT')}
-                className={`px-3 py-1.5 rounded-md font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg font-medium transition-all ${
                   viewMode === 'STUDENT'
-                    ? 'bg-background shadow-xs text-foreground font-semibold'
+                    ? 'bg-card shadow-xs text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Student View
+                Learning
               </button>
             </div>
           ) : null}
@@ -209,7 +192,7 @@ export default function TenantDashboardPage() {
           <Button asChild variant="outline" size="sm" className="gap-1.5">
             <Link href={`/t/${tenantSlug}/courses`}>
               <Compass className="h-4 w-4" />
-              <span>Browse Catalog</span>
+              <span>Browse Courses</span>
             </Link>
           </Button>
         </div>
@@ -222,142 +205,137 @@ export default function TenantDashboardPage() {
         <InstructorDashboardView tenantSlug={tenantSlug} userRole={userRole} />
       ) : (
         <>
-          {/* 3. Real Learning Activity Metrics (No Fake Data) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Total Enrolled */}
-            <Card className="border-border">
+          {/* 3. Learning Metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <Card className="p-1">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <CardTitle className="text-xs font-semibold text-muted-foreground">
                   Enrolled Courses
                 </CardTitle>
-                <BookCheck className="h-4 w-4 text-primary" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
+                  <BookCheck className="h-4 w-4" />
+                </div>
               </CardHeader>
               <CardContent>
                 {isLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : (
-                  <div className="text-2xl font-extrabold text-foreground">{totalEnrolled}</div>
+                  <div className="text-3xl font-bold tabular-nums text-foreground">
+                    {totalEnrolled}
+                  </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  Courses in your learning portal
-                </p>
               </CardContent>
             </Card>
 
-            {/* Active Learning */}
-            <Card className="border-border">
+            <Card className="p-1">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <CardTitle className="text-xs font-semibold text-muted-foreground">
                   In Progress
                 </CardTitle>
-                <Clock className="h-4 w-4 text-emerald-600" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                  <Clock className="h-4 w-4" />
+                </div>
               </CardHeader>
               <CardContent>
                 {isLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : (
-                  <div className="text-2xl font-extrabold text-foreground">{activeCount}</div>
+                  <div className="text-3xl font-bold tabular-nums text-foreground">
+                    {activeCount}
+                  </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-1">
-                  Active courses currently underway
-                </p>
               </CardContent>
             </Card>
 
-            {/* Completed */}
-            <Card className="border-border">
+            <Card className="p-1">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <CardTitle className="text-xs font-semibold text-muted-foreground">
                   Completed
                 </CardTitle>
-                <Award className="h-4 w-4 text-blue-600" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                  <Award className="h-4 w-4" />
+                </div>
               </CardHeader>
               <CardContent>
                 {isLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : (
-                  <div className="text-2xl font-extrabold text-foreground">{completedCount}</div>
+                  <div className="text-3xl font-bold tabular-nums text-foreground">
+                    {completedCount}
+                  </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-1">Courses finished successfully</p>
               </CardContent>
             </Card>
 
-            {/* Available Catalog */}
-            <Card className="border-border">
+            <Card className="p-1">
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-                <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Available Catalog
+                <CardTitle className="text-xs font-semibold text-muted-foreground">
+                  Available Courses
                 </CardTitle>
-                <Compass className="h-4 w-4 text-amber-600" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                  <Compass className="h-4 w-4" />
+                </div>
               </CardHeader>
               <CardContent>
                 {isCatalogLoading ? (
                   <Skeleton className="h-7 w-12" />
                 ) : (
-                  <div className="text-2xl font-extrabold text-foreground">{catalogCount}</div>
+                  <div className="text-3xl font-bold tabular-nums text-foreground">
+                    {catalogCount}
+                  </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-1">Published organization courses</p>
               </CardContent>
             </Card>
           </div>
 
-          {/* 4. Continue Learning (Hero Banner) */}
+          {/* 4. Continue Learning (Rich Contrast Spotlight Card) */}
           {continueLearningCourse && (
-            <Card className="overflow-hidden border-2 border-primary/30 shadow-sm bg-gradient-to-br from-card via-card to-primary/5">
-              <div className="p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                <div className="space-y-3 max-w-2xl">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-xs">
+            <div className="rounded-3xl bg-primary text-primary-foreground p-7 md:p-9 shadow-md">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                <div className="space-y-3.5 max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
                       <PlayCircle className="h-3.5 w-3.5" />
-                      <span>Ready to Resume</span>
-                    </Badge>
-                    <Badge variant="outline" className="text-xs">
+                      Continue Learning
+                    </span>
+                    <span className="inline-flex items-center rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-medium text-primary-foreground/90">
                       {continueLearningCourse.category}
-                    </Badge>
+                    </span>
                   </div>
 
                   <div>
-                    <h2 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">
+                    <h2 className="text-2xl md:text-3xl font-bold tracking-tight">
                       {continueLearningCourse.title}
                     </h2>
-                    <p className="text-sm text-muted-foreground line-clamp-2 mt-1">
+                    <p className="text-sm text-primary-foreground/80 line-clamp-2 mt-1.5">
                       {continueLearningCourse.description ||
-                        'Continue your syllabus journey in this course.'}
+                        'Pick up right where you left off in this course.'}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
-                    <div className="flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5" />
-                      <span>{continueLearningCourse.instructorName || 'Lead Instructor'}</span>
-                    </div>
-                    <span>•</span>
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                      <span>Status: Active Enrollment</span>
-                    </div>
+                  <div className="flex items-center gap-2 text-xs text-primary-foreground/80">
+                    <User className="h-3.5 w-3.5" />
+                    <span>{continueLearningCourse.instructorName || 'Instructor'}</span>
                   </div>
 
                   {/* Course Progress Indicator */}
-                  <div className="space-y-1.5 pt-2 max-w-md">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                      <span className="text-foreground">Course Completion</span>
-                      <span className="text-muted-foreground">
-                        {continueLearningEnrollment?.progress?.progressPercentage || 0}% (
+                  <div className="space-y-2 pt-2 max-w-md">
+                    <div className="flex items-center justify-between text-xs font-medium text-primary-foreground/90">
+                      <span>Progress</span>
+                      <span>
+                        {continueLearningEnrollment?.progress?.progressPercentage || 0}% ·{' '}
                         {continueLearningEnrollment?.progress?.completedLessons || 0}/
-                        {continueLearningEnrollment?.progress?.totalLessons || 0} lessons)
+                        {continueLearningEnrollment?.progress?.totalLessons || 0} lessons
                       </span>
                     </div>
-                    <Progress
-                      value={continueLearningEnrollment?.progress?.progressPercentage || 0}
-                      className="h-2"
-                    />
-                    {continueLearningEnrollment?.progress?.remainingLessons !== undefined && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {continueLearningEnrollment.progress.remainingLessons} remaining lessons to
-                        completion
-                      </p>
-                    )}
+                    <div className="h-2 w-full rounded-full bg-white/20 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-white transition-all"
+                        style={{
+                          width: `${continueLearningEnrollment?.progress?.progressPercentage || 0}%`,
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -365,7 +343,8 @@ export default function TenantDashboardPage() {
                   <Button
                     asChild
                     size="lg"
-                    className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+                    variant="secondary"
+                    className="gap-2 font-semibold shadow-sm"
                   >
                     <Link
                       href={`/t/${tenantSlug}/courses/${continueLearningCourse.id}/learn${
@@ -374,18 +353,23 @@ export default function TenantDashboardPage() {
                           : ''
                       }`}
                     >
-                      <PlayCircle className="h-5 w-5" />
-                      <span>Resume Learning</span>
+                      <PlayCircle className="h-5 w-5 text-primary" />
+                      <span>Resume Lesson</span>
                     </Link>
                   </Button>
-                  <Button asChild variant="outline" size="sm">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="text-primary-foreground hover:bg-white/15 hover:text-primary-foreground"
+                  >
                     <Link href={`/t/${tenantSlug}/courses/${continueLearningCourse.id}`}>
-                      <span>View Full Syllabus</span>
+                      <span>View Syllabus</span>
                     </Link>
                   </Button>
                 </div>
               </div>
-            </Card>
+            </div>
           )}
 
           {/* 5. Error State */}
@@ -520,55 +504,55 @@ export default function TenantDashboardPage() {
                   return (
                     <Card
                       key={e.id}
-                      className="flex flex-col overflow-hidden hover:shadow-md transition-shadow border-border"
+                      className="group flex flex-col justify-between overflow-hidden hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md transition-all"
                     >
-                      <div className="h-24 bg-gradient-to-br from-primary/10 via-secondary/50 to-muted p-4 flex flex-col justify-between border-b">
-                        <div className="flex items-center justify-between">
-                          <Badge variant="secondary" className="text-[10px] font-semibold">
-                            {c.category}
+                      <CourseThumbnail title={c.title} thumbnailUrl={c.thumbnailUrl} />
+
+                      <div className="p-5 pb-0 flex items-center justify-between gap-2">
+                        <Badge variant="secondary" className="text-xs font-semibold">
+                          {c.category}
+                        </Badge>
+                        {e.status === 'ACTIVE' && (
+                          <Badge className="bg-primary text-primary-foreground gap-1 text-xs">
+                            <Clock className="h-3 w-3" />
+                            <span>In Progress</span>
                           </Badge>
-                          {e.status === 'ACTIVE' && (
-                            <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-[10px]">
-                              <Clock className="h-2.5 w-2.5" />
-                              <span>In Progress</span>
-                            </Badge>
-                          )}
-                          {e.status === 'COMPLETED' && (
-                            <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-[10px]">
-                              <CheckCircle2 className="h-2.5 w-2.5" />
-                              <span>Completed</span>
-                            </Badge>
-                          )}
-                          {e.status === 'DROPPED' && (
-                            <Badge
-                              variant="outline"
-                              className="border-destructive text-destructive text-[10px]"
-                            >
-                              <span>Dropped</span>
-                            </Badge>
-                          )}
-                        </div>
+                        )}
+                        {e.status === 'COMPLETED' && (
+                          <Badge className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1 text-xs">
+                            <CheckCircle2 className="h-3 w-3" />
+                            <span>Completed</span>
+                          </Badge>
+                        )}
+                        {e.status === 'DROPPED' && (
+                          <Badge
+                            variant="outline"
+                            className="border-destructive text-destructive text-xs"
+                          >
+                            <span>Dropped</span>
+                          </Badge>
+                        )}
                       </div>
 
-                      <CardHeader className="p-4 pb-2">
-                        <CardTitle className="text-base font-bold line-clamp-1 hover:text-primary transition-colors">
+                      <CardHeader className="p-5 pt-4 pb-2">
+                        <CardTitle className="text-lg font-bold line-clamp-1 hover:text-primary transition-colors">
                           <Link href={`/t/${tenantSlug}/courses/${c.id}`}>{c.title}</Link>
                         </CardTitle>
-                        <CardDescription className="text-xs line-clamp-2">
+                        <CardDescription className="text-sm line-clamp-2 leading-relaxed">
                           {c.description || 'No course description available.'}
                         </CardDescription>
                       </CardHeader>
 
-                      <CardContent className="p-4 pt-1 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-2.5">
+                      <CardContent className="p-5 pt-2 flex-1 flex flex-col justify-end text-xs text-muted-foreground space-y-2.5">
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5">
                             <User className="h-3.5 w-3.5" />
                             <span>{c.instructorName || 'Instructor'}</span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
-                            <Calendar className="h-3.5 w-3.5" />
-                            <span>Enrolled on {new Date(e.enrolledAt).toLocaleDateString()}</span>
-                          </div>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>Enrolled {new Date(e.enrolledAt).toLocaleDateString()}</span>
+                </div>
                         </div>
 
                         {e.progress && (

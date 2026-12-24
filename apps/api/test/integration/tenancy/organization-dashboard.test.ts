@@ -163,17 +163,19 @@ describe('Organization Dashboard - Real PostgreSQL Analytics & Security Matrix',
       method: 'POST',
       url: `/api/v1/t/${slugA}/courses/${course1Id}/modules/${moduleId}/lessons`,
       headers: { authorization: ownerA.authHeader },
-      payload: { title: 'Lesson 1.1 Intro', type: 'TEXT', content: 'Welcome!' },
+      payload: { title: 'Lesson 1.1 Intro', contentType: 'MARKDOWN', body: 'Welcome!' },
     });
+    expect(resLesson.statusCode).toBe(201);
     lesson1Id = JSON.parse(resLesson.payload).id;
 
     // Publish lesson
-    await app.inject({
+    const resPubLesson = await app.inject({
       method: 'PATCH',
-      url: `/api/v1/t/${slugA}/courses/${course1Id}/modules/${moduleId}/lessons/${lesson1Id}`,
+      url: `/api/v1/t/${slugA}/courses/${course1Id}/lessons/${lesson1Id}`,
       headers: { authorization: ownerA.authHeader },
-      payload: { isPublished: true },
+      payload: { status: 'PUBLISHED' },
     });
+    expect(resPubLesson.statusCode).toBe(200);
 
     // 7. Enroll Student A into Course 1
     const resEnroll = await app.inject({

@@ -112,20 +112,21 @@ describe('Assessment - Quiz Runner, Attempt Lifecycle & Server-Side Evaluation',
     const resCourse = await app.inject({
       method: 'POST',
       url: `/api/v1/t/${slugA}/courses`,
-      headers: { authorization: ownerA.authHeader },
+      headers: { authorization: instructorA.authHeader },
       payload: {
         title: 'Distributed Systems & Consensus',
         slug: 'distributed-systems-and-consensus',
         category: 'ENGINEERING',
       },
     });
+    expect(resCourse.statusCode).toBe(201);
     courseId = JSON.parse(resCourse.payload).id;
 
     // Publish course
     await app.inject({
       method: 'PATCH',
       url: `/api/v1/t/${slugA}/courses/${courseId}`,
-      headers: { authorization: ownerA.authHeader },
+      headers: { authorization: instructorA.authHeader },
       payload: { status: 'PUBLISHED' },
     });
 

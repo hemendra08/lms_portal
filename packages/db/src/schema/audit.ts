@@ -12,7 +12,7 @@ export const auditEvents = pgTable(
     tenantId: text('tenant_id').references(() => organizations.id, { onDelete: 'set null' }),
     actorUserId: text('actor_user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
     action: varchar('action', { length: 64 }).notNull(), // 'ORG_CREATED', 'MEMBER_INVITED', 'ROLE_CHANGED'
     entityType: varchar('entity_type', { length: 64 }).notNull(), // 'ORGANIZATION', 'MEMBER', 'INVITATION'
     entityId: varchar('entity_id', { length: 64 }).notNull(),

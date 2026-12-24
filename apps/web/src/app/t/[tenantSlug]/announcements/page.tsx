@@ -103,11 +103,25 @@ export default function TenantAnnouncementsPage() {
       return;
     }
 
+    let scheduledIso: string | undefined;
+    if (formState.status === 'SCHEDULED') {
+      if (!formState.scheduledFor) {
+        setFormError('Please choose a future date and time for a scheduled announcement');
+        return;
+      }
+      const parsedDate = new Date(formState.scheduledFor);
+      if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() <= Date.now()) {
+        setFormError('Scheduled date and time must be in the future');
+        return;
+      }
+      scheduledIso = parsedDate.toISOString();
+    }
+
     try {
       await createMutation.mutateAsync({
         ...formState,
         courseId: formState.courseId || undefined,
-        scheduledFor: formState.scheduledFor || undefined,
+        scheduledFor: scheduledIso,
       });
       setCreateDialogOpen(false);
       setFormState({
@@ -116,8 +130,8 @@ export default function TenantAnnouncementsPage() {
         targetAudience: 'ALL_MEMBERS',
         status: 'PUBLISHED',
       });
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to create announcement');
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Failed to create announcement');
     }
   };
 
@@ -136,7 +150,9 @@ export default function TenantAnnouncementsPage() {
     }
   };
 
-  const getStatusBadgeVariant = (st: AnnouncementStatus) => {
+  const getStatusBadgeVariant = (
+    st: AnnouncementStatus,
+  ): 'default' | 'secondary' | 'outline' | 'destructive' => {
     switch (st) {
       case 'PUBLISHED':
         return 'default';
@@ -144,7 +160,6 @@ export default function TenantAnnouncementsPage() {
         return 'secondary';
       case 'SCHEDULED':
         return 'outline';
-      case 'ARCHIVED':
       default:
         return 'destructive';
     }
@@ -158,7 +173,9 @@ export default function TenantAnnouncementsPage() {
           <AlertCircle className="h-10 w-10 text-destructive mx-auto" />
           <h2 className="text-lg font-semibold text-destructive">Unable to Load Announcements</h2>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            {(error as any)?.message || 'A network error occurred while retrieving announcements.'}
+            {error instanceof Error
+              ? error.message
+              : 'A network error occurred while retrieving announcements.'}
           </p>
           <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="h-4 w-4" /> Try Again
@@ -276,7 +293,7 @@ export default function TenantAnnouncementsPage() {
                       {announcement.title}
                     </Link>
                     <Badge
-                      variant={getStatusBadgeVariant(announcement.status) as any}
+                      variant={getStatusBadgeVariant(announcement.status)}
                       className="text-[10px] px-1.5 py-0 capitalize"
                     >
                       {announcement.status.toLowerCase()}

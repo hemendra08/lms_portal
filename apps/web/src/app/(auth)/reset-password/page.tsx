@@ -2,10 +2,10 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { authClient } from '@/lib/auth-client';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, GraduationCap, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
@@ -62,8 +62,24 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md border-border">
+    <div className="min-h-dvh flex flex-col bg-background">
+      <header className="w-full max-w-5xl mx-auto flex items-center justify-between px-6 py-5">
+        <Link href="/" className="flex items-center gap-2 font-bold text-base tracking-tight">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <GraduationCap className="h-4 w-4" />
+          </div>
+          <span>LearnSphere</span>
+        </Link>
+        <Button variant="ghost" size="sm" asChild className="gap-1.5 text-muted-foreground">
+          <Link href="/">
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Home</span>
+          </Link>
+        </Button>
+      </header>
+
+      <div className="flex-1 flex items-center justify-center p-4 pb-16">
+        <Card className="w-full max-w-md border-border shadow-lg">
         <CardHeader>
           <CardTitle>Set Your Password</CardTitle>
           <CardDescription>
@@ -87,9 +103,8 @@ function ResetPasswordForm() {
 
               <div className="space-y-2">
                 <Label htmlFor="new-password">New Password</Label>
-                <Input
+                <PasswordInput
                   id="new-password"
-                  type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 8 characters"
@@ -99,9 +114,8 @@ function ResetPasswordForm() {
 
               <div className="space-y-2">
                 <Label htmlFor="confirm-password">Confirm Password</Label>
-                <Input
+                <PasswordInput
                   id="confirm-password"
-                  type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
@@ -123,6 +137,7 @@ function ResetPasswordForm() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

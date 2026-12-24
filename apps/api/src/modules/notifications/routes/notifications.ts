@@ -65,14 +65,13 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         conditions.push(eq(notifications.type, type));
       }
 
-      if (search && search.trim()) {
+      if (search?.trim()) {
         const pattern = `%${search.trim()}%`;
-        conditions.push(
-          or(
-            ilike(notifications.title, pattern),
-            ilike(notifications.message, pattern),
-          )!,
+        const searchClause = or(
+          ilike(notifications.title, pattern),
+          ilike(notifications.message, pattern),
         );
+        if (searchClause) conditions.push(searchClause);
       }
 
       const whereClause = and(...conditions);
@@ -346,14 +345,13 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         conditions.push(eq(notifications.type, type));
       }
 
-      if (search && search.trim()) {
+      if (search?.trim()) {
         const pattern = `%${search.trim()}%`;
-        conditions.push(
-          or(
-            ilike(notifications.title, pattern),
-            ilike(notifications.message, pattern),
-          )!,
+        const searchClause = or(
+          ilike(notifications.title, pattern),
+          ilike(notifications.message, pattern),
         );
+        if (searchClause) conditions.push(searchClause);
       }
 
       const whereClause = and(...conditions);
@@ -443,6 +441,74 @@ export const notificationRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(eq(notifications.userId, user.id), eq(notifications.isRead, false)));
 
       return reply.status(200).send({ count: res?.count ?? 0 });
+    },
+  );
+
+  /**
+   * 6b. Global Mark Single Notification Read
+   */
+  app.patch(
+    '/notifications/:notificationId/read',
+    {
+      preHandler: [requireAuth],
+      schema: {
+        summary: 'Mark single notification as read globally for user',
+        tags: ['Notifications'],
+        params: z.object({ notificationId: z.string() }),
+        response: {
+          200: NotificationResponseSchema,
+          401: ApiErrorResponseSchema,
+          404: ApiErrorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      const { notificationId } = request.params;
+
+      if (!user) {
+        return reply.status(401).send({
+          code: 'UNAUTHORIZED',
+          message: 'Authentication required',
+        });
+      }
+
+      const [existing] = await db
+        .select()
+        .from(notifications)
+        .where(and(eq(notifications.id, notificationId), eq(notifications.userId, user.id)))
+        .limit(1);
+
+      if (!existing) {
+        return reply.status(404).send({
+          code: 'NOTIFICATION_NOT_FOUND',
+          message: 'Notification not found',
+        });
+      }
+
+      const [updated] = await db
+        .update(notifications)
+        .set({
+          isRead: true,
+          readAt: existing.readAt ?? new Date(),
+        })
+        .where(eq(notifications.id, existing.id))
+        .returning();
+
+      return reply.status(200).send({
+        ...updated,
+        type: updated.type as 'ACADEMIC' | 'ANNOUNCEMENT' | 'SYSTEM' | 'MEMBERSHIP',
+        resourceType:
+          (updated.resourceType as
+            | 'COURSE'
+            | 'QUIZ'
+            | 'ASSIGNMENT'
+            | 'ANNOUNCEMENT'
+            | 'MEMBERSHIP') || null,
+        createdAt: updated.createdAt.toISOString(),
+        readAt: updated.readAt ? updated.readAt.toISOString() : null,
+        expiresAt: updated.expiresAt ? updated.expiresAt.toISOString() : null,
+      });
     },
   );
 

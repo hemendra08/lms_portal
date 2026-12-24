@@ -69,15 +69,13 @@ export function canViewAssignment(
     return true;
   }
 
-  // Learners can only view published assignments in courses they are actively enrolled in
-  if (membership.role === 'STUDENT' || membership.role === 'LEARNER') {
-    if (assignment.status !== 'PUBLISHED') {
-      return false;
-    }
-    return Boolean(enrollment && enrollment.status === 'ACTIVE');
+  // Enrolled learners (including instructors taking another instructor's course) can view published assignments
+  if (assignment.status !== 'PUBLISHED') {
+    return false;
   }
-
-  return false;
+  return Boolean(
+    enrollment && (enrollment.status === 'ACTIVE' || enrollment.status === 'COMPLETED'),
+  );
 }
 
 export function canSubmitAssignment(
@@ -90,7 +88,7 @@ export function canSubmitAssignment(
     return { allowed: false, reason: 'Membership is inactive or suspended' };
   }
 
-  if (!enrollment || enrollment.status !== 'ACTIVE') {
+  if (!enrollment || (enrollment.status !== 'ACTIVE' && enrollment.status !== 'COMPLETED')) {
     return { allowed: false, reason: 'Active course enrollment is required to submit' };
   }
 
@@ -107,14 +105,17 @@ export function canSubmitAssignment(
   }
 
   // Check attempt limit
-  const submittedCount = existingSubmissions.filter((s) => s.status !== 'DRAFT').length;
+  const submitted = existingSubmissions.filter((s) => s.status !== 'DRAFT');
+  const submittedCount = submitted.length;
 
-  // If instructor requested resubmission, allow another attempt even if prior attempt exists
-  const hasResubmissionRequest = existingSubmissions.some(
-    (s) => s.status === 'RESUBMISSION_REQUESTED',
+  // Allow one revision attempt only if the latest submission currently has RESUBMISSION_REQUESTED
+  const latestSubmission = submitted.reduce<AssignmentSubmission | null>(
+    (latest, cur) => (!latest || cur.attemptNumber > latest.attemptNumber ? cur : latest),
+    null,
   );
+  const hasActiveResubmissionRequest = latestSubmission?.status === 'RESUBMISSION_REQUESTED';
 
-  if (!hasResubmissionRequest && submittedCount >= assignment.allowedAttempts) {
+  if (!hasActiveResubmissionRequest && submittedCount >= assignment.allowedAttempts) {
     return {
       allowed: false,
       reason: `Maximum attempts reached (${assignment.allowedAttempts})`,

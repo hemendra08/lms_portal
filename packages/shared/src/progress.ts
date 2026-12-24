@@ -19,7 +19,7 @@ export const LessonProgressResponseSchema = z.object({
   enrollmentId: z.string(),
   lessonId: z.string(),
   completed: z.boolean(),
-  completedAt: z.string(),
+  completedAt: z.string().nullable(),
 });
 export type LessonProgressResponse = z.infer<typeof LessonProgressResponseSchema>;
 

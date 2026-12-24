@@ -25,7 +25,7 @@ export const lessonProgress = pgTable(
     enrollmentId: text('enrollment_id').notNull(),
     lessonId: text('lesson_id').notNull(),
     completed: boolean('completed').default(true).notNull(),
-    completedAt: timestamp('completed_at', { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

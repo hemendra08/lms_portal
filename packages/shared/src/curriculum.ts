@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ResourceResponseSchema } from './resources';
+import { httpOrRelativeUrlSchema, httpUrlSchema } from './url';
 
 export const LessonContentTypeEnum = z.enum(['MARKDOWN', 'VIDEO_EMBED', 'PDF_DOCUMENT']);
 export type LessonContentType = z.infer<typeof LessonContentTypeEnum>;
@@ -58,8 +59,8 @@ export const CreateLessonSchema = z.object({
     .max(255, 'Lesson title cannot exceed 255 characters'),
   contentType: LessonContentTypeEnum.default('MARKDOWN'),
   body: z.string().optional().default(''),
-  videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
-  documentUrl: z.string().optional().or(z.literal('')).nullable(),
+  videoUrl: httpUrlSchema.optional().or(z.literal('')).nullable(),
+  documentUrl: httpOrRelativeUrlSchema.optional().or(z.literal('')).nullable(),
   estimatedDurationMinutes: z.number().int().nonnegative().optional().nullable(),
 });
 export type CreateLessonInput = z.infer<typeof CreateLessonSchema>;
@@ -73,8 +74,8 @@ export const UpdateLessonSchema = z.object({
     .optional(),
   contentType: LessonContentTypeEnum.optional(),
   body: z.string().optional(),
-  videoUrl: z.string().url('Must be a valid URL').optional().or(z.literal('')).nullable(),
-  documentUrl: z.string().optional().or(z.literal('')).nullable(),
+  videoUrl: httpUrlSchema.optional().or(z.literal('')).nullable(),
+  documentUrl: httpOrRelativeUrlSchema.optional().or(z.literal('')).nullable(),
   estimatedDurationMinutes: z.number().int().nonnegative().optional().nullable(),
   status: LessonStatusEnum.optional(),
 });

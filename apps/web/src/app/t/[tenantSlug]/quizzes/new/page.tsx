@@ -34,8 +34,6 @@ export default function NewQuizPage() {
   const tenantSlug = params.tenantSlug as string;
 
   const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [isSlugEdited, setIsSlugEdited] = useState(false);
   const [description, setDescription] = useState('');
   const [instructions, setInstructions] = useState(
     'Please answer all questions before submitting. Review each question carefully.',
@@ -53,22 +51,20 @@ export default function NewQuizPage() {
   const { data: courses } = useTenantCourses(tenantSlug);
   const createQuizMutation = useCreateQuiz(tenantSlug);
 
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setTitle(val);
-    if (!isSlugEdited) {
-      setSlug(slugify(val));
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setApiError(null);
     setFieldErrors({});
 
+    const baseSlug = slugify(title.trim());
+    const generatedSlug =
+      baseSlug.length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(baseSlug)
+        ? baseSlug
+        : `quiz-${Date.now().toString(36)}`;
+
     const rawPayload = {
       title: title.trim(),
-      slug: slug.trim(),
+      slug: generatedSlug,
       description: description.trim() || undefined,
       instructions: instructions.trim() || undefined,
       courseId: courseId || undefined,
@@ -112,7 +108,7 @@ export default function NewQuizPage() {
             Create New Quiz
           </h1>
           <p className="text-sm text-muted-foreground">
-            Configure metadata, time limits, and scoring parameters for your quiz.
+            Set up your quiz title, time limits, and passing rules.
           </p>
         </div>
       </div>
@@ -140,24 +136,9 @@ export default function NewQuizPage() {
                 id="title"
                 placeholder="e.g. Midterm Assessment: Cloud Fundamentals"
                 value={title}
-                onChange={handleTitleChange}
+                onChange={(e) => setTitle(e.target.value)}
               />
               {fieldErrors.title && <p className="text-xs text-destructive">{fieldErrors.title}</p>}
-            </div>
-
-            {/* Slug */}
-            <div className="space-y-2">
-              <Label htmlFor="slug">URL Slug *</Label>
-              <Input
-                id="slug"
-                placeholder="midterm-assessment-cloud-fundamentals"
-                value={slug}
-                onChange={(e) => {
-                  setIsSlugEdited(true);
-                  setSlug(slugify(e.target.value));
-                }}
-              />
-              {fieldErrors.slug && <p className="text-xs text-destructive">{fieldErrors.slug}</p>}
             </div>
 
             {/* Associated Course */}

@@ -47,6 +47,7 @@ export const notificationKeys = {
 export function useTenantNotifications(
   tenantSlug: string,
   query?: Partial<NotificationsListQuery>,
+  options?: { enabled?: boolean },
 ) {
   const params = new URLSearchParams();
   if (query?.status) params.set('status', query.status);
@@ -60,20 +61,23 @@ export function useTenantNotifications(
   return useQuery<NotificationsListResponse>({
     queryKey: notificationKeys.tenantList(tenantSlug, query),
     queryFn: () => apiFetch<NotificationsListResponse>(`/api/v1/t/${tenantSlug}/notifications${qs}`),
-    enabled: !!tenantSlug,
+    enabled: Boolean(tenantSlug) && (options?.enabled ?? true),
   });
 }
 
-export function useTenantUnreadCount(tenantSlug: string) {
+export function useTenantUnreadCount(tenantSlug: string, options?: { enabled?: boolean }) {
   return useQuery<UnreadCountResponse>({
     queryKey: notificationKeys.tenantUnread(tenantSlug),
     queryFn: () => apiFetch<UnreadCountResponse>(`/api/v1/t/${tenantSlug}/notifications/unread-count`),
-    enabled: !!tenantSlug,
+    enabled: Boolean(tenantSlug) && (options?.enabled ?? true),
     refetchInterval: 30000, // 30s background poll for header badge
   });
 }
 
-export function useGlobalNotifications(query?: Partial<NotificationsListQuery>) {
+export function useGlobalNotifications(
+  query?: Partial<NotificationsListQuery>,
+  options?: { enabled?: boolean },
+) {
   const params = new URLSearchParams();
   if (query?.status) params.set('status', query.status);
   if (query?.type) params.set('type', query.type);
@@ -86,13 +90,15 @@ export function useGlobalNotifications(query?: Partial<NotificationsListQuery>) 
   return useQuery<NotificationsListResponse>({
     queryKey: notificationKeys.globalList(query),
     queryFn: () => apiFetch<NotificationsListResponse>(`/api/v1/notifications${qs}`),
+    enabled: options?.enabled ?? true,
   });
 }
 
-export function useGlobalUnreadCount() {
+export function useGlobalUnreadCount(options?: { enabled?: boolean }) {
   return useQuery<UnreadCountResponse>({
     queryKey: notificationKeys.globalUnread(),
     queryFn: () => apiFetch<UnreadCountResponse>('/api/v1/notifications/unread-count'),
+    enabled: options?.enabled ?? true,
     refetchInterval: 30000,
   });
 }

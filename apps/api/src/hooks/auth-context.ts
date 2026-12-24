@@ -20,6 +20,7 @@ export async function authenticateSession(
   // 2. Fall back to session cookie
   if (!token && request.cookies) {
     const rawToken =
+      request.cookies['__Secure-better-auth.session_token'] ||
       request.cookies['better-auth.session_token'] ||
       request.cookies.session_token ||
       request.cookies.session;

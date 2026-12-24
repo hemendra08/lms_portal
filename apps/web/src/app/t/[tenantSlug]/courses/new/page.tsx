@@ -22,7 +22,7 @@ import { ApiError } from '@/lib/api-client';
 import { useCreateCourse } from '@/lib/catalog-query';
 import { useTenantMembers, useUserOrganizations } from '@/lib/tenancy-query';
 import type { CourseCategory } from '@learnsphere/shared';
-import { AlertCircle, ArrowLeft, BookOpen, Check, Globe, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowLeft, BookOpen, Globe, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import * as React from 'react';
@@ -53,8 +53,6 @@ export default function NewCoursePage() {
   }, [members]);
 
   const [title, setTitle] = React.useState('');
-  const [slug, setSlug] = React.useState('');
-  const [isSlugEdited, setIsSlugEdited] = React.useState(false);
   const [category, setCategory] = React.useState<CourseCategory>('ENGINEERING');
   const [description, setDescription] = React.useState('');
   const [thumbnailUrl, setThumbnailUrl] = React.useState('');
@@ -62,21 +60,6 @@ export default function NewCoursePage() {
   const [error, setError] = React.useState<string | null>(null);
 
   const createCourseMutation = useCreateCourse(tenantSlug);
-
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setTitle(val);
-    if (!isSlugEdited) {
-      setSlug(slugify(val));
-    }
-  };
-
-  const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setIsSlugEdited(true);
-    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''));
-  };
-
-  const isSlugValid = slug.length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,17 +70,16 @@ export default function NewCoursePage() {
       return;
     }
 
-    if (!isSlugValid) {
-      setError(
-        'Slug must be at least 3 characters and contain only lowercase letters, numbers, and hyphens.',
-      );
-      return;
-    }
+    const baseSlug = slugify(title.trim());
+    const generatedSlug =
+      baseSlug.length >= 3 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(baseSlug)
+        ? baseSlug
+        : `course-${Date.now().toString(36)}`;
 
     try {
       const newCourse = await createCourseMutation.mutateAsync({
         title: title.trim(),
-        slug: slug.trim(),
+        slug: generatedSlug,
         category,
         description: description.trim() || undefined,
         thumbnailUrl: thumbnailUrl.trim() || undefined,
@@ -132,8 +114,7 @@ export default function NewCoursePage() {
           </div>
           <CardTitle className="text-xl font-bold">Create New Course</CardTitle>
           <CardDescription>
-            Author a new curriculum unit. Courses start in DRAFT status and can be published when
-            ready.
+            Create a new course. It starts as a draft until you publish it.
           </CardDescription>
         </CardHeader>
 
@@ -150,9 +131,9 @@ export default function NewCoursePage() {
               <Label htmlFor="course-title">Course Title</Label>
               <Input
                 id="course-title"
-                placeholder="e.g. Distributed Systems Architecture"
+                placeholder="e.g. Introduction to Web Design"
                 value={title}
-                onChange={handleTitleChange}
+                onChange={(e) => setTitle(e.target.value)}
                 required
                 minLength={3}
                 maxLength={120}
@@ -161,38 +142,7 @@ export default function NewCoursePage() {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="course-slug">Course URL Identifier (Slug)</Label>
-                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-primary" /> Auto-slugified
-                </span>
-              </div>
-              <div className="flex rounded-md shadow-sm border border-input bg-card overflow-hidden focus-within:ring-2 focus-within:ring-ring">
-                <span className="flex select-none items-center px-3 text-xs text-muted-foreground bg-muted border-r border-border font-mono">
-                  /courses/
-                </span>
-                <input
-                  id="course-slug"
-                  type="text"
-                  value={slug}
-                  onChange={handleSlugChange}
-                  required
-                  placeholder="distributed-systems"
-                  className="flex-1 bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                  disabled={createCourseMutation.isPending}
-                />
-                <div className="flex items-center px-3">
-                  {isSlugValid ? (
-                    <Check className="h-4 w-4 text-emerald-600" />
-                  ) : slug ? (
-                    <AlertCircle className="h-4 w-4 text-destructive" />
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="course-category">Curriculum Category</Label>
+              <Label htmlFor="course-category">Category</Label>
               <Select
                 value={category}
                 onValueChange={(val) => setCategory(val as CourseCategory)}
@@ -277,7 +227,7 @@ export default function NewCoursePage() {
             </Button>
             <Button
               type="submit"
-              disabled={createCourseMutation.isPending || !title || !isSlugValid}
+              disabled={createCourseMutation.isPending || title.trim().length < 3}
             >
               {createCourseMutation.isPending ? (
                 <>

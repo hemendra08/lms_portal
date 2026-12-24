@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { httpOrRelativeUrlSchema } from './url';
 
 export const ResourceTypeEnum = z.enum(['URL_LINK', 'FILE_ATTACHMENT']);
 export type ResourceType = z.infer<typeof ResourceTypeEnum>;
@@ -10,7 +11,7 @@ export const CreateResourceSchema = z.object({
     .min(2, 'Resource title must be at least 2 characters')
     .max(255, 'Resource title cannot exceed 255 characters'),
   resourceType: ResourceTypeEnum,
-  url: z.string().min(1, 'Resource URL or file path is required'),
+  url: httpOrRelativeUrlSchema,
   fileSizeBytes: z.number().int().nonnegative().optional().nullable(),
   mimeType: z.string().max(128).optional().nullable(),
 });

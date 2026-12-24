@@ -3,6 +3,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import { useCourseDetails, useUpdateCourse } from '@/lib/catalog-query';
 import {
   useCourseCurriculum,
@@ -34,11 +36,14 @@ import {
   useUpdateLesson,
 } from '@/lib/curriculum-query';
 import { useCreateResource, useDeleteResource, useUploadResource } from '@/lib/resources-query';
+import { useUserOrganizations } from '@/lib/tenancy-query';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   DndContext,
   type DragEndEvent,
   KeyboardSensor,
   PointerSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
@@ -71,6 +76,7 @@ import {
   Plus,
   Save,
   Send,
+  ShieldAlert,
   Trash2,
   Upload,
   Video,
@@ -267,6 +273,7 @@ function SortableModuleCard({
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -521,23 +528,24 @@ function MarkdownPreview({ content }: { content: string }) {
  * Video Embed Component with Provider Detection
  */
 function VideoEmbedPreview({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl || safeUrl.startsWith('/')) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No video URL entered. Enter a valid YouTube, Vimeo, or MP4 URL.
+        No valid video URL entered. Enter a valid YouTube, Vimeo, or HTTP(S) MP4 URL.
       </div>
     );
   }
 
-  let embedUrl = url;
-  if (url.includes('youtube.com/watch?v=')) {
-    const videoId = url.split('v=')[1]?.split('&')[0];
+  let embedUrl = safeUrl;
+  if (safeUrl.includes('youtube.com/watch?v=')) {
+    const videoId = safeUrl.split('v=')[1]?.split('&')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('youtu.be/')) {
-    const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('youtu.be/')) {
+    const videoId = safeUrl.split('youtu.be/')[1]?.split('?')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('vimeo.com/')) {
-    const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('vimeo.com/')) {
+    const videoId = safeUrl.split('vimeo.com/')[1]?.split('?')[0];
     embedUrl = `https://player.vimeo.com/video/${videoId}`;
   }
 
@@ -552,7 +560,7 @@ function VideoEmbedPreview({ url }: { url: string }) {
           allowFullScreen
         />
       </div>
-      <p className="text-xs text-muted-foreground">Source URL: {url}</p>
+      <p className="text-xs text-muted-foreground">Source URL: {safeUrl}</p>
     </div>
   );
 }
@@ -561,10 +569,11 @@ function VideoEmbedPreview({ url }: { url: string }) {
  * PDF Document Viewer Component
  */
 function PDFDocumentPreview({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No document URL entered. Enter a URL to an educational PDF or slide deck.
+        No valid document URL entered. Enter an HTTP(S) or app-relative URL to a PDF or slide deck.
       </div>
     );
   }
@@ -572,12 +581,12 @@ function PDFDocumentPreview({ url }: { url: string }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
-        <iframe src={url} title="PDF Document Reader" className="w-full h-full border-0" />
+        <iframe src={safeUrl} title="PDF Document Reader" className="w-full h-full border-0" />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span className="truncate">Source: {url}</span>
+        <span className="truncate">Source: {safeUrl}</span>
         <Button variant="outline" size="sm" asChild className="gap-1 h-7 text-xs">
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={safeUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="h-3 w-3" />
             <span>Open in New Tab</span>
           </a>
@@ -592,6 +601,8 @@ export default function CourseBuilderPage() {
   const { tenantSlug, courseId } = params;
 
   // Data queries
+  const { data: userOrgs, isLoading: isOrgsLoading } = useUserOrganizations();
+  const currentOrg = userOrgs?.find((org) => org.organizationSlug === tenantSlug);
   const {
     data: course,
     isLoading: isCourseLoading,
@@ -604,6 +615,7 @@ export default function CourseBuilderPage() {
 
   // Active selected lesson
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [pendingLessonSwitchId, setPendingLessonSwitchId] = useState<string | null>(null);
   const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
     tenantSlug,
     courseId,
@@ -628,6 +640,11 @@ export default function CourseBuilderPage() {
   const [isAddResourceOpen, setIsAddResourceOpen] = useState(false);
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<{
+    type: 'module' | 'lesson';
+    id: string;
+  } | null>(null);
+  const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
 
   // Modals state
@@ -660,6 +677,7 @@ export default function CourseBuilderPage() {
   // dnd sensors
   const moduleSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -694,8 +712,17 @@ export default function CourseBuilderPage() {
     }
   }, [curriculum, selectedLessonId]);
 
+  const handleRequestSelectLesson = (lessonId: string) => {
+    if (lessonId === selectedLessonId) return;
+    if (isDirty) {
+      setPendingLessonSwitchId(lessonId);
+      return;
+    }
+    setSelectedLessonId(lessonId);
+  };
+
   // Handle section drag end
-  const handleModuleDragEnd = (event: DragEndEvent) => {
+  const handleModuleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id || !curriculum?.modules) return;
 
@@ -707,12 +734,20 @@ export default function CourseBuilderPage() {
     const [moved] = newModules.splice(oldIndex, 1);
     newModules.splice(newIndex, 0, moved);
 
-    reorderModulesMutation.mutate({
-      moduleIds: newModules.map((m) => m.id),
-    });
+    try {
+      await reorderModulesMutation.mutateAsync({
+        moduleIds: newModules.map((m) => m.id),
+      });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to reorder sections',
+        description: err instanceof Error ? err.message : 'Unable to save new section order.',
+      });
+    }
   };
 
-  const handleMoveModule = (index: number, direction: 'up' | 'down') => {
+  const handleMoveModule = async (index: number, direction: 'up' | 'down') => {
     if (!curriculum?.modules) return;
     const targetIndex = direction === 'up' ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= curriculum.modules.length) return;
@@ -721,9 +756,17 @@ export default function CourseBuilderPage() {
     const [moved] = newModules.splice(index, 1);
     newModules.splice(targetIndex, 0, moved);
 
-    reorderModulesMutation.mutate({
-      moduleIds: newModules.map((m) => m.id),
-    });
+    try {
+      await reorderModulesMutation.mutateAsync({
+        moduleIds: newModules.map((m) => m.id),
+      });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to reorder sections',
+        description: err instanceof Error ? err.message : 'Unable to save new section order.',
+      });
+    }
   };
 
   // Add Section Submit
@@ -731,14 +774,22 @@ export default function CourseBuilderPage() {
     e.preventDefault();
     if (!newModuleTitle.trim()) return;
 
-    await createModuleMutation.mutateAsync({
-      title: newModuleTitle.trim(),
-      description: newModuleDesc.trim() || undefined,
-    });
+    try {
+      await createModuleMutation.mutateAsync({
+        title: newModuleTitle.trim(),
+        description: newModuleDesc.trim() || undefined,
+      });
 
-    setNewModuleTitle('');
-    setNewModuleDesc('');
-    setIsAddModuleOpen(false);
+      setNewModuleTitle('');
+      setNewModuleDesc('');
+      setIsAddModuleOpen(false);
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to create section',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   // Add Lesson Submit
@@ -746,40 +797,56 @@ export default function CourseBuilderPage() {
     e.preventDefault();
     if (!targetModuleId || !newLessonTitle.trim()) return;
 
-    const created = await createLessonMutation.mutateAsync({
-      moduleId: targetModuleId,
-      data: {
-        title: newLessonTitle.trim(),
-        contentType: newLessonContentType,
-        body: '',
-      },
-    });
+    try {
+      const created = await createLessonMutation.mutateAsync({
+        moduleId: targetModuleId,
+        data: {
+          title: newLessonTitle.trim(),
+          contentType: newLessonContentType,
+          body: '',
+        },
+      });
 
-    setNewLessonTitle('');
-    setIsAddLessonOpen(false);
-    setSelectedLessonId(created.id);
+      setNewLessonTitle('');
+      setIsAddLessonOpen(false);
+      setSelectedLessonId(created.id);
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to create lesson',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   // Save Lesson Changes
   const handleSaveLesson = async () => {
     if (!selectedLessonId) return;
 
-    await updateLessonMutation.mutateAsync({
-      lessonId: selectedLessonId,
-      data: {
-        title: lessonTitle.trim(),
-        contentType: lessonContentType,
-        body: lessonBody,
-        videoUrl: lessonVideoUrl.trim() || null,
-        documentUrl: lessonDocumentUrl.trim() || null,
-        estimatedDurationMinutes: lessonDuration !== '' ? Number(lessonDuration) : null,
-        status: lessonStatus,
-      },
-    });
+    try {
+      await updateLessonMutation.mutateAsync({
+        lessonId: selectedLessonId,
+        data: {
+          title: lessonTitle.trim(),
+          contentType: lessonContentType,
+          body: lessonBody,
+          videoUrl: lessonVideoUrl.trim() || null,
+          documentUrl: lessonDocumentUrl.trim() || null,
+          estimatedDurationMinutes: lessonDuration !== '' ? Number(lessonDuration) : null,
+          status: lessonStatus,
+        },
+      });
 
-    setIsDirty(false);
-    setSaveSuccessMsg(true);
-    setTimeout(() => setSaveSuccessMsg(false), 2500);
+      setIsDirty(false);
+      setSaveSuccessMsg(true);
+      setTimeout(() => setSaveSuccessMsg(false), 2500);
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to save lesson',
+        description: err instanceof Error ? err.message : 'Check lesson fields and try again.',
+      });
+    }
   };
 
   // Add Resource Link Submit
@@ -787,15 +854,23 @@ export default function CourseBuilderPage() {
     e.preventDefault();
     if (!resourceTitle.trim() || !resourceUrl.trim() || !selectedLessonId) return;
 
-    await createResourceMutation.mutateAsync({
-      title: resourceTitle.trim(),
-      resourceType: 'URL_LINK',
-      url: resourceUrl.trim(),
-    });
+    try {
+      await createResourceMutation.mutateAsync({
+        title: resourceTitle.trim(),
+        resourceType: 'URL_LINK',
+        url: resourceUrl.trim(),
+      });
 
-    setResourceTitle('');
-    setResourceUrl('');
-    setIsAddResourceOpen(false);
+      setResourceTitle('');
+      setResourceUrl('');
+      setIsAddResourceOpen(false);
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to add resource',
+        description: err instanceof Error ? err.message : 'Check the URL and try again.',
+      });
+    }
   };
 
   // Upload File Attachment
@@ -806,6 +881,13 @@ export default function CourseBuilderPage() {
     setIsUploading(true);
     try {
       await uploadResourceMutation.mutateAsync({ file, title: file.name });
+      toast({ variant: 'success', title: 'File uploaded' });
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'File upload failed',
+        description: err instanceof Error ? err.message : 'Please check file type and size.',
+      });
     } finally {
       setIsUploading(false);
       e.target.value = '';
@@ -813,26 +895,38 @@ export default function CourseBuilderPage() {
   };
 
   // Delete Module
-  const handleDeleteModule = async (moduleId: string) => {
-    if (
-      !confirm('Are you sure you want to delete this section? All lessons inside will be deleted.')
-    ) {
-      return;
-    }
-    await deleteModuleMutation.mutateAsync(moduleId);
-    if (activeLesson?.moduleId === moduleId) {
-      setSelectedLessonId(null);
-    }
+  const handleDeleteModule = (moduleId: string) => {
+    setDeleteTarget({ type: 'module', id: moduleId });
   };
 
   // Delete Lesson
-  const handleDeleteLesson = async (lessonId: string) => {
-    if (!confirm('Are you sure you want to delete this lesson?')) {
-      return;
-    }
-    await deleteLessonMutation.mutateAsync(lessonId);
-    if (selectedLessonId === lessonId) {
-      setSelectedLessonId(null);
+  const handleDeleteLesson = (lessonId: string) => {
+    setDeleteTarget({ type: 'lesson', id: lessonId });
+  };
+
+  const handleConfirmDeleteTarget = async () => {
+    if (!deleteTarget) return;
+    try {
+      if (deleteTarget.type === 'module') {
+        await deleteModuleMutation.mutateAsync(deleteTarget.id);
+        if (activeLesson?.moduleId === deleteTarget.id) {
+          setSelectedLessonId(null);
+        }
+        toast({ title: 'Section deleted' });
+      } else {
+        await deleteLessonMutation.mutateAsync(deleteTarget.id);
+        if (selectedLessonId === deleteTarget.id) {
+          setSelectedLessonId(null);
+        }
+        toast({ title: 'Lesson deleted' });
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Unable to delete item.',
+      });
     }
   };
 
@@ -856,11 +950,24 @@ export default function CourseBuilderPage() {
   const handleTogglePublishCourse = async () => {
     if (!course) return;
     const nextStatus = course.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
-    await updateCourseMutation.mutateAsync({ status: nextStatus });
-    refetchCourse();
+    try {
+      await updateCourseMutation.mutateAsync({ status: nextStatus });
+      refetchCourse();
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Failed to update course status',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
-  if (isCourseLoading || isCurriculumLoading) {
+  const isOwnerOrAdmin = currentOrg?.role === 'OWNER' || currentOrg?.role === 'ADMIN';
+  const canEditCourseBuilder = Boolean(
+    course && (isOwnerOrAdmin || course.instructorMembershipId === currentOrg?.id),
+  );
+
+  if (isCourseLoading || isCurriculumLoading || isOrgsLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-64" />
@@ -883,6 +990,23 @@ export default function CourseBuilderPage() {
           </CardDescription>
           <Button asChild className="mt-6">
             <Link href={`/t/${tenantSlug}/courses`}>Back to Catalog</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (currentOrg && !canEditCourseBuilder) {
+    return (
+      <Card className="max-w-md mx-auto text-center py-12">
+        <CardContent>
+          <ShieldAlert className="h-12 w-12 text-destructive mx-auto mb-4" />
+          <CardTitle>Access Denied</CardTitle>
+          <CardDescription className="mt-2">
+            Only the course instructor or organization administrators can open the Course Builder.
+          </CardDescription>
+          <Button asChild className="mt-6" variant="outline">
+            <Link href={`/t/${tenantSlug}/courses/${course.id}`}>Back to Course</Link>
           </Button>
         </CardContent>
       </Card>
@@ -1031,7 +1155,7 @@ export default function CourseBuilderPage() {
                       key={mod.id}
                       module={mod}
                       selectedLessonId={selectedLessonId}
-                      onSelectLesson={(id) => setSelectedLessonId(id)}
+                      onSelectLesson={handleRequestSelectLesson}
                       onAddLesson={(mId) => {
                         setTargetModuleId(mId);
                         setIsAddLessonOpen(true);
@@ -1042,12 +1166,21 @@ export default function CourseBuilderPage() {
                       onMoveModuleDown={() => handleMoveModule(idx, 'down')}
                       canMoveUp={idx > 0}
                       canMoveDown={idx < (curriculum?.modules.length ?? 0) - 1}
-                      onReorderLessons={(mId, newIds) =>
-                        reorderLessonsMutation.mutate({
-                          moduleId: mId,
-                          data: { lessonIds: newIds },
-                        })
-                      }
+                      onReorderLessons={async (mId, newIds) => {
+                        try {
+                          await reorderLessonsMutation.mutateAsync({
+                            moduleId: mId,
+                            data: { lessonIds: newIds },
+                          });
+                        } catch (err) {
+                          toast({
+                            variant: 'error',
+                            title: 'Failed to reorder lessons',
+                            description:
+                              err instanceof Error ? err.message : 'Unable to save new lesson order.',
+                          });
+                        }
+                      }}
                     />
                   ))}
                 </div>
@@ -1379,7 +1512,7 @@ export default function CourseBuilderPage() {
                                   asChild
                                 >
                                   <a
-                                    href={res.url}
+                                    href={sanitizeHref(res.url) || '#'}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     download
@@ -1392,7 +1525,20 @@ export default function CourseBuilderPage() {
                                   variant="ghost"
                                   size="icon"
                                   className="h-6 w-6 text-destructive/70 hover:text-destructive"
-                                  onClick={() => deleteResourceMutation.mutate(res.id)}
+                                  onClick={async () => {
+                                    try {
+                                      await deleteResourceMutation.mutateAsync(res.id);
+                                    } catch (err) {
+                                      toast({
+                                        variant: 'error',
+                                        title: 'Failed to delete resource',
+                                        description:
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Unable to remove resource.',
+                                      });
+                                    }
+                                  }}
                                 >
                                   <Trash2 className="h-3 w-3" />
                                 </Button>
@@ -1649,6 +1795,39 @@ export default function CourseBuilderPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={deleteTarget?.type === 'module' ? 'Delete this section?' : 'Delete this lesson?'}
+        description={
+          deleteTarget?.type === 'module'
+            ? 'All lessons inside this section will also be permanently deleted.'
+            : 'This lesson and its content will be permanently deleted.'
+        }
+        confirmLabel={deleteTarget?.type === 'module' ? 'Delete Section' : 'Delete Lesson'}
+        isPending={deleteModuleMutation.isPending || deleteLessonMutation.isPending}
+        onConfirm={handleConfirmDeleteTarget}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingLessonSwitchId)}
+        onOpenChange={(open) => {
+          if (!open) setPendingLessonSwitchId(null);
+        }}
+        title="Discard unsaved lesson changes?"
+        description="You have unsaved edits in the current lesson. Switching lessons now will discard those changes."
+        confirmLabel="Discard & Switch"
+        onConfirm={() => {
+          if (pendingLessonSwitchId) {
+            setIsDirty(false);
+            setSelectedLessonId(pendingLessonSwitchId);
+            setPendingLessonSwitchId(null);
+          }
+        }}
+      />
     </div>
   );
 }

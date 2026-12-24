@@ -35,6 +35,7 @@ export function BulkImportQuestionsDialog({ tenantSlug, quizId }: BulkImportQues
   const [parseErrors, setParseErrors] = React.useState<string[]>([]);
   const [importedCount, setImportedCount] = React.useState<number | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const bulkImport = useBulkImportQuizQuestions(tenantSlug, quizId);
 
@@ -90,8 +91,16 @@ export function BulkImportQuestionsDialog({ tenantSlug, quizId }: BulkImportQues
       const rawType = (qTypeIdx >= 0 ? row[qTypeIdx] || 'SINGLE_CHOICE' : 'SINGLE_CHOICE')
         .trim()
         .toUpperCase();
-      const pointsRaw = pointsIdx >= 0 ? Number.parseInt(row[pointsIdx] || '1', 10) : 1;
-      const points = Number.isFinite(pointsRaw) && pointsRaw >= 1 ? pointsRaw : 1;
+      const rawPointsStr = pointsIdx >= 0 ? (row[pointsIdx] || '').trim() : '';
+      let points = 1;
+      if (rawPointsStr !== '') {
+        const pointsRaw = Number(rawPointsStr);
+        if (!Number.isInteger(pointsRaw) || pointsRaw < 1) {
+          errors.push(`Row ${r + 1}: points "${rawPointsStr}" must be a positive integer.`);
+          continue;
+        }
+        points = pointsRaw;
+      }
       const explanation = explanationIdx >= 0 ? (row[explanationIdx] || '').trim() || null : null;
 
       if (!questionText) {
@@ -104,24 +113,43 @@ export function BulkImportQuestionsDialog({ tenantSlug, quizId }: BulkImportQues
         continue;
       }
 
-      const correctSet = new Set(
-        (row[correctIdx] || '')
-          .split(/[;|,]/)
-          .map((s) => Number.parseInt(s.trim(), 10))
-          .filter((n) => Number.isFinite(n) && n >= 1),
-      );
+      const rawCorrectTokens = (row[correctIdx] || '')
+        .split(/[;|,]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const parsedCorrectNums = rawCorrectTokens.map((s) => Number(s));
+      if (
+        rawCorrectTokens.length === 0 ||
+        parsedCorrectNums.some((n) => !Number.isInteger(n) || n < 1 || n > 4)
+      ) {
+        errors.push(`Row ${r + 1}: correct_options must contain valid option numbers (1-4).`);
+        continue;
+      }
+      const correctSet = new Set(parsedCorrectNums);
 
-      const options = optIdxs
-        .map((colIdx, optPos) => {
-          const textVal = colIdx >= 0 ? (row[colIdx] || '').trim() : '';
-          if (!textVal) return null;
-          return {
-            optionText: textVal,
-            isCorrect: correctSet.has(optPos + 1),
-            sortOrder: optPos,
-          };
-        })
-        .filter((o): o is NonNullable<typeof o> => o !== null);
+      const optionSlots = optIdxs.map((colIdx, optPos) => {
+        const textVal = colIdx >= 0 ? (row[colIdx] || '').trim() : '';
+        if (!textVal) return null;
+        return {
+          slot: optPos + 1,
+          optionText: textVal,
+          isCorrect: correctSet.has(optPos + 1),
+          sortOrder: optPos,
+        };
+      });
+      const options = optionSlots
+        .filter((o): o is NonNullable<typeof o> => o !== null)
+        .map(({ optionText, isCorrect, sortOrder }) => ({ optionText, isCorrect, sortOrder }));
+      const populatedSlots = new Set(
+        optionSlots.filter((o): o is NonNullable<typeof o> => o !== null).map((o) => o.slot),
+      );
+      const invalidCorrectSlots = [...correctSet].filter((slot) => !populatedSlots.has(slot));
+      if (invalidCorrectSlots.length > 0) {
+        errors.push(
+          `Row ${r + 1}: correct_options references empty option(s): ${invalidCorrectSlots.join(', ')}.`,
+        );
+        continue;
+      }
 
       if (options.length < 2) {
         errors.push(`Row ${r + 1}: At least 2 non-empty options are required.`);
@@ -169,6 +197,9 @@ export function BulkImportQuestionsDialog({ tenantSlug, quizId }: BulkImportQues
     setParseErrors([]);
     setImportedCount(null);
     setSubmitError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -208,6 +239,7 @@ export function BulkImportQuestionsDialog({ tenantSlug, quizId }: BulkImportQues
           <div className="space-y-2">
             <Label htmlFor="bulk-quiz-csv">Select CSV File</Label>
             <Input
+              ref={fileInputRef}
               id="bulk-quiz-csv"
               type="file"
               accept=".csv,text/csv"

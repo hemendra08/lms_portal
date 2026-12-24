@@ -1,5 +1,6 @@
 'use client';
 
+import { CourseThumbnail } from '@/components/courses/course-thumbnail';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +23,6 @@ import {
   BookOpen,
   Edit,
   Filter,
-  GraduationCap,
   PlusCircle,
   RefreshCw,
   Search,
@@ -170,19 +170,16 @@ export default function CoursesPage() {
       {isLoading && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Card key={i} className="border-border">
-              <div className="h-40 bg-muted animate-pulse rounded-t-lg" />
-              <CardHeader className="space-y-2">
-                <div className="flex justify-between">
-                  <Skeleton className="h-5 w-20 rounded-full" />
-                  <Skeleton className="h-5 w-16 rounded-full" />
-                </div>
-                <Skeleton className="h-6 w-3/4 mt-2" />
+            <Card key={i} className="border-border p-5 space-y-4">
+              <div className="flex justify-between">
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-6 w-3/4" />
                 <Skeleton className="h-4 w-full" />
-              </CardHeader>
-              <CardFooter className="pt-2">
-                <Skeleton className="h-9 w-full rounded-md" />
-              </CardFooter>
+              </div>
+              <Skeleton className="h-9 w-full rounded-md" />
             </Card>
           ))}
         </div>
@@ -246,13 +243,15 @@ export default function CoursesPage() {
             return (
               <Card
                 key={course.id}
-                className="group border-border hover:border-primary/50 transition-all hover:shadow-md flex flex-col justify-between overflow-hidden"
+                className="group border-border/80 hover:border-primary/40 transition-all hover:-translate-y-0.5 hover:shadow-md flex flex-col justify-between overflow-hidden"
               >
-                {/* Course Header Banner */}
-                <div className="h-36 bg-gradient-to-br from-primary/10 via-secondary to-primary/5 p-4 flex flex-col justify-between relative border-b border-border/50">
-                  <div className="flex items-center justify-between gap-2 z-10">
+                <CourseThumbnail title={course.title} thumbnailUrl={course.thumbnailUrl} />
+
+                {/* Category Accent Bar & Top Meta */}
+                <div className="p-5 pb-0 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`text-[10px] font-semibold uppercase px-2.5 py-0.5 rounded-full border ${getCategoryColor(
+                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${getCategoryColor(
                         course.category,
                       )}`}
                     >
@@ -260,26 +259,23 @@ export default function CoursesPage() {
                     </span>
                     <Badge
                       variant={getStatusBadgeVariant(course.status)}
-                      className="text-[10px] uppercase font-semibold"
+                      className="text-[11px] font-semibold"
                     >
                       {course.status}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground z-10">
-                    <GraduationCap className="h-4 w-4 text-primary" />
-                  </div>
                 </div>
 
-                <CardHeader className="space-y-2">
+                <CardHeader className="space-y-2 p-5 pt-4">
                   <CardTitle className="text-lg font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">
                     {course.title}
                   </CardTitle>
-                  <CardDescription className="text-xs line-clamp-2 leading-relaxed">
+                  <CardDescription className="text-sm line-clamp-2 leading-relaxed min-h-[2.75rem]">
                     {course.description || 'No description provided for this course.'}
                   </CardDescription>
                 </CardHeader>
 
-                <CardFooter className="border-t border-border/50 pt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <CardFooter className="border-t border-border/60 bg-secondary/20 px-5 py-3.5 flex items-center justify-between text-xs text-muted-foreground">
                   <div className="flex items-center gap-2 truncate max-w-[160px]">
                     <div className="h-6 w-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
                       {course.instructorName ? course.instructorName.substring(0, 1) : 'I'}

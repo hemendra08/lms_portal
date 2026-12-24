@@ -10,10 +10,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioDrawerSelect } from '@/components/ui/radio-drawer-select';
+import { useToast } from '@/components/ui/toast';
 import { useDeleteQuiz, useQuizzes } from '@/lib/quiz-query';
+import { useUserOrganizations } from '@/lib/tenancy-query';
 import type { QuizStatus } from '@learnsphere/shared';
 import {
   AlertCircle,
@@ -49,10 +52,26 @@ export default function QuizzesListPage() {
   });
 
   const deleteQuizMutation = useDeleteQuiz(tenantSlug);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
+  const { toast } = useToast();
+  const { data: userOrgs } = useUserOrganizations();
+  const userRole =
+    userOrgs?.find((org) => org.organizationSlug === tenantSlug)?.role || 'STUDENT';
+  const canManageQuizzes =
+    userRole === 'OWNER' || userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
 
-  const handleDeleteQuiz = async (quizId: string, title: string) => {
-    if (confirm(`Are you sure you want to delete quiz "${title}"? This cannot be undone.`)) {
-      await deleteQuizMutation.mutateAsync(quizId);
+  const handleConfirmDeleteQuiz = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteQuizMutation.mutateAsync(deleteTarget.id);
+      toast({ title: 'Quiz deleted', description: deleteTarget.title });
+      setDeleteTarget(null);
+    } catch (err) {
+      toast({
+        title: 'Failed to delete quiz',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
     }
   };
 
@@ -69,12 +88,14 @@ export default function QuizzesListPage() {
             Build, configure, and manage graded assessments and learning evaluations.
           </p>
         </div>
-        <Link href={`/t/${tenantSlug}/quizzes/new`}>
-          <Button className="w-full sm:w-auto flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Create Quiz
-          </Button>
-        </Link>
+        {canManageQuizzes && (
+          <Link href={`/t/${tenantSlug}/quizzes/new`}>
+            <Button className="w-full sm:w-auto flex items-center gap-2">
+              <Plus className="h-4 w-4" />
+              Create Quiz
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
@@ -166,14 +187,14 @@ export default function QuizzesListPage() {
               >
                 Clear Filters
               </Button>
-            ) : (
+            ) : canManageQuizzes ? (
               <Link href={`/t/${tenantSlug}/quizzes/new`}>
                 <Button className="flex items-center gap-2">
                   <Plus className="h-4 w-4" />
                   Create First Quiz
                 </Button>
               </Link>
-            )}
+            ) : null}
           </div>
         </Card>
       )}
@@ -246,23 +267,39 @@ export default function QuizzesListPage() {
                     Take Quiz
                   </Button>
                 </Link>
-                <Link href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}>
-                  <Button variant="outline">Edit</Button>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive hover:bg-destructive/10"
-                  onClick={() => handleDeleteQuiz(quiz.id, quiz.title)}
-                  disabled={deleteQuizMutation.isPending}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {canManageQuizzes && (
+                  <>
+                    <Link href={`/t/${tenantSlug}/quizzes/${quiz.id}/edit`}>
+                      <Button variant="outline">Edit</Button>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive/10"
+                      onClick={() => setDeleteTarget({ id: quiz.id, title: quiz.title })}
+                      disabled={deleteQuizMutation.isPending}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
               </CardFooter>
             </Card>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete quiz?"
+        description={`Are you sure you want to delete "${deleteTarget?.title || 'this quiz'}"? This action cannot be undone.`}
+        confirmLabel="Delete Quiz"
+        isPending={deleteQuizMutation.isPending}
+        onConfirm={handleConfirmDeleteQuiz}
+      />
     </div>
   );
 }

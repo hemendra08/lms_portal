@@ -383,4 +383,77 @@ describe('Assessment - Assignments, Submissions & Instructor Grading Workflows',
     });
     expect(res2.statusCode).toBe(404);
   });
+
+  it('11. enforces submission mode flags and handles multipart PDF upload/download safely', async () => {
+    const fileOnlyCreate = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/assignments`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'File-Only Proof Upload',
+        instructions: 'Upload PDF solution only.',
+        allowFileUploads: true,
+        allowTextSubmissions: false,
+        allowedFileTypes: ['pdf'],
+      },
+    });
+    expect(fileOnlyCreate.statusCode).toBe(201);
+    const fileAssignmentId = JSON.parse(fileOnlyCreate.payload).id;
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/t/${slugA}/assignments/${fileAssignmentId}`,
+      headers: { authorization: ownerA.authHeader },
+      payload: { status: 'PUBLISHED' },
+    });
+
+    // Rejects text submission when allowTextSubmissions=false (and ignores spoofed attachmentUrl)
+    const rejectedText = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/assignments/${fileAssignmentId}/submissions`,
+      headers: { authorization: studentA1.authHeader },
+      payload: {
+        submissionText: 'Attempt text bypass',
+        attachmentUrl: 'javascript:alert(1)',
+      },
+    });
+    expect(rejectedText.statusCode).toBe(400);
+
+    // Multipart upload with PDF magic bytes succeeds
+    const boundary = `----LearnSphereAssign${Date.now()}`;
+    const pdfBytes = '%PDF-1.4\n%Assignment submission test\n';
+    const multipartBody = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="solution\\";test.pdf"',
+      'Content-Type: application/pdf',
+      '',
+      pdfBytes,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+
+    const uploadRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/assignments/${fileAssignmentId}/submissions`,
+      headers: {
+        authorization: studentA1.authHeader,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: multipartBody,
+    });
+    expect(uploadRes.statusCode).toBe(201);
+    const submission = JSON.parse(uploadRes.payload);
+    expect(submission.attachmentFilename).toBeDefined();
+    expect(submission.attachmentUrl).toContain(`/submissions/${submission.id}/download`);
+
+    const downloadRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/assignments/${fileAssignmentId}/submissions/${submission.id}/download`,
+      headers: { authorization: studentA1.authHeader },
+    });
+    expect(downloadRes.statusCode).toBe(200);
+    expect(downloadRes.payload).toBe(pdfBytes);
+    expect(downloadRes.headers['content-disposition']).toMatch(/^attachment; filename="/);
+    expect(downloadRes.headers['content-disposition']).not.toContain(';"');
+  });
 });

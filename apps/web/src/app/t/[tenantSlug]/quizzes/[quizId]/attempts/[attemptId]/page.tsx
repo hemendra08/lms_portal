@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { useQuizAttempt } from '@/lib/quiz-query';
 import type { QuizAttemptAnswerResponse } from '@learnsphere/shared';
-import { AlertCircle, ArrowLeft, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, RotateCcw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
@@ -54,6 +54,8 @@ export default function QuizResultsPage() {
   for (const ans of attempt.answers) {
     answersMap.set(ans.questionId, ans);
   }
+  const isExpired = attempt.status === 'EXPIRED';
+  const isScoreHidden = attempt.scorePercentage === null && attempt.passed === null;
 
   return (
     <div className="container mx-auto max-w-4xl space-y-8 p-6">
@@ -76,14 +78,18 @@ export default function QuizResultsPage() {
       {/* Graded Result Hero Card */}
       <Card
         className={`border-2 ${
-          attempt.passed
-            ? 'border-emerald-500/40 bg-emerald-500/5'
-            : 'border-destructive/40 bg-destructive/5'
+          isExpired
+            ? 'border-amber-500/40 bg-amber-500/5'
+            : attempt.passed
+              ? 'border-emerald-500/40 bg-emerald-500/5'
+              : 'border-destructive/40 bg-destructive/5'
         }`}
       >
         <CardHeader className="text-center pb-2">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-card shadow-sm">
-            {attempt.passed ? (
+            {isExpired ? (
+              <Clock className="h-9 w-9 text-amber-500" />
+            ) : attempt.passed ? (
               <CheckCircle2 className="h-9 w-9 text-emerald-500" />
             ) : (
               <XCircle className="h-9 w-9 text-destructive" />
@@ -91,15 +97,21 @@ export default function QuizResultsPage() {
           </div>
           <Badge
             className={`mx-auto mb-2 text-sm px-3 py-1 ${
-              attempt.passed
-                ? 'bg-emerald-600 text-white'
-                : 'bg-destructive text-destructive-foreground'
+              isExpired
+                ? 'bg-amber-600 text-white'
+                : attempt.passed
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-destructive text-destructive-foreground'
             }`}
           >
-            {attempt.passed ? 'Assessment Passed' : 'Assessment Failed'}
+            {isExpired
+              ? 'Time Expired'
+              : attempt.passed
+                ? 'Assessment Passed'
+                : 'Assessment Failed'}
           </Badge>
           <CardTitle className="text-3xl font-extrabold text-foreground">
-            {attempt.scorePercentage}% Final Score
+            {isScoreHidden ? 'Attempt Recorded' : `${attempt.scorePercentage ?? 0}% Final Score`}
           </CardTitle>
           <CardDescription className="text-sm">
             {attempt.quizTitle} • Attempt #{attempt.attemptNumber}
@@ -111,7 +123,7 @@ export default function QuizResultsPage() {
             <div>
               <p className="text-xs text-muted-foreground">Points Earned</p>
               <p className="text-lg font-bold text-foreground mt-0.5">
-                {attempt.score} / {attempt.totalPoints}
+                {attempt.score ?? 0} / {attempt.totalPoints}
               </p>
             </div>
             <div>
@@ -147,6 +159,7 @@ export default function QuizResultsPage() {
           {attempt.questions.map((q, idx) => {
             const studentAns = answersMap.get(q.id);
             const selectedOptionIds = studentAns?.selectedOptionIds ?? [];
+            const hasRevealedCorrectness = studentAns?.isCorrect !== undefined && studentAns?.isCorrect !== null;
             const isAnswerCorrect = studentAns?.isCorrect ?? false;
             const pointsEarned = studentAns?.pointsEarned ?? 0;
 
@@ -160,12 +173,18 @@ export default function QuizResultsPage() {
                       </span>
                       <div>
                         <div className="flex items-center gap-2">
-                          <Badge
-                            variant={isAnswerCorrect ? 'default' : 'destructive'}
-                            className={`text-[10px] ${isAnswerCorrect ? 'bg-emerald-600' : ''}`}
-                          >
-                            {isAnswerCorrect ? 'Correct' : 'Incorrect'}
-                          </Badge>
+                          {hasRevealedCorrectness ? (
+                            <Badge
+                              variant={isAnswerCorrect ? 'default' : 'destructive'}
+                              className={`text-[10px] ${isAnswerCorrect ? 'bg-emerald-600' : ''}`}
+                            >
+                              {isAnswerCorrect ? 'Correct' : 'Incorrect'}
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Answers Hidden
+                            </Badge>
+                          )}
                           <Badge variant="outline" className="text-[10px]">
                             {pointsEarned} / {q.points} {q.points === 1 ? 'pt' : 'pts'}
                           </Badge>

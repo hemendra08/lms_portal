@@ -50,7 +50,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       show: true,
     },
     {
-      title: 'Course Catalog',
+      title: 'Courses',
       href: `/t/${tenantSlug}/courses`,
       icon: BookOpen,
       show: true,
@@ -68,19 +68,19 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
       show: true,
     },
     {
-      title: 'Quizzes & Tests',
+      title: 'Quizzes',
       href: `/t/${tenantSlug}/quizzes`,
       icon: FileQuestion,
       show: isInstructorOrHigher && isQuizzesEnabled,
     },
     {
-      title: 'Members Roster',
+      title: 'Members',
       href: `/t/${tenantSlug}/members`,
       icon: Users,
       show: isInstructorOrHigher,
     },
     {
-      title: 'Organization Settings',
+      title: 'Settings',
       href: `/t/${tenantSlug}/settings`,
       icon: Settings,
       show: isOwner,
@@ -93,7 +93,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden h-9 w-9 text-muted-foreground hover:text-foreground"
+          className="md:hidden h-11 w-11 text-muted-foreground hover:text-foreground shrink-0"
           aria-label="Open Navigation Menu"
         >
           <Menu className="h-5 w-5" />
@@ -102,7 +102,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[80vw] flex-col border-r border-border bg-card p-6 shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200">
+        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] shadow-2xl transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left duration-200">
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-border">
             <div className="flex items-center gap-2">
@@ -110,16 +110,13 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                 <GraduationCap className="h-5 w-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold tracking-tight text-foreground truncate max-w-[140px]">
+                <span className="text-sm font-bold tracking-tight text-foreground truncate max-w-[160px]">
                   {tenantName || 'LearnSphere'}
-                </span>
-                <span className="text-[10px] text-muted-foreground uppercase font-medium">
-                  Workspace Menu
                 </span>
               </div>
             </div>
 
-            <DialogPrimitive.Close className="rounded-sm p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus:outline-none">
+            <DialogPrimitive.Close className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-opacity hover:bg-accent hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring">
               <X className="h-5 w-5" />
               <span className="sr-only">Close</span>
             </DialogPrimitive.Close>
@@ -130,7 +127,7 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
             {navItems
               .filter((item) => item.show)
               .map((item) => {
-                const isActive = pathname === item.href;
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const Icon = item.icon;
                 return (
                   <Link
@@ -138,13 +135,13 @@ export function MobileNav({ tenantSlug, userRole = 'STUDENT', tenantName }: Mobi
                     href={item.href}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                      'flex items-center gap-3 rounded-xl px-3.5 py-3 min-h-[44px] text-sm transition-colors',
                       isActive
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                        ? 'bg-accent text-accent-foreground font-semibold'
+                        : 'text-muted-foreground font-medium hover:bg-secondary/70 hover:text-foreground',
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : '')} />
                     <span>{item.title}</span>
                   </Link>
                 );

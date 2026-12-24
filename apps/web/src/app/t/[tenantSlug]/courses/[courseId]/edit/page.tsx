@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -19,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import { ApiError } from '@/lib/api-client';
 import { useCourseDetails, useDeleteCourse, useUpdateCourse } from '@/lib/catalog-query';
 import { useTenantMembers, useUserOrganizations } from '@/lib/tenancy-query';
@@ -61,6 +63,8 @@ export default function EditCoursePage() {
   const [status, setStatus] = React.useState<CourseStatus>('DRAFT');
   const [instructorMembershipId, setInstructorMembershipId] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const { toast } = useToast();
 
   // Initialize form when course data loads
   React.useEffect(() => {
@@ -89,6 +93,7 @@ export default function EditCoursePage() {
         instructorMembershipId: isOwnerOrAdmin ? instructorMembershipId : undefined,
       });
 
+      toast({ title: 'Course updated' });
       router.push(`/t/${tenantSlug}/courses/${updated.slug}`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -99,20 +104,15 @@ export default function EditCoursePage() {
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!course) return;
-    if (
-      !confirm(
-        'Are you sure you want to permanently delete this course? This action cannot be undone.',
-      )
-    ) {
-      return;
-    }
-
     try {
       await deleteCourseMutation.mutateAsync(course.id);
+      setDeleteDialogOpen(false);
+      toast({ title: 'Course deleted' });
       router.push(`/t/${tenantSlug}/courses`);
     } catch (err: unknown) {
+      setDeleteDialogOpen(false);
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
@@ -167,7 +167,7 @@ export default function EditCoursePage() {
         <CardHeader>
           <CardTitle className="text-xl font-bold">Edit Course</CardTitle>
           <CardDescription>
-            Update course details, publishing lifecycle status, and curriculum properties
+            Update course details, publishing status, and assigned instructor
           </CardDescription>
         </CardHeader>
 
@@ -288,7 +288,7 @@ export default function EditCoursePage() {
             <Button
               type="button"
               variant="destructive"
-              onClick={handleDelete}
+              onClick={() => setDeleteDialogOpen(true)}
               disabled={deleteCourseMutation.isPending || updateCourseMutation.isPending}
               className="gap-1.5"
             >
@@ -319,6 +319,16 @@ export default function EditCoursePage() {
           </CardFooter>
         </form>
       </Card>
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Delete this course?"
+        description="This will permanently delete the course and all its lessons. This action cannot be undone."
+        confirmLabel="Delete Course"
+        isPending={deleteCourseMutation.isPending}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

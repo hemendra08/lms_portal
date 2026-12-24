@@ -13,23 +13,81 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useQueryClient } from '@tanstack/react-query';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { signOut, useSession } from '@/lib/auth-client';
-import { Building, LogOut, User } from 'lucide-react';
+import { ArrowLeft, Building, ChevronRight, Home, LogOut, User } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 
 interface HeaderProps {
   currentTenantSlug?: string;
   currentTenantName?: string;
   userRole?: string;
+  isFocusMode?: boolean;
 }
 
-export function Header({ currentTenantSlug, currentTenantName, userRole }: HeaderProps) {
+const SECTION_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
+  'my-learning': 'My Learning',
+  courses: 'Courses',
+  new: 'New',
+  edit: 'Edit',
+  builder: 'Course Builder',
+  learn: 'Learning Player',
+  roster: 'Roster',
+  assignments: 'Assignments',
+  announcements: 'Announcements',
+  notifications: 'Notifications',
+  quizzes: 'Quizzes',
+  take: 'Take Quiz',
+  attempts: 'Attempt Review',
+  members: 'Members',
+  settings: 'Settings',
+};
+
+function getWorkspaceBreadcrumbs(pathname: string, tenantSlug?: string) {
+  if (!tenantSlug) return [];
+  const prefix = `/t/${tenantSlug}`;
+  if (!pathname.startsWith(prefix)) return [];
+  const segments = pathname.slice(prefix.length).split('/').filter(Boolean);
+
+  const crumbs: Array<{ label: string; href: string }> = [];
+  let accPath = prefix;
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    if (!seg) continue;
+    accPath += `/${seg}`;
+    const mapped = SECTION_LABELS[seg];
+    if (mapped) {
+      crumbs.push({ label: mapped, href: accPath });
+    } else if (i === 1 && segments[0] === 'courses') {
+      crumbs.push({ label: 'Course', href: accPath });
+    } else if (i === 1 && segments[0] === 'quizzes') {
+      crumbs.push({ label: 'Quiz', href: accPath });
+    }
+  }
+
+  return crumbs;
+}
+
+export function Header({
+  currentTenantSlug,
+  currentTenantName,
+  userRole,
+  isFocusMode = false,
+}: HeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
   const { data: session } = useSession();
+
+  const breadcrumbs = getWorkspaceBreadcrumbs(pathname, currentTenantSlug);
 
   const handleSignOut = async () => {
     await signOut();
+    queryClient.clear();
     router.push('/login');
     router.refresh();
   };
@@ -44,8 +102,8 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
     : 'U';
 
   return (
-    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-border bg-card/80 px-4 md:px-6 backdrop-blur">
-      <div className="flex items-center gap-2 sm:gap-4">
+    <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-3 sm:px-4 md:px-8 backdrop-blur-md pt-[env(safe-area-inset-top,0px)]">
+      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
         {currentTenantSlug && (
           <MobileNav
             tenantSlug={currentTenantSlug}
@@ -53,20 +111,60 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
             tenantName={currentTenantName}
           />
         )}
-        {currentTenantSlug && (
-          <TenantSwitcher
-            currentTenantSlug={currentTenantSlug}
-            currentTenantName={currentTenantName}
-          />
+
+        {isFocusMode && currentTenantSlug ? (
+          <Button variant="ghost" size="sm" asChild className="gap-1.5 text-muted-foreground">
+            <Link
+              href={
+                pathname.includes('/quizzes/')
+                  ? `/t/${currentTenantSlug}/quizzes`
+                  : `/t/${currentTenantSlug}/my-learning`
+              }
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Exit Focus Mode</span>
+            </Link>
+          </Button>
+        ) : (
+          currentTenantSlug && (
+            <TenantSwitcher
+              currentTenantSlug={currentTenantSlug}
+              currentTenantName={currentTenantName}
+            />
+          )
+        )}
+
+        {!isFocusMode && breadcrumbs.length > 0 && (
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground pl-2"
+          >
+            {breadcrumbs.map((crumb, idx) => {
+              const isLast = idx === breadcrumbs.length - 1;
+              return (
+                <span key={crumb.href} className="flex items-center gap-1.5">
+                  <ChevronRight className="h-3.5 w-3.5 opacity-50" />
+                  {isLast ? (
+                    <span className="font-medium text-foreground">{crumb.label}</span>
+                  ) : (
+                    <Link href={crumb.href} className="hover:text-foreground transition-colors">
+                      {crumb.label}
+                    </Link>
+                  )}
+                </span>
+              );
+            })}
+          </nav>
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <ThemeToggle />
         <NotificationBell tenantSlug={currentTenantSlug} />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+            <Button variant="ghost" className="relative h-11 w-11 md:h-9 md:w-9 rounded-full">
               <Avatar className="h-9 w-9 border border-border">
                 <AvatarImage
                   src={session?.user?.image || undefined}
@@ -82,19 +180,22 @@ export function Header({ currentTenantSlug, currentTenantName, userRole }: Heade
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-semibold leading-none text-foreground">
-                  {session?.user?.name || 'Authenticated User'}
+                  {session?.user?.name || 'User'}
                 </p>
-                <p className="text-xs leading-none text-muted-foreground truncate">
-                  {session?.user?.email || 'user@learnsphere.local'}
-                </p>
-                {userRole && (
-                  <p className="text-[10px] font-semibold text-primary uppercase pt-1">
-                    Role: {userRole}
+                {session?.user?.email && (
+                  <p className="text-xs leading-none text-muted-foreground truncate">
+                    {session.user.email}
                   </p>
                 )}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/" className="flex items-center gap-2 cursor-pointer">
+                <Home className="h-4 w-4 text-muted-foreground" />
+                <span>Home</span>
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/organizations" className="flex items-center gap-2 cursor-pointer">
                 <Building className="h-4 w-4 text-muted-foreground" />

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type Course,
   contentResources,
+  courseEnrollments,
   courseModules,
   courses,
   db,
@@ -96,9 +97,9 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (!canViewCourse(membership, course)) {
-        return reply.status(403).send({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to view this course curriculum',
+        return reply.status(404).send({
+          code: 'COURSE_NOT_FOUND',
+          message: 'Course not found in this organization',
         });
       }
 
@@ -712,10 +713,26 @@ export const curriculumRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      if (!canViewLesson(membership, course, lesson.status)) {
+      let enrollment: { status: string } | null = null;
+      if (!canEditCourse(membership, course)) {
+        const [foundEnrollment] = await db
+          .select({ status: courseEnrollments.status })
+          .from(courseEnrollments)
+          .where(
+            and(
+              eq(courseEnrollments.tenantId, tenant.id),
+              eq(courseEnrollments.courseId, course.id),
+              eq(courseEnrollments.learnerMembershipId, membership.id),
+            ),
+          )
+          .limit(1);
+        enrollment = foundEnrollment ?? null;
+      }
+
+      if (!canViewLesson(membership, course, lesson.status, enrollment)) {
         return reply.status(403).send({
-          code: 'FORBIDDEN',
-          message: 'You do not have permission to view this lesson',
+          code: 'ENROLLMENT_REQUIRED',
+          message: 'You must be enrolled in this course to view this lesson',
         });
       }
 

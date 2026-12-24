@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../../../src/app';
 import { resolveAuthSecret } from '../../../src/config';
+import { createTestUser } from '../../helpers/test-auth';
 
 describe('Security Hardening - Secret Validation & Rate Limiting (Tasks D & E)', () => {
   let app: FastifyInstance;
@@ -49,5 +50,22 @@ describe('Security Hardening - Secret Validation & Rate Limiting (Tasks D & E)',
     }
 
     expect(lastStatus).toBe(429);
+  });
+
+  it('authenticates sessions via __Secure-better-auth.session_token production cookie', async () => {
+    const userSession = await createTestUser({
+      email: `secure-cookie-${Date.now()}@example.com`,
+      name: 'Secure Cookie User',
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/users/me/organizations',
+      headers: {
+        cookie: `__Secure-better-auth.session_token=${userSession.token}.dummySignature`,
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(Array.isArray(JSON.parse(res.payload))).toBe(true);
   });
 });

@@ -291,7 +291,11 @@ export function useCancelMembershipRequest() {
 /**
  * Fetch tenant membership requests queue (Tenant Admins & Owners)
  */
-export function useTenantMembershipRequests(tenantSlug: string, status?: string) {
+export function useTenantMembershipRequests(
+  tenantSlug: string,
+  status?: string,
+  options?: { enabled?: boolean },
+) {
   const queryString = status ? `?status=${encodeURIComponent(status)}` : '';
 
   return useQuery({
@@ -300,7 +304,7 @@ export function useTenantMembershipRequests(tenantSlug: string, status?: string)
       apiFetch<TenantMembershipRequestItem[]>(
         `/api/v1/t/${tenantSlug}/membership-requests${queryString}`,
       ),
-    enabled: Boolean(tenantSlug),
+    enabled: Boolean(tenantSlug) && (options?.enabled ?? true),
   });
 }
 

@@ -158,6 +158,17 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
     });
     lessonId2 = JSON.parse(resLes2.payload).id;
 
+    // Publish both lessons so enrolled students can view and track progress on them
+    for (const lid of [lessonId1, lessonId2]) {
+      const pubRes = await app.inject({
+        method: 'PATCH',
+        url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${lid}`,
+        headers: { authorization: ownerA.authHeader },
+        payload: { status: 'PUBLISHED' },
+      });
+      expect(pubRes.statusCode).toBe(200);
+    }
+
     // 4. Enroll Student A1 in the course
     const resEnroll = await app.inject({
       method: 'POST',
@@ -411,5 +422,42 @@ describe('Enrollment - Student Learning Player & Progress Tracking', () => {
     expect(myCourse.progress.completedLessons).toBe(1);
     expect(myCourse.progress.remainingLessons).toBe(1);
     expect(myCourse.progress.progressPercentage).toBe(50);
+  });
+
+  it('15. Draft lessons stay hidden from enrolled learners in player and reject progress mutations', async () => {
+    const resDraftLesson = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/modules/${moduleId}/lessons`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Lesson 3: Unfinished Draft',
+        contentType: 'MARKDOWN',
+        body: '# Draft content',
+      },
+    });
+    expect(resDraftLesson.statusCode).toBe(201);
+    const draftLessonId = JSON.parse(resDraftLesson.payload).id;
+
+    const playerRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/player`,
+      headers: { authorization: studentA1.authHeader },
+    });
+    expect(playerRes.statusCode).toBe(200);
+    const playerData = JSON.parse(playerRes.payload) as {
+      modules: Array<{ lessons: Array<{ id: string }> }>;
+      progress: { totalLessons: number };
+    };
+    const visibleLessonIds = playerData.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    expect(visibleLessonIds).not.toContain(draftLessonId);
+    expect(playerData.progress.totalLessons).toBe(2);
+
+    const progDraftRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses/${courseId}/lessons/${draftLessonId}/progress`,
+      headers: { authorization: studentA1.authHeader },
+      payload: { completed: true },
+    });
+    expect(progDraftRes.statusCode).toBe(404);
   });
 });

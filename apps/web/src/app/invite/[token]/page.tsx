@@ -108,21 +108,23 @@ export default function AcceptInvitationPage() {
             <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-3 text-center">
               <KeyRound className="h-8 w-8 text-muted-foreground mx-auto" />
               <div>
-                <h4 className="font-medium text-foreground text-sm">Authentication Required</h4>
+                <h4 className="font-medium text-foreground text-sm">Sign In to Continue</h4>
                 <p className="text-xs text-muted-foreground mt-1">
-                  To accept this invitation and bind it to your identity, please sign in or register
-                  with the email the invite was sent to.
+                  To accept this invitation, please sign in or create an account using the email
+                  address this invite was sent to.
                 </p>
               </div>
               <div className="flex flex-col gap-2 pt-2">
                 <Button asChild size="sm" className="gap-2">
-                  <Link href="/login">
+                  <Link href={`/login?redirect=${encodeURIComponent(`/invite/${token}`)}`}>
                     <LogIn className="h-4 w-4" />
                     <span>Sign In</span>
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
-                  <Link href="/register">Create an Account</Link>
+                  <Link href={`/register?redirect=${encodeURIComponent(`/invite/${token}`)}`}>
+                    Create an Account
+                  </Link>
                 </Button>
               </div>
             </div>
@@ -138,8 +140,7 @@ export default function AcceptInvitationPage() {
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground border-t border-border pt-2">
-                Note: In accordance with our security policies, your logged-in email must match the
-                invited email.
+                Your signed-in email must match the email address that received this invitation.
               </p>
             </div>
           )}
@@ -167,7 +168,9 @@ export default function AcceptInvitationPage() {
           )}
 
           <Button asChild variant="ghost" size="sm" className="w-full">
-            <Link href="/organizations">Return to Organizations</Link>
+            <Link href={session?.user ? '/organizations' : '/'}>
+              {session?.user ? 'Back to Organizations' : 'Back to Home'}
+            </Link>
           </Button>
         </CardFooter>
       </Card>

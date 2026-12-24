@@ -20,6 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useQuizAttempts, useQuizDetail, useStartQuizAttempt } from '@/lib/quiz-query';
+import { useUserOrganizations } from '@/lib/tenancy-query';
 import {
   AlertCircle,
   ArrowLeft,
@@ -45,6 +46,12 @@ export default function QuizOverviewPage() {
 
   const [startError, setStartError] = useState<string | null>(null);
 
+  const { data: userOrgs } = useUserOrganizations();
+  const userRole =
+    userOrgs?.find((o) => o.organizationSlug === tenantSlug)?.role || 'STUDENT';
+  const isStaff =
+    userRole === 'OWNER' || userRole === 'ADMIN' || userRole === 'INSTRUCTOR';
+
   const {
     data: quiz,
     isLoading: isLoadingQuiz,
@@ -58,6 +65,7 @@ export default function QuizOverviewPage() {
   const completedAttemptsCount = attempts?.filter((a) => a.status !== 'IN_PROGRESS').length ?? 0;
   const isMaxAttemptsReached =
     quiz?.maxAttempts != null && completedAttemptsCount >= quiz.maxAttempts && !activeAttempt;
+  const isQuizClosedToLearners = Boolean(quiz && quiz.status !== 'PUBLISHED');
 
   const handleStartOrResume = async () => {
     setStartError(null);
@@ -208,7 +216,11 @@ export default function QuizOverviewPage() {
             <Button variant="outline">Cancel</Button>
           </Link>
 
-          {isMaxAttemptsReached ? (
+          {isQuizClosedToLearners && !isStaff ? (
+            <Button disabled className="cursor-not-allowed">
+              Quiz Unavailable ({quiz.status})
+            </Button>
+          ) : isMaxAttemptsReached ? (
             <Button disabled className="cursor-not-allowed">
               Max Attempts Reached
             </Button>

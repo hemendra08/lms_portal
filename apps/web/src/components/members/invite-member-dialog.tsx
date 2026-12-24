@@ -106,7 +106,7 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
             <span>Invite New Member</span>
           </DialogTitle>
           <DialogDescription>
-            Grant access to this workspace. The invitee will receive a secure token to accept.
+            Send an invitation link so a colleague or student can join this organization.
           </DialogDescription>
         </DialogHeader>
 
@@ -118,9 +118,9 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
                 <span>Invitation Created Successfully!</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                An invitation token has been generated for{' '}
-                <span className="font-semibold text-foreground">{createdInvite.email}</span> with
-                role <span className="font-semibold text-foreground">{createdInvite.role}</span>.
+                An invitation link has been created for{' '}
+                <span className="font-semibold text-foreground">{createdInvite.email}</span> as{' '}
+                <span className="font-semibold text-foreground">{createdInvite.role}</span>.
               </p>
             </div>
 
@@ -143,8 +143,8 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
                   <span>{copied ? 'Copied' : 'Copy'}</span>
                 </Button>
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Share this link with the recipient to complete their onboarding into this tenant.
+              <p className="text-xs text-muted-foreground">
+                Share this link with the person you invited so they can join.
               </p>
             </div>
 
@@ -187,9 +187,9 @@ export function InviteMemberDialog({ tenantSlug }: InviteMemberDialogProps) {
                   <SelectValue placeholder="Select a role" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="STUDENT">Student (Course Consumer)</SelectItem>
-                  <SelectItem value="INSTRUCTOR">Instructor (Course Author)</SelectItem>
-                  <SelectItem value="ADMIN">Admin (Full Tenant Access)</SelectItem>
+                  <SelectItem value="STUDENT">Student</SelectItem>
+                  <SelectItem value="INSTRUCTOR">Instructor (Create &amp; teach courses)</SelectItem>
+                  <SelectItem value="ADMIN">Admin (Manage courses &amp; members)</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-[11px] text-muted-foreground">

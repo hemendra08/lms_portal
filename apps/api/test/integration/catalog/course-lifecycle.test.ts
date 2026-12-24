@@ -259,4 +259,48 @@ describe('Catalog - Course Lifecycle & Multi-Tenant Authorization Matrix', () =>
     expect(body.slug).toBe(courseSlug);
     expect(body.tenantId).not.toBe(slugA);
   });
+
+  it('clears prerequisite references cleanly when deleting a prerequisite course', async () => {
+    const prereqRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Prereq 101',
+        slug: `prereq-101-${Date.now()}`,
+        category: 'ENGINEERING',
+      },
+    });
+    expect(prereqRes.statusCode).toBe(201);
+    const prereqId = JSON.parse(prereqRes.payload).id;
+
+    const depRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/courses`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Followup 201',
+        slug: `followup-201-${Date.now()}`,
+        category: 'ENGINEERING',
+        prerequisiteCourseId: prereqId,
+      },
+    });
+    expect(depRes.statusCode).toBe(201);
+    const depId = JSON.parse(depRes.payload).id;
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/t/${slugA}/courses/${prereqId}`,
+      headers: { authorization: ownerA.authHeader },
+    });
+    expect(delRes.statusCode).toBe(204);
+
+    const getDepRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/courses/${depId}`,
+      headers: { authorization: ownerA.authHeader },
+    });
+    expect(getDepRes.statusCode).toBe(200);
+    expect(JSON.parse(getDepRes.payload).prerequisiteCourseId).toBeNull();
+  });
 });

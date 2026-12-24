@@ -19,7 +19,9 @@ export const tenantMembershipRequests = pgTable(
     status: varchar('status', { length: 32 }).default('PENDING').notNull(), // 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'
     message: text('message'),
     appliedRole: varchar('applied_role', { length: 32 }).default('STUDENT').notNull(),
-    reviewedByUserId: text('reviewed_by_user_id').references(() => users.id),
+    reviewedByUserId: text('reviewed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
     reviewNotes: text('review_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

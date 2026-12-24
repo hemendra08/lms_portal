@@ -25,13 +25,14 @@ import {
   SubmitAssignmentSchema,
   UpdateAssignmentSchema,
 } from '@learnsphere/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { verifyTenantContext } from '../../../hooks/tenant-context.js';
 import { storage } from '../../../utils/storage.js';
 import { UploadValidationError } from '../../../utils/stream-upload.js';
+import { canEditCourse } from '../../catalog/policies/course-policy.js';
 import { notifyAssignmentGraded } from '../../notifications/services/notification-service.js';
 import { requireTenantFeature } from '../../tenancy/policies/features.js';
 import { logAuditEvent } from '../../tenancy/services/audit.js';
@@ -75,6 +76,51 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
     return result ?? null;
   }
 
+  async function findTenantCourse(
+    tenantId: string,
+    courseIdOrSlug: string,
+  ): Promise<Course | null> {
+    const [course] = await db
+      .select()
+      .from(courses)
+      .where(
+        and(
+          eq(courses.tenantId, tenantId),
+          or(eq(courses.id, courseIdOrSlug), eq(courses.slug, courseIdOrSlug)),
+        ),
+      )
+      .limit(1);
+
+    return course ?? null;
+  }
+
+  async function findLearnerIdentity(
+    tenantId: string,
+    learnerMembershipId: string,
+  ): Promise<{ userId: string | null; name: string; email: string }> {
+    const [row] = await db
+      .select({
+        userId: tenantMemberships.userId,
+        name: users.name,
+        email: users.email,
+      })
+      .from(tenantMemberships)
+      .innerJoin(users, eq(tenantMemberships.userId, users.id))
+      .where(
+        and(
+          eq(tenantMemberships.id, learnerMembershipId),
+          eq(tenantMemberships.organizationId, tenantId),
+        ),
+      )
+      .limit(1);
+
+    return {
+      userId: row?.userId ?? null,
+      name: row?.name || 'Learner',
+      email: row?.email || '',
+    };
+  }
+
   /**
    * 1. Create Assignment for Course
    * POST /t/:tenantSlug/courses/:courseId/assignments
@@ -114,11 +160,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const [course] = await db
-        .select()
-        .from(courses)
-        .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, courseId)))
-        .limit(1);
+      const course = await findTenantCourse(tenant.id, courseId);
 
       if (!course) {
         return reply.status(404).send({
@@ -246,11 +288,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const [course] = await db
-        .select()
-        .from(courses)
-        .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, courseId)))
-        .limit(1);
+      const course = await findTenantCourse(tenant.id, courseId);
 
       if (!course) {
         return reply.status(404).send({
@@ -259,28 +297,28 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const isInstructorOrAdmin = ['OWNER', 'ADMIN', 'INSTRUCTOR'].includes(membership.role);
+      const isInstructorOrAdmin = canEditCourse(membership, course);
 
       const queryConditions = [
         eq(assignments.tenantId, tenant.id),
-        eq(assignments.courseId, courseId),
+        eq(assignments.courseId, course.id),
       ];
 
       if (!isInstructorOrAdmin) {
-        // Learner must be actively enrolled
+        // Learner must be enrolled (active or completed)
         const [enrollment] = await db
           .select()
           .from(courseEnrollments)
           .where(
             and(
               eq(courseEnrollments.tenantId, tenant.id),
-              eq(courseEnrollments.courseId, courseId),
+              eq(courseEnrollments.courseId, course.id),
               eq(courseEnrollments.learnerMembershipId, membership.id),
             ),
           )
           .limit(1);
 
-        if (!enrollment || enrollment.status !== 'ACTIVE') {
+        if (!enrollment || (enrollment.status !== 'ACTIVE' && enrollment.status !== 'COMPLETED')) {
           return reply.status(403).send({
             code: 'FORBIDDEN',
             message: 'You must have an active enrollment to access course assignments',
@@ -536,14 +574,33 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const nextAllowFileUploads = body.allowFileUploads ?? pair.assignment.allowFileUploads;
+      const nextAllowTextSubmissions =
+        body.allowTextSubmissions ?? pair.assignment.allowTextSubmissions;
+      if (!nextAllowFileUploads && !nextAllowTextSubmissions) {
+        return reply.status(400).send({
+          code: 'VALIDATION_ERROR',
+          message: 'At least one submission method (file upload or text notes) must remain enabled',
+        });
+      }
+
+      const nextMaxPoints = body.maxPoints ?? pair.assignment.maxPoints;
+      const nextPassingPoints = body.passingPoints ?? pair.assignment.passingPoints;
+      if (nextPassingPoints > nextMaxPoints) {
+        return reply.status(400).send({
+          code: 'VALIDATION_ERROR',
+          message: 'Passing points cannot exceed maximum points',
+        });
+      }
+
       const [updated] = await db
         .update(assignments)
         .set({
           title: body.title ?? pair.assignment.title,
           instructions: body.instructions ?? pair.assignment.instructions,
           moduleId: body.moduleId !== undefined ? body.moduleId : pair.assignment.moduleId,
-          maxPoints: body.maxPoints ?? pair.assignment.maxPoints,
-          passingPoints: body.passingPoints ?? pair.assignment.passingPoints,
+          maxPoints: nextMaxPoints,
+          passingPoints: nextPassingPoints,
           dueDate:
             body.dueDate !== undefined
               ? body.dueDate
@@ -551,14 +608,14 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
                 : null
               : pair.assignment.dueDate,
           allowedAttempts: body.allowedAttempts ?? pair.assignment.allowedAttempts,
-          allowFileUploads: body.allowFileUploads ?? pair.assignment.allowFileUploads,
-          allowTextSubmissions: body.allowTextSubmissions ?? pair.assignment.allowTextSubmissions,
+          allowFileUploads: nextAllowFileUploads,
+          allowTextSubmissions: nextAllowTextSubmissions,
           maxFileSizeMb: body.maxFileSizeMb ?? pair.assignment.maxFileSizeMb,
           allowedFileTypes: body.allowedFileTypes ?? pair.assignment.allowedFileTypes,
           status: body.status ?? pair.assignment.status,
           updatedAt: new Date(),
         })
-        .where(and(eq(assignments.tenantId, tenant.id), eq(assignments.id, assignmentId)))
+        .where(and(eq(assignments.tenantId, tenant.id), eq(assignments.id, pair.assignment.id)))
         .returning();
 
       await logAuditEvent({
@@ -715,7 +772,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         )
         .limit(1);
 
-      if (!enrollment || enrollment.status !== 'ACTIVE') {
+      if (!enrollment || (enrollment.status !== 'ACTIVE' && enrollment.status !== 'COMPLETED')) {
         return reply.status(403).send({
           code: 'FORBIDDEN',
           message: 'You must have an active enrollment in this course to submit assignments',
@@ -757,16 +814,36 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
 
       const submissionId = randomUUID();
 
-      // Check if multipart file upload
+      // Handle multipart file/text submission or JSON text submission
       if (request.isMultipart()) {
-        const fileData = await request.file();
-        if (fileData) {
-          const originalFilename = basename(fileData.filename);
+        for await (const part of request.parts()) {
+          if (part.type === 'field') {
+            if (part.fieldname === 'submissionText' && typeof part.value === 'string') {
+              submissionText = part.value;
+            }
+            continue;
+          }
+
+          if (!assignment.allowFileUploads) {
+            part.file.resume();
+            return reply.status(400).send({
+              code: 'FILE_UPLOADS_DISABLED',
+              message: 'File uploads are not enabled for this assignment',
+            });
+          }
+
+          if (attachmentUrl) {
+            part.file.resume();
+            continue;
+          }
+
+          const originalFilename = basename(part.filename);
           const safeFilename = originalFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
           const ext = extname(safeFilename).toLowerCase().replace('.', '');
 
           const allowedTypes = assignment.allowedFileTypes ?? ['pdf', 'docx', 'zip', 'txt'];
           if (!allowedTypes.includes(ext)) {
+            part.file.resume();
             return reply.status(400).send({
               code: 'INVALID_FILE_TYPE',
               message: `File type .${ext} is not allowed. Allowed: ${allowedTypes.join(', ')}`,
@@ -779,12 +856,12 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           let bytesWritten = 0;
           try {
             const result = await storage.saveMultipartFile({
-              fileData,
+              fileData: part,
               key: storageKey,
               ext,
               maxBytes,
               maxSizeLabel: `${assignment.maxFileSizeMb}MB`,
-              contentType: fileData.mimetype || 'application/octet-stream',
+              contentType: part.mimetype || 'application/octet-stream',
             });
             bytesWritten = result.bytesWritten;
           } catch (err) {
@@ -799,12 +876,8 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
 
           attachmentUrl = `/api/v1/t/${tenantSlug}/assignments/${assignment.id}/submissions/${submissionId}/download`;
           attachmentFilename = originalFilename;
-          attachmentMimeType = fileData.mimetype || 'application/octet-stream';
+          attachmentMimeType = part.mimetype || 'application/octet-stream';
           attachmentSizeBytes = bytesWritten;
-
-          if (fileData.fields.submissionText) {
-            submissionText = (fileData.fields.submissionText as { value: string }).value;
-          }
         }
       } else {
         const parsedBody = SubmitAssignmentSchema.safeParse(request.body);
@@ -815,10 +888,23 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
         submissionText = parsedBody.data.submissionText ?? null;
-        attachmentUrl = parsedBody.data.attachmentUrl ?? null;
-        attachmentFilename = parsedBody.data.attachmentFilename ?? null;
-        attachmentMimeType = parsedBody.data.attachmentMimeType ?? null;
-        attachmentSizeBytes = parsedBody.data.attachmentSizeBytes ?? null;
+      }
+
+      if (submissionText !== null) {
+        if (submissionText.length > 25000) {
+          return reply.status(400).send({
+            code: 'VALIDATION_ERROR',
+            message: 'Submission text cannot exceed 25,000 characters',
+          });
+        }
+        submissionText = submissionText.trim() || null;
+      }
+
+      if (submissionText && !assignment.allowTextSubmissions) {
+        return reply.status(400).send({
+          code: 'TEXT_SUBMISSIONS_DISABLED',
+          message: 'Text submissions are not enabled for this assignment',
+        });
       }
 
       if (!submissionText && !attachmentUrl) {
@@ -1059,7 +1145,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           and(
             eq(assignmentSubmissions.tenantId, tenant.id),
             eq(assignmentSubmissions.id, submissionId),
-            eq(assignmentSubmissions.assignmentId, assignmentId),
+            eq(assignmentSubmissions.assignmentId, pair.assignment.id),
           ),
         )
         .limit(1);
@@ -1115,22 +1201,13 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         },
       });
 
+      const learnerIdentity = await findLearnerIdentity(tenant.id, updated.learnerMembershipId);
+
       // Dispatch notification to learner
       try {
-        const [learnerMem] = await db
-          .select({ userId: tenantMemberships.userId })
-          .from(tenantMemberships)
-          .where(
-            and(
-              eq(tenantMemberships.id, updated.learnerMembershipId),
-              eq(tenantMemberships.organizationId, tenant.id),
-            ),
-          )
-          .limit(1);
-
-        if (learnerMem?.userId) {
+        if (learnerIdentity.userId) {
           await notifyAssignmentGraded({
-            learnerUserId: learnerMem.userId,
+            learnerUserId: learnerIdentity.userId,
             assignmentTitle: pair.assignment.title,
             assignmentId: pair.assignment.id,
             courseId: pair.assignment.courseId,
@@ -1151,8 +1228,8 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         assignmentId: updated.assignmentId,
         enrollmentId: updated.enrollmentId,
         learnerMembershipId: updated.learnerMembershipId,
-        learnerName: 'Learner',
-        learnerEmail: '',
+        learnerName: learnerIdentity.name,
+        learnerEmail: learnerIdentity.email,
         attemptNumber: updated.attemptNumber,
         submissionText: updated.submissionText,
         attachmentUrl: updated.attachmentUrl,
@@ -1239,7 +1316,7 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
           and(
             eq(assignmentSubmissions.tenantId, tenant.id),
             eq(assignmentSubmissions.id, submissionId),
-            eq(assignmentSubmissions.assignmentId, assignmentId),
+            eq(assignmentSubmissions.assignmentId, pair.assignment.id),
           ),
         )
         .limit(1);
@@ -1277,14 +1354,16 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         metadata: { feedback },
       });
 
+      const learnerIdentity = await findLearnerIdentity(tenant.id, updated.learnerMembershipId);
+
       return reply.status(200).send({
         id: updated.id,
         tenantId: updated.tenantId,
         assignmentId: updated.assignmentId,
         enrollmentId: updated.enrollmentId,
         learnerMembershipId: updated.learnerMembershipId,
-        learnerName: 'Learner',
-        learnerEmail: '',
+        learnerName: learnerIdentity.name,
+        learnerEmail: learnerIdentity.email,
         attemptNumber: updated.attemptNumber,
         submissionText: updated.submissionText,
         attachmentUrl: updated.attachmentUrl,
@@ -1388,9 +1467,13 @@ export const assignmentRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.redirect(target.url);
       }
 
+      const headerSafeFilename = submission.attachmentFilename.replace(/["\r\n\\]/g, '_');
       return reply
         .header('Content-Type', submission.attachmentMimeType || 'application/octet-stream')
-        .header('Content-Disposition', `attachment; filename="${submission.attachmentFilename}"`)
+        .header(
+          'Content-Disposition',
+          `attachment; filename="${headerSafeFilename}"; filename*=UTF-8''${encodeURIComponent(submission.attachmentFilename)}`,
+        )
         .send(target.stream);
     },
   );

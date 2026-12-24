@@ -129,8 +129,8 @@ describe('Announcements System Integration (SCR-ANNC-01)', () => {
       headers: { authorization: studentA.authHeader },
     });
     expect(studentFeedRes.statusCode).toBe(200);
-    const feed = JSON.parse(studentFeedRes.payload);
-    expect(feed.items.some((a: any) => a.id === announcementId)).toBe(true);
+    const feed = JSON.parse(studentFeedRes.payload) as { items: Array<{ id: string }> };
+    expect(feed.items.some((a) => a.id === announcementId)).toBe(true);
 
     // Student should have an unread notification generated
     const notifRes = await app.inject({
@@ -139,8 +139,10 @@ describe('Announcements System Integration (SCR-ANNC-01)', () => {
       headers: { authorization: studentA.authHeader },
     });
     expect(notifRes.statusCode).toBe(200);
-    const notifs = JSON.parse(notifRes.payload);
-    expect(notifs.items.some((n: any) => n.resourceId === announcementId)).toBe(true);
+    const notifs = JSON.parse(notifRes.payload) as {
+      items: Array<{ resourceId?: string | null }>;
+    };
+    expect(notifs.items.some((n) => n.resourceId === announcementId)).toBe(true);
   });
 
   it('2. Student cannot create organization announcement (403 Forbidden)', async () => {
@@ -226,5 +228,59 @@ describe('Announcements System Integration (SCR-ANNC-01)', () => {
       headers: { authorization: ownerA.authHeader },
     });
     expect(checkRes.statusCode).toBe(404);
+  });
+
+  it('7. Rejects invalid scheduledFor dates and dispatches notifications when DRAFT transitions to PUBLISHED', async () => {
+    const pastRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/announcements`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Past Scheduled Notice',
+        content: 'Should fail validation because date is in the past.',
+        targetAudience: 'ALL_MEMBERS',
+        status: 'SCHEDULED',
+        scheduledFor: new Date(Date.now() - 60_000).toISOString(),
+      },
+    });
+    expect(pastRes.statusCode).toBe(400);
+    expect(JSON.parse(pastRes.payload).code).toBe('INVALID_SCHEDULE_TIME');
+
+    // Create as DRAFT first
+    const draftRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/t/${slugA}/announcements`,
+      headers: { authorization: ownerA.authHeader },
+      payload: {
+        title: 'Draft Notice Ready For Publish',
+        content: 'Publishing this notice later should alert members.',
+        targetAudience: 'STUDENTS_ONLY',
+        status: 'DRAFT',
+      },
+    });
+    expect(draftRes.statusCode).toBe(201);
+    const draftData = JSON.parse(draftRes.payload);
+
+    // Publish via PATCH
+    const publishRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/t/${slugA}/announcements/${draftData.id}`,
+      headers: { authorization: ownerA.authHeader },
+      payload: { status: 'PUBLISHED' },
+    });
+    expect(publishRes.statusCode).toBe(200);
+    expect(JSON.parse(publishRes.payload).status).toBe('PUBLISHED');
+
+    // Student receives dispatched notification
+    const notifRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/t/${slugA}/notifications?type=ANNOUNCEMENT`,
+      headers: { authorization: studentA.authHeader },
+    });
+    expect(notifRes.statusCode).toBe(200);
+    const notifData = JSON.parse(notifRes.payload) as {
+      items: Array<{ resourceId?: string | null }>;
+    };
+    expect(notifData.items.some((n) => n.resourceId === draftData.id)).toBe(true);
   });
 });

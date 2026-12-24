@@ -3,8 +3,16 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import type { ApiError } from '@/lib/api-client';
 import { useLessonDetails } from '@/lib/curriculum-query';
 import {
@@ -12,6 +20,7 @@ import {
   useRecordLessonAccess,
   useToggleLessonProgress,
 } from '@/lib/progress-query';
+import { sanitizeHref } from '@learnsphere/shared';
 import {
   AlertCircle,
   ArrowLeft,
@@ -119,23 +128,24 @@ function StudentMarkdownViewer({ content }: { content: string }) {
  * Responsive Video Player Embed
  */
 function StudentVideoViewer({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl || safeUrl.startsWith('/')) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No video stream available for this lesson.
+        No valid video stream available for this lesson.
       </div>
     );
   }
 
-  let embedUrl = url;
-  if (url.includes('youtube.com/watch?v=')) {
-    const videoId = url.split('v=')[1]?.split('&')[0];
+  let embedUrl = safeUrl;
+  if (safeUrl.includes('youtube.com/watch?v=')) {
+    const videoId = safeUrl.split('v=')[1]?.split('&')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('youtu.be/')) {
-    const videoId = url.split('youtu.be/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('youtu.be/')) {
+    const videoId = safeUrl.split('youtu.be/')[1]?.split('?')[0];
     embedUrl = `https://www.youtube.com/embed/${videoId}`;
-  } else if (url.includes('vimeo.com/')) {
-    const videoId = url.split('vimeo.com/')[1]?.split('?')[0];
+  } else if (safeUrl.includes('vimeo.com/')) {
+    const videoId = safeUrl.split('vimeo.com/')[1]?.split('?')[0];
     embedUrl = `https://player.vimeo.com/video/${videoId}`;
   }
 
@@ -156,10 +166,11 @@ function StudentVideoViewer({ url }: { url: string }) {
  * Embedded PDF Document Viewer
  */
 function StudentDocumentViewer({ url }: { url: string }) {
-  if (!url) {
+  const safeUrl = sanitizeHref(url);
+  if (!safeUrl) {
     return (
       <div className="text-muted-foreground italic text-sm py-8 text-center border rounded-lg border-dashed">
-        No document attachment found for this lesson.
+        No valid document attachment found for this lesson.
       </div>
     );
   }
@@ -167,12 +178,12 @@ function StudentDocumentViewer({ url }: { url: string }) {
   return (
     <div className="space-y-3">
       <div className="relative aspect-[4/3] rounded-xl overflow-hidden border bg-muted shadow-sm">
-        <iframe src={url} title="Document Reader" className="w-full h-full border-0" />
+        <iframe src={safeUrl} title="Document Reader" className="w-full h-full border-0" />
       </div>
       <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span className="truncate">Source Reference: {url}</span>
+        <span className="truncate">Source Reference: {safeUrl}</span>
         <Button variant="outline" size="sm" asChild className="gap-1 h-7 text-xs">
-          <a href={url} target="_blank" rel="noopener noreferrer">
+          <a href={safeUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="h-3 w-3" />
             <span>Open in New Tab</span>
           </a>
@@ -198,6 +209,8 @@ export default function StudentLearnPage() {
   // Active selected lesson
   const initialLessonId = searchParams.get('lesson');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(initialLessonId);
+  const { toast } = useToast();
+  const [isMobileSyllabusOpen, setIsMobileSyllabusOpen] = useState(false);
 
   // Toggle progress mutation
   const toggleProgressMutation = useToggleLessonProgress(tenantSlug, courseId);
@@ -233,10 +246,11 @@ export default function StudentLearnPage() {
     return list;
   }, [playerData?.modules]);
 
-  // Automatically select initial lesson if none selected
+  // Select initial lesson or recover if ?lesson= points to an unavailable/draft lesson
   useEffect(() => {
-    if (!activeLessonId && allLessons.length > 0) {
-      // Resume at first incomplete lesson if available, else first lesson
+    if (allLessons.length === 0) return;
+    const isValidSelection = activeLessonId && allLessons.some((l) => l.id === activeLessonId);
+    if (!isValidSelection) {
       const firstIncomplete = allLessons.find((l) => !l.isCompleted);
       const targetId = firstIncomplete?.id || allLessons[0]?.id;
       if (targetId) {
@@ -245,13 +259,13 @@ export default function StudentLearnPage() {
     }
   }, [activeLessonId, allLessons]);
 
-  // Record lesson access for resume learning
+  // Record lesson access only for valid published lessons in loaded syllabus
   const recordAccess = recordAccessMutation.mutate;
   useEffect(() => {
-    if (activeLessonId) {
+    if (!playerError && activeLessonId && allLessons.some((l) => l.id === activeLessonId)) {
       recordAccess(activeLessonId);
     }
-  }, [activeLessonId, recordAccess]);
+  }, [activeLessonId, allLessons, playerError, recordAccess]);
 
   // Fetch full details of current active lesson
   const { data: activeLesson, isLoading: isLessonLoading } = useLessonDetails(
@@ -271,14 +285,22 @@ export default function StudentLearnPage() {
   const handleToggleCurrentLesson = async (markComplete: boolean) => {
     if (!activeLessonId) return;
 
-    await toggleProgressMutation.mutateAsync({
-      lessonId: activeLessonId,
-      data: { completed: markComplete },
-    });
+    try {
+      await toggleProgressMutation.mutateAsync({
+        lessonId: activeLessonId,
+        data: { completed: markComplete },
+      });
 
-    // If marked as complete and there is a next lesson, advance to next lesson
-    if (markComplete && nextLesson) {
-      setActiveLessonId(nextLesson.id);
+      // If marked as complete and there is a next lesson, advance to next lesson
+      if (markComplete && nextLesson) {
+        setActiveLessonId(nextLesson.id);
+      }
+    } catch (err) {
+      toast({
+        variant: 'error',
+        title: 'Progress update failed',
+        description: err instanceof Error ? err.message : 'Unable to update lesson status.',
+      });
     }
   };
 
@@ -410,17 +432,92 @@ export default function StudentLearnPage() {
             </div>
           </div>
 
-          {/* Quick Lesson Switcher Controls */}
+          {/* Quick Lesson Switcher & Mobile Syllabus Trigger */}
           <div className="flex items-center gap-2">
+            <Dialog open={isMobileSyllabusOpen} onOpenChange={setIsMobileSyllabusOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="lg:hidden gap-1.5 min-h-[44px] px-3 text-xs font-medium"
+                >
+                  <Layers className="h-4 w-4 text-primary" />
+                  <span>Syllabus ({allLessons.length})</span>
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="w-[calc(100%-1.5rem)] max-w-md max-h-[80dvh] flex flex-col p-0 overflow-hidden">
+                <DialogHeader className="px-4 py-3 border-b bg-muted/20 text-left">
+                  <DialogTitle className="text-sm font-semibold flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-primary" />
+                    <span>Course Syllabus</span>
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="p-3 space-y-3 overflow-y-auto flex-1">
+                  {modules.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground border rounded-lg border-dashed">
+                      No syllabus modules published for this course yet.
+                    </div>
+                  ) : (
+                    modules.map((mod, modIdx) => (
+                      <div key={mod.id} className="space-y-1.5">
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2 pt-1">
+                          {modIdx + 1}. {mod.title}
+                        </div>
+                        <div className="space-y-1">
+                          {mod.lessons.map((les) => {
+                            const isActive = activeLessonId === les.id;
+                            return (
+                              <button
+                                key={les.id}
+                                type="button"
+                                onClick={() => {
+                                  setActiveLessonId(les.id);
+                                  setIsMobileSyllabusOpen(false);
+                                }}
+                                className={`w-full flex items-center justify-between p-2.5 min-h-[44px] rounded-md text-xs text-left transition-colors ${
+                                  isActive
+                                    ? 'bg-primary text-primary-foreground font-medium shadow-sm'
+                                    : 'hover:bg-muted text-foreground'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 truncate flex-1 min-w-0">
+                                  {les.isCompleted ? (
+                                    <CheckCircle2
+                                      className={`h-4 w-4 shrink-0 ${
+                                        isActive ? 'text-primary-foreground' : 'text-emerald-500'
+                                      }`}
+                                    />
+                                  ) : (
+                                    <Circle
+                                      className={`h-4 w-4 shrink-0 ${
+                                        isActive
+                                          ? 'text-primary-foreground/60'
+                                          : 'text-muted-foreground/40'
+                                      }`}
+                                    />
+                                  )}
+                                  <span className="truncate">{les.title}</span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+
             {prevLesson && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveLessonId(prevLesson.id)}
-                className="gap-1 text-xs"
+                className="hidden sm:inline-flex gap-1 text-xs"
               >
                 <ChevronLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Previous</span>
+                <span>Previous</span>
               </Button>
             )}
 
@@ -429,9 +526,9 @@ export default function StudentLearnPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveLessonId(nextLesson.id)}
-                className="gap-1 text-xs"
+                className="hidden sm:inline-flex gap-1 text-xs"
               >
-                <span className="hidden sm:inline">Next</span>
+                <span>Next</span>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             )}
@@ -484,9 +581,9 @@ export default function StudentLearnPage() {
       )}
 
       {/* Main Learning Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Syllabus Navigation Sidebar with Progression Icons */}
-        <div className="lg:col-span-4 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-20 lg:pb-0">
+        {/* Left Column: Desktop Syllabus Navigation Sidebar */}
+        <div className="hidden lg:block lg:col-span-4 space-y-3">
           <Card className="border shadow-sm">
             <CardHeader className="py-3 px-4 border-b bg-muted/20">
               <div className="flex items-center justify-between">
@@ -678,7 +775,7 @@ export default function StudentLearnPage() {
                             className="gap-1 h-8 text-xs shrink-0 ml-2"
                           >
                             <a
-                              href={res.url}
+                              href={sanitizeHref(res.url) || '#'}
                               target="_blank"
                               rel="noopener noreferrer"
                               download={res.resourceType === 'FILE_ATTACHMENT'}
@@ -747,8 +844,8 @@ export default function StudentLearnPage() {
             </Card>
           )}
 
-          {/* Bottom Previous / Next Lesson Navigation */}
-          <div className="flex items-center justify-between pt-2">
+          {/* Bottom Previous / Next Lesson Navigation (Desktop) */}
+          <div className="hidden lg:flex items-center justify-between pt-2">
             {prevLesson ? (
               <Button
                 variant="outline"
@@ -789,6 +886,54 @@ export default function StudentLearnPage() {
           </div>
         </div>
       </div>
+
+      {/* Sticky Mobile Bottom Action Bar */}
+      {activeLesson && (
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom,0px))]">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!prevLesson}
+              onClick={() => prevLesson && setActiveLessonId(prevLesson.id)}
+              className="min-h-[44px] px-3 gap-1 shrink-0"
+              aria-label="Previous lesson"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              <span className="text-xs">Prev</span>
+            </Button>
+
+            {isCurrentLessonCompleted ? (
+              nextLesson ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setActiveLessonId(nextLesson.id)}
+                  className="flex-1 min-h-[44px] gap-1.5 text-xs font-semibold"
+                >
+                  <span>Next Lesson</span>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" asChild className="flex-1 min-h-[44px] text-xs">
+                  <Link href={`/t/${tenantSlug}/my-learning`}>Return to My Learning</Link>
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => handleToggleCurrentLesson(true)}
+                disabled={toggleProgressMutation.isPending}
+                className="flex-1 min-h-[44px] gap-1.5 text-xs font-semibold"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{nextLesson ? 'Complete & Next' : 'Complete Lesson'}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

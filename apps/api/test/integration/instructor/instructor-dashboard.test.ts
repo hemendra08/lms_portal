@@ -153,12 +153,13 @@ describe('Instructor - Real Tenant-Scoped Dashboard & Activity Analytics', () =>
     lesson1Id = JSON.parse(resLes.payload).id;
 
     // Publish lesson 1
-    await app.inject({
+    const pubLessonRes = await app.inject({
       method: 'PATCH',
-      url: `/api/v1/t/${slugA}/courses/${course1Id}/modules/${modId}/lessons/${lesson1Id}`,
+      url: `/api/v1/t/${slugA}/courses/${course1Id}/lessons/${lesson1Id}`,
       headers: { authorization: instructorA1.authHeader },
-      payload: { isPublished: true },
+      payload: { status: 'PUBLISHED' },
     });
+    expect(pubLessonRes.statusCode).toBe(200);
 
     // 4. Create Course 2 assigned to Instructor A2
     const resC2 = await app.inject({

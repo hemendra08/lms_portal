@@ -77,11 +77,16 @@ export async function dispatchNotification(params: DispatchNotificationParams): 
         const emailAllowed = prefs ? prefs.emailAlerts : true;
 
         if (emailAllowed) {
+          const clientBaseUrl = (
+            process.env.CLIENT_URL ||
+            process.env.BETTER_AUTH_URL ||
+            'http://localhost:3000'
+          ).replace(/\/+$/, '');
           const { html, text } = emailService.buildNotificationEmail({
             userName: user.name,
             title: params.title,
             message: params.message,
-            actionUrl: params.linkUrl ? `http://localhost:3000${params.linkUrl}` : undefined,
+            actionUrl: params.linkUrl ? `${clientBaseUrl}${params.linkUrl}` : undefined,
           });
 
           const emailRes = await emailService.sendEmail({

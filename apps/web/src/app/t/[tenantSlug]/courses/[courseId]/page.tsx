@@ -1,5 +1,6 @@
 'use client';
 
+import { CourseThumbnail } from '@/components/courses/course-thumbnail';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +11,16 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/components/ui/toast';
 import { useCourseDetails, useUpdateCourse } from '@/lib/catalog-query';
 import { useCourseCurriculum } from '@/lib/curriculum-query';
 import { useDropEnrollment, useMyEnrollment, useSelfEnroll } from '@/lib/enrollment-query';
@@ -25,6 +35,7 @@ import {
   FileText,
   Layers,
   Loader2,
+  MoreHorizontal,
   PlayCircle,
   Send,
   UserCheck,
@@ -51,6 +62,8 @@ export default function CourseDetailsPage() {
   const selfEnrollMutation = useSelfEnroll(tenantSlug, course?.id || '');
   const dropEnrollMutation = useDropEnrollment(tenantSlug, course?.id || '');
   const [enrollError, setEnrollError] = React.useState<string | null>(null);
+  const [dropDialogOpen, setDropDialogOpen] = React.useState(false);
+  const { toast } = useToast();
 
   const isEnrolled = myEnrollment?.status === 'ACTIVE';
   const isCompleted = myEnrollment?.status === 'COMPLETED';
@@ -61,28 +74,50 @@ export default function CourseDetailsPage() {
 
   const handleStatusChange = async (newStatus: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED') => {
     if (!course) return;
-    await updateCourseMutation.mutateAsync({ status: newStatus });
+    try {
+      await updateCourseMutation.mutateAsync({ status: newStatus });
+      toast({
+        title:
+          newStatus === 'PUBLISHED'
+            ? 'Course published'
+            : newStatus === 'DRAFT'
+              ? 'Course reverted to draft'
+              : 'Course archived',
+      });
+    } catch (err) {
+      toast({
+        title: 'Status update failed',
+        description: err instanceof Error ? err.message : 'Unable to update course status.',
+        variant: 'error',
+      });
+    }
   };
 
   const handleSelfEnroll = async () => {
     try {
       setEnrollError(null);
       await selfEnrollMutation.mutateAsync();
+      toast({ title: 'Enrolled in course' });
     } catch (err) {
       setEnrollError(err instanceof Error ? err.message : 'Failed to enroll in course');
     }
   };
 
-  const handleDropCourse = async () => {
+  const handleConfirmDropCourse = async () => {
     if (!myEnrollment || !course) return;
-    if (!confirm('Are you sure you want to drop this course?')) return;
     try {
       await dropEnrollMutation.mutateAsync({
         enrollmentId: myEnrollment.id,
         data: {},
       });
+      setDropDialogOpen(false);
+      toast({ title: 'Dropped course' });
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to drop course');
+      toast({
+        title: 'Failed to drop course',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'error',
+      });
     }
   };
 
@@ -184,7 +219,7 @@ export default function CourseDetailsPage() {
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={handleDropCourse}
+                onClick={() => setDropDialogOpen(true)}
                 disabled={dropEnrollMutation.isPending}
                 className="text-xs text-muted-foreground hover:text-destructive"
               >
@@ -194,15 +229,11 @@ export default function CourseDetailsPage() {
           )}
 
           {isCompleted && (
-            <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs py-1 px-2.5">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Completed</span>
-            </Badge>
-          )}
-
-          {/* Instructor & Admin Controls */}
-          {canEdit && (
             <>
+              <Badge className="bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs py-1 px-2.5">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Completed</span>
+              </Badge>
               <Button asChild size="sm" variant="outline" className="gap-1.5">
                 <Link href={`/t/${tenantSlug}/courses/${course.id}/assignments`}>
                   <FileText className="h-3.5 w-3.5 text-primary" />
@@ -210,9 +241,21 @@ export default function CourseDetailsPage() {
                 </Link>
               </Button>
               <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <Link href={`/t/${tenantSlug}/courses/${course.id}/roster`}>
-                  <Users className="h-3.5 w-3.5 text-primary" />
-                  <span>Roster</span>
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/learn`}>
+                  <PlayCircle className="h-4 w-4" />
+                  <span>Review Course</span>
+                </Link>
+              </Button>
+            </>
+          )}
+
+          {/* Instructor & Admin Controls */}
+          {canEdit && (
+            <>
+              <Button asChild size="sm" variant="outline" className="gap-1.5">
+                <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <span>Course Builder</span>
                 </Link>
               </Button>
 
@@ -229,47 +272,60 @@ export default function CourseDetailsPage() {
                   ) : (
                     <Send className="h-3.5 w-3.5" />
                   )}
-                  <span>Publish Course</span>
+                  <span>Publish</span>
                 </Button>
               )}
 
-              {course.status === 'PUBLISHED' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleStatusChange('DRAFT')}
-                  disabled={updateCourseMutation.isPending}
-                >
-                  Revert to Draft
-                </Button>
-              )}
-
-              {course.status !== 'ARCHIVED' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleStatusChange('ARCHIVED')}
-                  disabled={updateCourseMutation.isPending}
-                  className="gap-1.5 text-muted-foreground hover:text-destructive"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  <span>Archive</span>
-                </Button>
-              )}
-
-              <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <Link href={`/t/${tenantSlug}/courses/${course.id}/builder`}>
-                  <Layers className="h-3.5 w-3.5 text-primary" />
-                  <span>Course Builder</span>
-                </Link>
-              </Button>
-
-              <Button asChild size="sm" variant="secondary" className="gap-1.5">
-                <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`}>
-                  <Edit className="h-3.5 w-3.5" />
-                  <span>Edit</span>
-                </Link>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="gap-1.5">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span>Manage</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem asChild>
+                    <Link href={`/t/${tenantSlug}/courses/${course.id}/assignments`} className="gap-2 cursor-pointer">
+                      <FileText className="h-4 w-4 text-primary" />
+                      <span>Assignments</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/t/${tenantSlug}/courses/${course.id}/roster`} className="gap-2 cursor-pointer">
+                      <Users className="h-4 w-4 text-primary" />
+                      <span>Student Roster</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href={`/t/${tenantSlug}/courses/${course.id}/edit`} className="gap-2 cursor-pointer">
+                      <Edit className="h-4 w-4" />
+                      <span>Edit Details</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  {(course.status === 'PUBLISHED' || course.status !== 'ARCHIVED') && (
+                    <DropdownMenuSeparator />
+                  )}
+                  {course.status === 'PUBLISHED' && (
+                    <DropdownMenuItem
+                      onClick={() => handleStatusChange('DRAFT')}
+                      disabled={updateCourseMutation.isPending}
+                      className="cursor-pointer"
+                    >
+                      Revert to Draft
+                    </DropdownMenuItem>
+                  )}
+                  {course.status !== 'ARCHIVED' && (
+                    <DropdownMenuItem
+                      onClick={() => handleStatusChange('ARCHIVED')}
+                      disabled={updateCourseMutation.isPending}
+                      className="gap-2 text-destructive focus:text-destructive cursor-pointer"
+                    >
+                      <Archive className="h-4 w-4" />
+                      <span>Archive Course</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           )}
         </div>
@@ -283,27 +339,23 @@ export default function CourseDetailsPage() {
       )}
 
       {/* Course Overview Card */}
-      <Card className="border-border shadow-sm">
-        <div className="h-48 bg-gradient-to-r from-primary/10 via-secondary to-primary/5 p-6 flex flex-col justify-between border-b border-border/50">
-          <div className="flex items-center justify-between">
-            <Badge variant="outline" className="font-semibold uppercase text-xs bg-background/80">
+      <Card className="border-border/80 overflow-hidden shadow-sm">
+        <CourseThumbnail
+          title={course.title}
+          thumbnailUrl={course.thumbnailUrl}
+          className="max-h-72"
+        />
+        <div className="bg-primary text-primary-foreground p-7 md:p-9 flex flex-col justify-between gap-5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
               {course.category}
-            </Badge>
-            <Badge
-              variant={
-                course.status === 'PUBLISHED'
-                  ? 'success'
-                  : course.status === 'DRAFT'
-                    ? 'warning'
-                    : 'outline'
-              }
-              className="text-xs uppercase font-semibold"
-            >
+            </span>
+            <span className="inline-flex items-center rounded-full border border-white/25 px-3 py-0.5 text-xs font-semibold">
               {course.status}
-            </Badge>
+            </span>
           </div>
           <div className="space-y-1">
-            <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
+            <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight">
               {course.title}
             </h1>
           </div>
@@ -451,6 +503,16 @@ export default function CourseDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={dropDialogOpen}
+        onOpenChange={setDropDialogOpen}
+        title="Drop this course?"
+        description="You will be unenrolled from this course. You can always enroll again later if enrollment is open."
+        confirmLabel="Drop Course"
+        isPending={dropEnrollMutation.isPending}
+        onConfirm={handleConfirmDropCourse}
+      />
     </div>
   );
 }

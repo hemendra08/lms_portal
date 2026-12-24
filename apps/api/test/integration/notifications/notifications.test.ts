@@ -109,10 +109,13 @@ describe('Notifications System Integration (SCR-NOTIF-01)', () => {
       headers: { authorization: studentA.authHeader },
     });
     expect(listRes.statusCode).toBe(200);
-    const listData = JSON.parse(listRes.payload);
+    const listData = JSON.parse(listRes.payload) as {
+      items: Array<{ id: string }>;
+      unreadCount: number;
+    };
     expect(listData.items.length).toBeGreaterThanOrEqual(2);
     expect(listData.unreadCount).toBeGreaterThanOrEqual(2);
-    expect(listData.items.some((n: any) => n.id === notif1Id)).toBe(true);
+    expect(listData.items.some((n) => n.id === notif1Id)).toBe(true);
   });
 
   it('2. Filters notifications by category type (ACADEMIC vs ANNOUNCEMENT)', async () => {
@@ -122,9 +125,9 @@ describe('Notifications System Integration (SCR-NOTIF-01)', () => {
       headers: { authorization: studentA.authHeader },
     });
     expect(res.statusCode).toBe(200);
-    const data = JSON.parse(res.payload);
+    const data = JSON.parse(res.payload) as { items: Array<{ type: string }> };
     expect(data.items.length).toBeGreaterThanOrEqual(1);
-    expect(data.items.every((n: any) => n.type === 'ACADEMIC')).toBe(true);
+    expect(data.items.every((n) => n.type === 'ACADEMIC')).toBe(true);
   });
 
   it('3. Marks single notification as read', async () => {
@@ -174,9 +177,9 @@ describe('Notifications System Integration (SCR-NOTIF-01)', () => {
       headers: { authorization: studentA.authHeader },
     });
     expect(globalRes.statusCode).toBe(200);
-    const globalData = JSON.parse(globalRes.payload);
+    const globalData = JSON.parse(globalRes.payload) as { items: Array<{ id: string }> };
     expect(globalData.items.length).toBeGreaterThanOrEqual(2);
-    expect(globalData.items.some((n: any) => n.id === notif1Id)).toBe(true);
+    expect(globalData.items.some((n) => n.id === notif1Id)).toBe(true);
   });
 
   it('6. Strict Tenant Isolation: User B cannot see or manipulate Student A notifications', async () => {
@@ -195,5 +198,37 @@ describe('Notifications System Integration (SCR-NOTIF-01)', () => {
       headers: { authorization: userB.authHeader },
     });
     expect(markRes.statusCode).toBe(404);
+  });
+
+  it('7. Marks single notification as read via global /notifications/:notificationId/read and denies cross-user access', async () => {
+    const freshNotifId = randomUUID();
+    await db.insert(notifications).values({
+      id: freshNotifId,
+      userId: studentA.user.id,
+      tenantId: tenantAId,
+      type: 'SYSTEM',
+      title: 'Global Feed Read Check',
+      message: 'Testing global mark-read endpoint',
+      isRead: false,
+    });
+
+    // External user B cannot mark Student A notification as read
+    const idorRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/notifications/${freshNotifId}/read`,
+      headers: { authorization: userB.authHeader },
+    });
+    expect(idorRes.statusCode).toBe(404);
+
+    // Owner Student A marks notification as read globally
+    const okRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/notifications/${freshNotifId}/read`,
+      headers: { authorization: studentA.authHeader },
+    });
+    expect(okRes.statusCode).toBe(200);
+    const body = JSON.parse(okRes.payload);
+    expect(body.id).toBe(freshNotifId);
+    expect(body.isRead).toBe(true);
   });
 });

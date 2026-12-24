@@ -9,7 +9,7 @@
 ## 1. Scope Classifications
 
 - **BUILD NOW (Priority 0):** Core local multi-tenant prototype. Demonstrates platform tenant provisioning, isolated course catalogs, lesson progress, and MCQ quizzes.
-- **BUILD NEXT (Priority 1):** Post-MVP educational enhancements. Rich-text authoring, drag-and-drop curriculum, assignments, rubric grading, certificates, and reports.
+- **BUILD NEXT (Priority 1):** Post-MVP educational enhancements. Rich-text authoring, drag-and-drop curriculum, assignments, rubric grading, and reports.
 - **LATER (Priority 2):** Commercial SaaS, custom domains, enterprise SSO, Stripe monetization, cloud media streaming, live classes, and background queues.
 - **FUTURE (Priority 3):** Cloud infrastructure, Kubernetes/ECS, CI/CD pipelines, high-load benchmarking, compliance automation, and generative AI tutors.
 
@@ -46,15 +46,10 @@
 
 | ID | Area | Capability Description | Milestone | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **T05** | Tenancy | Tenant custom branding (Logos, primary/accent colors, theme overrides) | M5 | `PLANNED` |
 | **C04** | Catalog | Advanced authoring (Tiptap rich text, dnd-kit curriculum reordering, prerequisites) | M5 | `PLANNED` |
-| **Q02** | Assessment | Advanced quizzes (Question pools, randomized question order, time limits) | M5 | `PLANNED` |
 | **Q03** | Assessment | Assignments & rubric grading (Student submissions, grading workflows, feedback) | M5 | `PLANNED` |
 | **R01** | Reporting | Tenant learning analytics and CSV data export | M5 | `PLANNED` |
-| **B01** | Credentials | Digital PDF certificates with tenant-scoped verification codes | M5 | `PLANNED` |
 | **N01** | Comms | In-app notification feeds (Enrollment alerts, deadline reminders) | M5 | `PLANNED` |
-| **F01** | Community | Course discussion forums, announcements, and instructor moderation | M5 | `PLANNED` |
-| **M01** | Governance | Cohort/Team manager role for scoped corporate team reporting | M5 | `PLANNED` |
 | **V02** | Media | Local filesystem storage adapter for course assets and downloadable lesson resources | M2 | `DONE` |
 | **T07** | Tenancy | Organization Discovery & Public Directory (search, public bio, policy inspection) | M21 | `DONE` |
 | **T08** | Identity | Self-service membership requests, applicant cancellation, and admin approval queue | M21 | `DONE` |
@@ -101,7 +96,7 @@ gantt
     M3 - Enrollment & Progress Tracking :m3, after m2, 3d
     M4 - Assessment Engine & Prototype Demo :m4, after m3, 3d
     section Post-MVP (NEXT)
-    M5 - Assignments, Certificates & Reports :m5, after m4, 7d
+    M5 - Assignments & Reports :m5, after m4, 7d
 ```
 
 ### Milestone Details:
@@ -110,4 +105,4 @@ gantt
 - **Milestone M2 — Course Authoring:** Course, module, and lesson entities; draft/publish lifecycle; instructor ownership checks; course editor UI.
 - **Milestone M3 — Enrollment & Learning:** Learner enrollment, lesson reader, idempotent mark-complete progress engine, progress bar calculation.
 - **Milestone M4 — Quizzes & E2E Demo:** MCQ quiz authoring, attempt session state machine, server-side grading, answer key security, end-to-end prototype demo.
-- **Milestone M5 — Educational Expansion:** Assignments, certificates, reports, Tiptap editor, dnd-kit curriculum ordering.
+- **Milestone M5 — Educational Expansion:** Assignments, reports, Tiptap editor, dnd-kit curriculum ordering.

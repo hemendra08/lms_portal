@@ -638,9 +638,16 @@ export const courseRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      await db
-        .delete(courses)
-        .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, courseId)));
+      await db.transaction(async (tx) => {
+        await tx
+          .update(courses)
+          .set({ prerequisiteCourseId: null, updatedAt: new Date() })
+          .where(and(eq(courses.tenantId, tenant.id), eq(courses.prerequisiteCourseId, courseId)));
+
+        await tx
+          .delete(courses)
+          .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, courseId)));
+      });
 
       await logAuditEvent({
         tenantId: tenant.id,

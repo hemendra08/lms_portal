@@ -67,8 +67,12 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
   /**
    * Helper: Count active enrollments for a course
    */
-  async function getActiveEnrollmentCount(tenantId: string, courseId: string): Promise<number> {
-    const [res] = await db
+  async function getActiveEnrollmentCount(
+    tenantId: string,
+    courseId: string,
+    executor: Pick<typeof db, 'select'> = db,
+  ): Promise<number> {
+    const [res] = await executor
       .select({ activeCount: count() })
       .from(courseEnrollments)
       .where(
@@ -161,7 +165,13 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
     const courseLessons = await db
       .select({ courseId: lessons.courseId })
       .from(lessons)
-      .where(and(eq(lessons.tenantId, tenantId), inArray(lessons.courseId, courseIds)));
+      .where(
+        and(
+          eq(lessons.tenantId, tenantId),
+          inArray(lessons.courseId, courseIds),
+          eq(lessons.status, 'PUBLISHED'),
+        ),
+      );
 
     const totalPerCourse = new Map<string, number>();
     for (const cl of courseLessons) {
@@ -171,6 +181,14 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
     const completedProgress = await db
       .select({ enrollmentId: lessonProgress.enrollmentId })
       .from(lessonProgress)
+      .innerJoin(
+        lessons,
+        and(
+          eq(lessonProgress.lessonId, lessons.id),
+          eq(lessonProgress.tenantId, lessons.tenantId),
+          eq(lessons.status, 'PUBLISHED'),
+        ),
+      )
       .where(
         and(
           eq(lessonProgress.tenantId, tenantId),
@@ -279,9 +297,6 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      // Capacity & Prerequisite Check
-      const activeCount = await getActiveEnrollmentCount(tenant.id, course.id);
-
       let hasCompletedPrerequisite = true;
       if (course.prerequisiteCourseId) {
         const [prereqEnrollment] = await db
@@ -300,56 +315,163 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         hasCompletedPrerequisite = !!prereqEnrollment;
       }
 
-      const check = canSelfEnroll(membership, course, activeCount, hasCompletedPrerequisite);
-      if (!check.allowed) {
+      type SelfEnrollTxResult =
+        | { kind: 'conflict'; code: string; message: string }
+        | { kind: 'not_allowed'; message: string }
+        | { kind: 'ok'; enrollment: CourseEnrollment; reactivated: boolean };
+
+      let txResult: SelfEnrollTxResult;
+      try {
+        txResult = await db.transaction(async (tx) => {
+          const [lockedCourse] = await tx
+            .select()
+            .from(courses)
+            .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, course.id)))
+            .for('update')
+            .limit(1);
+
+          if (!lockedCourse) {
+            return {
+              kind: 'not_allowed',
+              message: 'Course is no longer available.',
+            };
+          }
+
+          const [currentExisting] = await tx
+            .select()
+            .from(courseEnrollments)
+            .where(
+              and(
+                eq(courseEnrollments.tenantId, tenant.id),
+                eq(courseEnrollments.courseId, lockedCourse.id),
+                eq(courseEnrollments.learnerMembershipId, membership.id),
+              ),
+            )
+            .limit(1);
+
+          if (currentExisting?.status === 'ACTIVE') {
+            return {
+              kind: 'conflict',
+              code: 'ALREADY_ENROLLED',
+              message: 'You are already actively enrolled in this course.',
+            };
+          }
+          if (currentExisting?.status === 'COMPLETED') {
+            return {
+              kind: 'conflict',
+              code: 'ALREADY_COMPLETED',
+              message: 'You have already completed this course.',
+            };
+          }
+
+          const activeCount = await getActiveEnrollmentCount(tenant.id, lockedCourse.id, tx);
+          const check = canSelfEnroll(
+            membership,
+            lockedCourse,
+            activeCount,
+            hasCompletedPrerequisite,
+          );
+          if (!check.allowed) {
+            return {
+              kind: 'not_allowed',
+              message: check.reason || 'Enrollment is not allowed for this course.',
+            };
+          }
+
+          if (currentExisting && currentExisting.status === 'DROPPED') {
+            const [reactivated] = await tx
+              .update(courseEnrollments)
+              .set({
+                status: 'ACTIVE',
+                enrolledAt: new Date(),
+                droppedAt: null,
+                droppedReason: null,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(courseEnrollments.tenantId, tenant.id),
+                  eq(courseEnrollments.id, currentExisting.id),
+                ),
+              )
+              .returning();
+
+            await tx.insert(enrollmentHistory).values({
+              id: randomUUID(),
+              tenantId: tenant.id,
+              enrollmentId: reactivated.id,
+              fromStatus: 'DROPPED',
+              toStatus: 'ACTIVE',
+              reason: 'Re-enrolled by student',
+              actorMembershipId: membership.id,
+            });
+
+            return { kind: 'ok', enrollment: reactivated, reactivated: true };
+          }
+
+          const enrollmentId = randomUUID();
+          const [newEnrollment] = await tx
+            .insert(courseEnrollments)
+            .values({
+              id: enrollmentId,
+              tenantId: tenant.id,
+              courseId: lockedCourse.id,
+              learnerMembershipId: membership.id,
+              status: 'ACTIVE',
+              enrollmentType: 'SELF',
+            })
+            .returning();
+
+          await tx.insert(enrollmentHistory).values({
+            id: randomUUID(),
+            tenantId: tenant.id,
+            enrollmentId: newEnrollment.id,
+            fromStatus: null,
+            toStatus: 'ACTIVE',
+            reason: 'Student self-enrollment',
+            actorMembershipId: membership.id,
+          });
+
+          return { kind: 'ok', enrollment: newEnrollment, reactivated: false };
+        });
+      } catch (err: unknown) {
+        if ((err as { code?: string })?.code === '23505') {
+          return reply.status(409).send({
+            code: 'ALREADY_ENROLLED',
+            message: 'You are already actively enrolled in this course.',
+          });
+        }
+        throw err;
+      }
+
+      if (txResult.kind === 'conflict') {
+        return reply.status(409).send({
+          code: txResult.code,
+          message: txResult.message,
+        });
+      }
+      if (txResult.kind === 'not_allowed') {
         return reply.status(400).send({
           code: 'ENROLLMENT_NOT_ALLOWED',
-          message: check.reason || 'Enrollment is not allowed for this course.',
+          message: txResult.message,
         });
       }
 
-      // If previously DROPPED, reactivate enrollment record
-      if (existingEnrollment && existingEnrollment.status === 'DROPPED') {
-        const [reactivated] = await db
-          .update(courseEnrollments)
-          .set({
-            status: 'ACTIVE',
-            enrolledAt: new Date(),
-            droppedAt: null,
-            droppedReason: null,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(courseEnrollments.tenantId, tenant.id),
-              eq(courseEnrollments.id, existingEnrollment.id),
-            ),
-          )
-          .returning();
+      const savedEnrollment = txResult.enrollment;
 
-        // Record history
-        await db.insert(enrollmentHistory).values({
-          id: randomUUID(),
-          tenantId: tenant.id,
-          enrollmentId: reactivated.id,
-          fromStatus: 'DROPPED',
-          toStatus: 'ACTIVE',
-          reason: 'Re-enrolled by student',
-          actorMembershipId: membership.id,
-        });
-
+      if (txResult.reactivated) {
         await logAuditEvent({
           tenantId: tenant.id,
           actorUserId: user.id,
           action: 'ENROLLMENT_REACTIVATED',
           entityType: 'ENROLLMENT',
-          entityId: reactivated.id,
+          entityId: savedEnrollment.id,
           metadata: { courseId: course.id, enrollmentType: 'SELF' },
         });
 
         return reply.status(201).send(
           formatEnrollmentDTO({
-            enrollment: reactivated,
+            enrollment: savedEnrollment,
             learnerMembershipId: membership.id,
             learnerUserId: user.id,
             learnerRole: membership.role,
@@ -359,37 +481,12 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      // New enrollment
-      const enrollmentId = randomUUID();
-      const [newEnrollment] = await db
-        .insert(courseEnrollments)
-        .values({
-          id: enrollmentId,
-          tenantId: tenant.id,
-          courseId: course.id,
-          learnerMembershipId: membership.id,
-          status: 'ACTIVE',
-          enrollmentType: 'SELF',
-        })
-        .returning();
-
-      // Record history
-      await db.insert(enrollmentHistory).values({
-        id: randomUUID(),
-        tenantId: tenant.id,
-        enrollmentId: newEnrollment.id,
-        fromStatus: null,
-        toStatus: 'ACTIVE',
-        reason: 'Student self-enrollment',
-        actorMembershipId: membership.id,
-      });
-
       await logAuditEvent({
         tenantId: tenant.id,
         actorUserId: user.id,
         action: 'ENROLLMENT_CREATED',
         entityType: 'ENROLLMENT',
-        entityId: newEnrollment.id,
+        entityId: savedEnrollment.id,
         metadata: { courseId: course.id, enrollmentType: 'SELF' },
       });
 
@@ -425,7 +522,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
 
       return reply.status(201).send(
         formatEnrollmentDTO({
-          enrollment: newEnrollment,
+          enrollment: savedEnrollment,
           learnerMembershipId: membership.id,
           learnerUserId: user.id,
           learnerRole: membership.role,
@@ -513,89 +610,159 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      // Check existing enrollment
-      const [existingEnrollment] = await db
-        .select()
-        .from(courseEnrollments)
-        .where(
-          and(
-            eq(courseEnrollments.tenantId, tenant.id),
-            eq(courseEnrollments.courseId, course.id),
-            eq(courseEnrollments.learnerMembershipId, learnerMembershipId),
-          ),
-        )
-        .limit(1);
+      type AssignTxResult =
+        | { kind: 'conflict'; code: string; message: string }
+        | { kind: 'full'; message: string }
+        | { kind: 'ok'; enrollment: CourseEnrollment; reactivated: boolean };
 
-      if (existingEnrollment) {
-        if (existingEnrollment.status === 'ACTIVE') {
+      let assignResult: AssignTxResult;
+      try {
+        assignResult = await db.transaction(async (tx) => {
+          const [lockedCourse] = await tx
+            .select()
+            .from(courses)
+            .where(and(eq(courses.tenantId, tenant.id), eq(courses.id, course.id)))
+            .for('update')
+            .limit(1);
+
+          const [currentExisting] = await tx
+            .select()
+            .from(courseEnrollments)
+            .where(
+              and(
+                eq(courseEnrollments.tenantId, tenant.id),
+                eq(courseEnrollments.courseId, course.id),
+                eq(courseEnrollments.learnerMembershipId, learnerMembershipId),
+              ),
+            )
+            .limit(1);
+
+          if (currentExisting?.status === 'ACTIVE') {
+            return {
+              kind: 'conflict',
+              code: 'ALREADY_ENROLLED',
+              message: 'Student is already actively enrolled in this course.',
+            };
+          }
+          if (currentExisting?.status === 'COMPLETED') {
+            return {
+              kind: 'conflict',
+              code: 'ALREADY_COMPLETED',
+              message: 'Student has already completed this course.',
+            };
+          }
+
+          if (
+            lockedCourse &&
+            lockedCourse.capacity !== null &&
+            lockedCourse.capacity !== undefined
+          ) {
+            const activeCount = await getActiveEnrollmentCount(tenant.id, course.id, tx);
+            if (activeCount >= lockedCourse.capacity) {
+              return {
+                kind: 'full',
+                message: 'Course has reached maximum student capacity.',
+              };
+            }
+          }
+
+          if (currentExisting && currentExisting.status === 'DROPPED') {
+            const [reactivated] = await tx
+              .update(courseEnrollments)
+              .set({
+                status: 'ACTIVE',
+                enrollmentType: 'ASSIGNED',
+                assignedByMembershipId: membership.id,
+                enrolledAt: new Date(),
+                droppedAt: null,
+                droppedReason: null,
+                updatedAt: new Date(),
+              })
+              .where(
+                and(
+                  eq(courseEnrollments.tenantId, tenant.id),
+                  eq(courseEnrollments.id, currentExisting.id),
+                ),
+              )
+              .returning();
+
+            await tx.insert(enrollmentHistory).values({
+              id: randomUUID(),
+              tenantId: tenant.id,
+              enrollmentId: reactivated.id,
+              fromStatus: 'DROPPED',
+              toStatus: 'ACTIVE',
+              reason: reason || 'Assigned by instructor/admin',
+              actorMembershipId: membership.id,
+            });
+
+            return { kind: 'ok', enrollment: reactivated, reactivated: true };
+          }
+
+          const enrollmentId = randomUUID();
+          const [newEnrollment] = await tx
+            .insert(courseEnrollments)
+            .values({
+              id: enrollmentId,
+              tenantId: tenant.id,
+              courseId: course.id,
+              learnerMembershipId,
+              status: 'ACTIVE',
+              enrollmentType: 'ASSIGNED',
+              assignedByMembershipId: membership.id,
+            })
+            .returning();
+
+          await tx.insert(enrollmentHistory).values({
+            id: randomUUID(),
+            tenantId: tenant.id,
+            enrollmentId: newEnrollment.id,
+            fromStatus: null,
+            toStatus: 'ACTIVE',
+            reason: reason || 'Assigned by instructor/admin',
+            actorMembershipId: membership.id,
+          });
+
+          return { kind: 'ok', enrollment: newEnrollment, reactivated: false };
+        });
+      } catch (err: unknown) {
+        if ((err as { code?: string })?.code === '23505') {
           return reply.status(409).send({
             code: 'ALREADY_ENROLLED',
             message: 'Student is already actively enrolled in this course.',
           });
         }
-        if (existingEnrollment.status === 'COMPLETED') {
-          return reply.status(409).send({
-            code: 'ALREADY_COMPLETED',
-            message: 'Student has already completed this course.',
-          });
-        }
+        throw err;
       }
 
-      // Check capacity
-      if (course.capacity !== null && course.capacity !== undefined) {
-        const activeCount = await getActiveEnrollmentCount(tenant.id, course.id);
-        if (activeCount >= course.capacity) {
-          return reply.status(400).send({
-            code: 'COURSE_FULL',
-            message: 'Course has reached maximum student capacity.',
-          });
-        }
-      }
-
-      // If previously DROPPED, reactivate
-      if (existingEnrollment && existingEnrollment.status === 'DROPPED') {
-        const [reactivated] = await db
-          .update(courseEnrollments)
-          .set({
-            status: 'ACTIVE',
-            enrollmentType: 'ASSIGNED',
-            assignedByMembershipId: membership.id,
-            enrolledAt: new Date(),
-            droppedAt: null,
-            droppedReason: null,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(courseEnrollments.tenantId, tenant.id),
-              eq(courseEnrollments.id, existingEnrollment.id),
-            ),
-          )
-          .returning();
-
-        // Record history
-        await db.insert(enrollmentHistory).values({
-          id: randomUUID(),
-          tenantId: tenant.id,
-          enrollmentId: reactivated.id,
-          fromStatus: 'DROPPED',
-          toStatus: 'ACTIVE',
-          reason: reason || 'Assigned by instructor/admin',
-          actorMembershipId: membership.id,
+      if (assignResult.kind === 'conflict') {
+        return reply.status(409).send({
+          code: assignResult.code,
+          message: assignResult.message,
         });
+      }
+      if (assignResult.kind === 'full') {
+        return reply.status(400).send({
+          code: 'COURSE_FULL',
+          message: assignResult.message,
+        });
+      }
 
+      const assignedEnrollment = assignResult.enrollment;
+
+      if (assignResult.reactivated) {
         await logAuditEvent({
           tenantId: tenant.id,
           actorUserId: user.id,
           action: 'ENROLLMENT_ASSIGNED',
           entityType: 'ENROLLMENT',
-          entityId: reactivated.id,
+          entityId: assignedEnrollment.id,
           metadata: { courseId: course.id, learnerMembershipId },
         });
 
         return reply.status(201).send(
           formatEnrollmentDTO({
-            enrollment: reactivated,
+            enrollment: assignedEnrollment,
             learnerMembershipId: targetMember.membership.id,
             learnerUserId: targetMember.user.id,
             learnerRole: targetMember.membership.role,
@@ -605,38 +772,12 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
         );
       }
 
-      // New assigned enrollment
-      const enrollmentId = randomUUID();
-      const [newEnrollment] = await db
-        .insert(courseEnrollments)
-        .values({
-          id: enrollmentId,
-          tenantId: tenant.id,
-          courseId: course.id,
-          learnerMembershipId,
-          status: 'ACTIVE',
-          enrollmentType: 'ASSIGNED',
-          assignedByMembershipId: membership.id,
-        })
-        .returning();
-
-      // Record history
-      await db.insert(enrollmentHistory).values({
-        id: randomUUID(),
-        tenantId: tenant.id,
-        enrollmentId: newEnrollment.id,
-        fromStatus: null,
-        toStatus: 'ACTIVE',
-        reason: reason || 'Assigned by instructor/admin',
-        actorMembershipId: membership.id,
-      });
-
       await logAuditEvent({
         tenantId: tenant.id,
         actorUserId: user.id,
         action: 'ENROLLMENT_ASSIGNED',
         entityType: 'ENROLLMENT',
-        entityId: newEnrollment.id,
+        entityId: assignedEnrollment.id,
         metadata: { courseId: course.id, learnerMembershipId },
       });
 
@@ -672,7 +813,7 @@ export const enrollmentRoutes: FastifyPluginAsync = async (fastify) => {
 
       return reply.status(201).send(
         formatEnrollmentDTO({
-          enrollment: newEnrollment,
+          enrollment: assignedEnrollment,
           learnerMembershipId: targetMember.membership.id,
           learnerUserId: targetMember.user.id,
           learnerRole: targetMember.membership.role,
